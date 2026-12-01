@@ -108,7 +108,7 @@ fn the_first_logged_hour_is_the_earliest_seal_log() {
         std::fs::create_dir_all(&d).expect("mkdir");
         std::fs::write(d.join(name), b"").expect("write");
     }
-    std::fs::write(root.join("not-a-date"), b"").expect("write");
+    std::fs::write(root.join("a-file"), b"").expect("write");
     assert_eq!(
         first_logged_hour(fs.as_ref(), "bybit").expect("read"),
         Some(T14)
