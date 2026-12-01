@@ -6,6 +6,7 @@
 
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -348,6 +349,9 @@ fn only_post_send_message_is_forwarded() {
         let r = http(relay.addr(), method, target, &send_body());
         assert_eq!(r.status, *want, "{method} {target}: {}", r.body);
         assert_eq!(r.json()["ok"], false, "{method} {target}");
+        if *want == 405 {
+            assert_eq!(r.header("allow"), Some("POST"));
+        }
     }
     // A body larger than any message Alertmanager makes.
     let big = format!(r#"{{"chat_id":"1","text":"{}"}}"#, "x".repeat(70 * 1024));
@@ -403,20 +407,118 @@ fn no_log_line_or_relay_answer_holds_the_path_token_chat_or_body() {
 }
 
 #[test]
-fn a_certificate_from_another_ca_or_for_another_name_is_refused() {
+fn only_tls_with_a_verified_certificate_for_api_telegram_org_is_used() {
     let ca = ca();
     let stranger = self::ca();
     let tg = FakeHttp::start(Answer::Reply(200, OK.into()));
     let wrong_ca = tls_front(&stranger, TELEGRAM_HOST, tg.addr());
     let wrong_name = tls_front(&ca, "telegram.example.test", tg.addr());
-    for front in [&wrong_ca, &wrong_name] {
-        let (c, logs) = config(vec![route_to(front.addr)], &ca);
+    for route in [route_to(wrong_ca.addr), route_to(wrong_name.addr)] {
+        let (c, logs) = config(vec![route], &ca);
         let relay = start(c);
         let r = send(&relay);
         assert_eq!(r.status, 502, "{}", r.body);
         assert!(log_text(&logs).contains(r#""error":"connect""#));
     }
+    // A plain http route is never used.
+    let (c, _) = config(vec![Route::direct(&tg.url()).unwrap()], &ca);
+    let relay = start(c);
+    assert_eq!(send(&relay).status, 502);
     assert!(tg.requests().is_empty());
+}
+
+/// Reads one request: the head, then its `Content-Length` body.
+fn read_request(s: &mut TcpStream) {
+    s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    let mut buf = Vec::new();
+    let mut chunk = [0u8; 4096];
+    loop {
+        let text = String::from_utf8_lossy(&buf).to_ascii_lowercase();
+        if let Some(end) = text.find("\r\n\r\n") {
+            let len = text
+                .lines()
+                .find_map(|l| l.strip_prefix("content-length:"))
+                .and_then(|v| v.trim().parse::<usize>().ok())
+                .unwrap_or(0);
+            if buf.len() >= end + 4 + len {
+                return;
+            }
+        }
+        match s.read(&mut chunk) {
+            Ok(0) | Err(_) => return,
+            Ok(n) => buf.extend_from_slice(&chunk[..n]),
+        }
+    }
+}
+
+/// A plain backend that answers every request with the raw bytes `answer`
+/// and closes; counts the requests.
+fn raw_backend(answer: &'static str) -> (SocketAddr, Arc<AtomicUsize>) {
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = l.local_addr().unwrap();
+    let n = Arc::new(AtomicUsize::new(0));
+    let count = n.clone();
+    std::thread::spawn(move || {
+        for s in l.incoming() {
+            let Ok(mut s) = s else {
+                return;
+            };
+            count.fetch_add(1, Ordering::SeqCst);
+            read_request(&mut s);
+            let _ = s.write_all(answer.as_bytes());
+        }
+    });
+    (addr, n)
+}
+
+#[test]
+fn a_redirect_goes_back_unfollowed_and_a_broken_or_oversized_answer_is_502() {
+    let ca = ca();
+    // The second route must stay unused: Telegram's first answer decides.
+    let other = FakeHttp::start(Answer::Reply(200, OK.into()));
+    let other_front = tls_front(&ca, TELEGRAM_HOST, other.addr());
+    let redirect = "HTTP/1.1 302 Found\r\nLocation: https://api.telegram.org/elsewhere\r\nContent-Type: application/json\r\nContent-Length: 11\r\nConnection: close\r\n\r\n{\"ok\":true}";
+    let (to, seen) = raw_backend(redirect);
+    let front = tls_front(&ca, TELEGRAM_HOST, to);
+    let (c, _) = config(vec![route_to(front.addr), route_to(other_front.addr)], &ca);
+    let relay = start(c);
+    let r = send(&relay);
+    assert_eq!((r.status, r.body.as_str()), (302, r#"{"ok":true}"#));
+    assert_eq!(
+        seen.load(Ordering::SeqCst),
+        1,
+        "the redirect was not followed"
+    );
+    // An answer cut short.
+    let cut = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 100\r\nConnection: close\r\n\r\n{\"ok\":true";
+    let (to, _) = raw_backend(cut);
+    let front = tls_front(&ca, TELEGRAM_HOST, to);
+    let (c, logs) = config(vec![route_to(front.addr), route_to(other_front.addr)], &ca);
+    let relay = start(c);
+    let r = send(&relay);
+    assert_eq!(r.status, 502, "{}", r.body);
+    assert_eq!(r.json()["ok"], false);
+    assert!(
+        log_text(&logs).contains(r#""error":"body""#),
+        "{}",
+        log_text(&logs)
+    );
+    // An answer over the limit; one at the limit passes.
+    let tg = FakeHttp::start(Answer::Reply(200, OK.into()));
+    tg.script([
+        Answer::Reply(200, "x".repeat(tg_relay::ANSWER_LIMIT + 1)),
+        Answer::Reply(200, "x".repeat(tg_relay::ANSWER_LIMIT)),
+    ]);
+    let front = tls_front(&ca, TELEGRAM_HOST, tg.addr());
+    let (c, logs) = config(vec![route_to(front.addr), route_to(other_front.addr)], &ca);
+    let relay = start(c);
+    let r = send(&relay);
+    assert_eq!(r.status, 502);
+    assert_eq!(r.json()["ok"], false);
+    assert!(log_text(&logs).contains(r#""error":"too_large""#));
+    let r = send(&relay);
+    assert_eq!((r.status, r.body.len()), (200, tg_relay::ANSWER_LIMIT));
+    assert!(other.requests().is_empty());
 }
 
 #[test]
