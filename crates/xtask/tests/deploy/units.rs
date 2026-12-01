@@ -3779,6 +3779,8 @@ fn the_relay_binary_is_in_the_install_map() {
         entry.replace("\"tg-relay\"", "\"tg-relay2\""),
         // Given twice.
         format!("{entry}\n{entry}"),
+        // An entry that does not read.
+        format!("{entry}\n[[binary]]\npackage = 1\ndst = \"/usr/local/bin/x\"\nmode = \"0755\"\n"),
         // A binary that no unit runs.
         format!(
             "{entry}\n{}",
