@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use common::kit::{self, FixedClock, S, T14, classify, md};
 use md_lake::fs::{Fs, RealFs};
-use md_lake::seal::{SealSettings, Sealer, unsealed_hours};
+use md_lake::seal::{SealSettings, Sealer, first_logged_hour, unsealed_hours};
 use md_lake::time::HOUR_NS;
 
 const OB: &str = "orderbook.50.BTCUSDT";
@@ -88,4 +88,30 @@ fn before_the_seals_first_run_every_open_hour_counts() {
     let now = T14 + 2 * HOUR_NS + 10 * 60 * S;
     let got = unsealed_hours(fs.as_ref(), "bybit", now, 168).expect("list");
     assert_eq!(got, vec![T14 - HOUR_NS, T14, T14 + HOUR_NS]);
+}
+
+#[test]
+fn the_first_logged_hour_is_the_earliest_seal_log() {
+    let dir = common::test_dir("first-logged-hour");
+    let fs = RealFs::new(&dir);
+    assert_eq!(first_logged_hour(fs.as_ref(), "bybit").expect("read"), None);
+    let root = dir.join("crypto/l0/_seal/venue=bybit");
+    for (date, name) in [
+        // Not seal logs: an hour out of range, a temporary name.
+        ("2026-01-01", "hour=24.json"),
+        ("2026-01-01", "hour=05.json.tmp"),
+        ("2026-01-02", "hour=15.json"),
+        ("2026-01-02", "hour=14.json"),
+        ("2026-01-03", "hour=00.json"),
+    ] {
+        let d = root.join(format!("date={date}"));
+        std::fs::create_dir_all(&d).expect("mkdir");
+        std::fs::write(d.join(name), b"").expect("write");
+    }
+    std::fs::write(root.join("not-a-date"), b"").expect("write");
+    assert_eq!(
+        first_logged_hour(fs.as_ref(), "bybit").expect("read"),
+        Some(T14)
+    );
+    assert_eq!(first_logged_hour(fs.as_ref(), "okx").expect("read"), None);
 }

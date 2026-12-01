@@ -1669,7 +1669,8 @@ pub fn first_logged_hour(fs: &dyn Fs, venue: &str) -> io::Result<Option<i64>> {
     for d in dates {
         let mut first: Option<i64> = None;
         for n in fs.list(&format!("{root}/{d}"))? {
-            if let Ok(L0Path::SealLog { date, hour, .. }) = L0Path::parse(&format!("{root}/{d}/{n}"))
+            if let Ok(L0Path::SealLog { date, hour, .. }) =
+                L0Path::parse(&format!("{root}/{d}/{n}"))
             {
                 if let Some(start) = time::date_start(&date) {
                     let h = start + i64::from(hour) * HOUR_NS;
@@ -1686,7 +1687,9 @@ pub fn first_logged_hour(fs: &dyn Fs, venue: &str) -> io::Result<Option<i64>> {
 
 /// Closed hours (before the hour of `now_ns`, at most `lookback_hours`
 /// back) whose `_open` folder still holds a file: hours the seal has not
-/// finished (U6 D7, `lake_seal_lag_hours`). Oldest first.
+/// finished (U6 D7, `lake_seal_lag_hours`). Oldest first. An hour before
+/// [`first_logged_hour`] is never sealed and is left out; before the seal's
+/// first run every such hour counts (ADR-041).
 pub fn unsealed_hours(
     fs: &dyn Fs,
     venue: &str,
@@ -1694,9 +1697,13 @@ pub fn unsealed_hours(
     lookback_hours: u32,
 ) -> io::Result<Vec<i64>> {
     let current = time::hour_start(now_ns);
+    let first = first_logged_hour(fs, venue)?;
     let mut out = Vec::new();
     for back in (1..=i64::from(lookback_hours)).rev() {
         let h = current - back * HOUR_NS;
+        if first.is_some_and(|f| h < f) {
+            continue;
+        }
         let dir = format!(
             "crypto/l0/_open/venue={venue}/date={}/hour={:02}",
             time::date(h),
