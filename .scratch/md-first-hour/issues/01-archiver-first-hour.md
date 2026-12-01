@@ -14,3 +14,7 @@ Spec: `../spec.md`.
 - [ ] Test: a date with an open file in an hour at or after the first hour still waits.
 - [ ] Test: the pre-first-hour files still exist after the run.
 - [ ] No existing test edited; full local gate passes.
+
+## Comments
+
+- Implemented in ddf5437 (red tests), 8e335f9 (fix: md_lake::seal::first_logged_hour, md-archiver date_state), 410d84a (ADR-041, docs).

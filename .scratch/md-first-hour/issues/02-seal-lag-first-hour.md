@@ -14,3 +14,7 @@ Spec: `../spec.md`.
 - [ ] Test: an unsealed hour at or after the first hour is still listed (existing `tests/unsealed.rs` keeps passing).
 - [ ] Lake with no seal record yet (fresh install, seal never ran): behaviour stated in the spec and tested.
 - [ ] No existing test edited; full local gate passes.
+
+## Comments
+
+- Implemented in 7537301 (red tests), 0f96601 (fix: unsealed_hours), 598acac (test fix), 410d84a (ADR-041, docs).
