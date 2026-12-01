@@ -384,6 +384,10 @@ _Avoid_: warm-up, backfill
 The JSON lines of one hour's seal: begin entries (sources and target offsets) and the done entry (offsets, counts, SHA-256, session runs).
 _Avoid_: journal (that is the OMS's), WAL
 
+**First hour** (첫 시간):
+The first UTC hour the seal seals (`md-lake seal --first-hour`, F7); an earlier hour's open files are never sealed and stay in `_open`. Readers take it from the lake: the earliest hour with a seal log (ADR-041).
+_Avoid_: start hour, collector start (the collector may start inside the hour before)
+
 
 ### Deployment
 

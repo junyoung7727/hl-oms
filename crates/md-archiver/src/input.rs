@@ -3,7 +3,10 @@
 //! connection lifetimes (pass 1) and the instrument row in effect.
 //!
 //! Only sealed L0 files and their manifest lines are read (lake contract
-//! 3.1); nothing under `crypto/l0/` is written.
+//! 3.1); nothing under `crypto/l0/` is written. The `_open` and `_seal`
+//! folders are only listed: an open file makes its date wait unless its hour
+//! is before the seal's first hour, the earliest hour with a seal log
+//! (ADR-041).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
@@ -13,6 +16,8 @@ use md_lake::fs::{Fs, LakeFile};
 use md_lake::paths::L0Path;
 use md_lake::qraw::{Record, Src};
 use md_lake::read::RecordIter;
+use md_lake::seal::first_logged_hour;
+use md_lake::time::{HOUR_NS, date_start};
 use serde_json::Value;
 
 /// The contract version this build reads (lake contract 6).
@@ -285,6 +290,18 @@ fn parse_line(line: &Value) -> Result<(String, L0File), String> {
     ))
 }
 
+/// The hour of an open file below `open_root` (`…/hour=HH/…`), if its
+/// folder is named as the lake contract names it.
+fn open_hour(path: &str, open_root: &str) -> Option<i64> {
+    let hh = path
+        .strip_prefix(open_root)?
+        .strip_prefix("/hour=")?
+        .split('/')
+        .next()?;
+    let h: i64 = hh.parse().ok().filter(|_| hh.len() == 2)?;
+    (0..24).contains(&h).then_some(h)
+}
+
 /// The state of `date` (spec D2). A manifest line or header of a newer
 /// contract, or layout `by_connection`, is a refusal.
 pub fn date_state(fs: &dyn Fs, venue: &str, date: &str) -> Result<DateState, InputError> {
@@ -292,12 +309,17 @@ pub fn date_state(fs: &dyn Fs, venue: &str, date: &str) -> Result<DateState, Inp
     for d in date_dirs(fs, venue, date)? {
         walk(fs, &d, &mut on_disk)?;
     }
+    let open_root = format!("crypto/l0/_open/venue={venue}/date={date}");
     let mut open = Vec::new();
-    walk(
-        fs,
-        &format!("crypto/l0/_open/venue={venue}/date={date}"),
-        &mut open,
-    )?;
+    walk(fs, &open_root, &mut open)?;
+    if !open.is_empty() {
+        // An hour before the seal's first hour is never sealed (F7): its open
+        // files are not part of the date. Without a seal log every open file
+        // counts (ADR-041).
+        if let (Some(first), Some(day)) = (first_logged_hour(fs, venue)?, date_start(date)) {
+            open.retain(|p| open_hour(p, &open_root).is_none_or(|h| day + h * HOUR_NS >= first));
+        }
+    }
     let mpath = manifest_path(venue, date);
     let has_manifest = fs.exists(&mpath);
     if !has_manifest && on_disk.is_empty() && open.is_empty() {

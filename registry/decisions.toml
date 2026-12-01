@@ -379,3 +379,13 @@ alternatives = ["저널에 킬 래치가 있는 동안 W1의 missing_at_venue만
 chosen = "crates/watcher/src/w1.rs compare: state.holds.kill이면 missing_at_venue를 만들지 않음. foreign·closed_in_journal·open_after_terminal·details와 W2·W3·W4는 그대로. 래치는 첫 일괄 취소 전에 내구화되고 라운드는 거래소 뒤에 저널을 읽으므로 주문이 사라진 것을 본 라운드는 래치도 봄; clear_hold kill은 열린 주문이 있으면 거절되므로 예외가 OMS의 따라잡기 뒤까지 남지 않음"
 gives_up = "킬 동안 W1이 거래소에서 사라진 주문을 알리는 것(그 뒤의 체결은 W2·W4가 봄), 래치 동안 다른 까닭으로 잃은 주문의 W1 경보"
 revisit = "OMS의 대조기가 링크가 끊긴 동안에도 주문 상태를 묻게 될 때, W1에 새 종류를 더할 때, 킬이 일괄 취소가 아닌 방법을 쓰게 될 때"
+
+[[adr]]
+id = "ADR-041"
+title = "읽는 쪽은 봉인의 첫 시간을 봉인 기록에서 안다"
+file = "docs/adr/ADR-041-readers-learn-the-first-hour-from-seal-logs.md"
+problem = "봉인은 첫 시간(F7) 앞의 시간을 봉인하지 않아, 정시가 아닌 때 시작한 수집기의 첫 부분 시간의 열린 파일이 _open에 남는다. 첫 시간을 모르는 md-archiver는 그 날짜와 그 뒤 모든 날짜의 L1을 만들지 않았고, lake_seal_lag_hours는 그 시간을 봉인되지 않은 시간으로 세어 약 58시간과 LakeSealLag을 냈다(시범 2026-11-29 ~ 12-01)"
+alternatives = ["가장 이른 봉인 기록의 시간을 첫 시간으로 읽음", "봉인이 첫 시간을 새 파일이나 목록 줄 필드에 씀(qdp 계약 변경)", "읽는 쪽에 --first-hour 설정", "첫 시간 앞의 열린 파일을 옮김", "부분 첫 시간도 봉인(F7 변경)"]
+chosen = "crates/md-lake/src/seal.rs first_logged_hour(가장 이른 date= 폴더의 가장 이른 hour=HH.json); unsealed_hours는 그 앞 시간을 세지 않고, md-archiver date_state는 그 앞 hour=HH 폴더의 열린 파일을 날짜에 넣지 않음. 봉인 기록이 없으면(봉인이 아직 돌지 않음) 모든 열린 파일이 지금처럼 셈. 봉인은 첫 시간부터 한 시간도 건너뛰지 않고 순서대로 기록을 쓰므로 그 앞 시간은 봉인되지 않을 시간이다"
+gives_up = "운영자가 --first-hour를 이미 봉인된 시간보다 앞으로 옮기면 그 사이 시간은 봉인이 처리할 때까지 지연으로 세지 않음; 첫 설치에서 봉인이 처음 돌기 전에는 첫 시간 앞 시간이 지연으로 셈; 부분 첫 시간의 데이터는 봉인된 L0에 없음(F7 유지)"
+revisit = "봉인이 시간을 건너뛰거나 순서 없이 봉인하게 될 때, 봉인 기록을 지우는 보존 정리를 더할 때, qdp 계약이 첫 시간을 명시적으로 기록할 때, 부분 첫 시간을 봉인하기로 할 때"
