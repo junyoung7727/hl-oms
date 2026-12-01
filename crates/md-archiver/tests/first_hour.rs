@@ -56,12 +56,15 @@ fn seal_from_03(lake: &Path) {
 
 /// An open collector file of `date` `hour`; returns its path and bytes.
 fn open_file(lake: &Path, date: &str, hour: u8) -> (PathBuf, Vec<u8>) {
-    let dir = lake.join(format!(
-        "crypto/l0/_open/venue=bybit/date={date}/hour={hour:02}"
-    ));
+    open_in(lake, date, &format!("hour={hour:02}"))
+}
+
+/// An open collector file in the folder `folder` of `date`.
+fn open_in(lake: &Path, date: &str, folder: &str) -> (PathBuf, Vec<u8>) {
+    let dir = lake.join(format!("crypto/l0/_open/venue=bybit/date={date}/{folder}"));
     fs::create_dir_all(&dir).expect("mkdir");
     let p = dir.join("md1-1767225771000000000-c1.qraw.zst.partial");
-    let bytes = format!("open {date} {hour:02}").into_bytes();
+    let bytes = format!("open {date} {folder}").into_bytes();
     fs::write(&p, &bytes).expect("open file");
     (p, bytes)
 }
@@ -134,4 +137,16 @@ fn without_a_seal_log_every_open_file_waits() {
     let r = run(&args(&dir)).expect("run");
     assert_eq!(built(&r), ["2026-01-05"]);
     assert_eq!(waiting(&r), ["2026-01-01", "2026-01-02"]);
+}
+
+#[test]
+fn an_open_file_in_a_misnamed_hour_folder_still_waits() {
+    for folder in ["hour=2", "hour=-1", "02"] {
+        let dir = common::test_dir("first_hour_misnamed");
+        golden_lake(&dir);
+        seal_from_03(&dir);
+        open_in(&dir, "2026-01-01", folder);
+        let r = run(&args(&dir)).expect("run");
+        assert_eq!(waiting(&r), ["2026-01-01", "2026-01-02"], "{folder}");
+    }
 }

@@ -1654,6 +1654,36 @@ impl Sealer {
     }
 }
 
+/// The seal's first hour (F7) as the lake records it: the earliest hour of
+/// the venue with a seal log; `None` before the seal's first run. The seal
+/// writes a log for every closed hour from its first hour on, in hour order,
+/// and none for an earlier hour, so an hour before this one is never sealed
+/// (ADR-041). A reader needs no copy of the seal's `--first-hour`.
+pub fn first_logged_hour(fs: &dyn Fs, venue: &str) -> io::Result<Option<i64>> {
+    let root = format!("crypto/l0/_seal/venue={venue}");
+    // `date=YYYY-MM-DD` sorts in date order: the first folder with a log
+    // holds the first hour.
+    let mut dates = fs.list(&root)?;
+    dates.retain(|d| d.starts_with("date="));
+    dates.sort();
+    for d in dates {
+        let mut first: Option<i64> = None;
+        for n in fs.list(&format!("{root}/{d}"))? {
+            if let Ok(L0Path::SealLog { date, hour, .. }) = L0Path::parse(&format!("{root}/{d}/{n}"))
+            {
+                if let Some(start) = time::date_start(&date) {
+                    let h = start + i64::from(hour) * HOUR_NS;
+                    first = Some(first.map_or(h, |f| f.min(h)));
+                }
+            }
+        }
+        if first.is_some() {
+            return Ok(first);
+        }
+    }
+    Ok(None)
+}
+
 /// Closed hours (before the hour of `now_ns`, at most `lookback_hours`
 /// back) whose `_open` folder still holds a file: hours the seal has not
 /// finished (U6 D7, `lake_seal_lag_hours`). Oldest first.
