@@ -34,7 +34,8 @@ use reqwest::Url;
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
 /// Whole request on one route, answer included (판단(모델 아님),
 /// alert-direct's value). Both routes together take at most 20 s, inside
-/// Alertmanager's notify timeout (ADR-042).
+/// Alertmanager's time for one flush, max(group_interval, 10 s): 1 min on
+/// the P1 route (ADR-042).
 pub const ROUTE_TIMEOUT: Duration = Duration::from_secs(10);
 /// Largest request body taken. Alertmanager cuts a Telegram message to 4,096
 /// characters, at most 16 KiB of UTF-8 plus the JSON around it (판단(모델

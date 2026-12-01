@@ -544,8 +544,8 @@ fn the_default_routes_are_alert_directs() {
     assert!(c.roots.is_none(), "the system's roots");
     assert_eq!(c.connect_timeout, tg_relay::CONNECT_TIMEOUT);
     assert_eq!(c.timeout, tg_relay::ROUTE_TIMEOUT);
-    // Both routes together stay inside Alertmanager's shortest notify
-    // timeout (10 s floor plus the group interval of 1 min, ADR-042).
+    // Both routes together stay inside Alertmanager's time for one flush:
+    // max(group_interval, 10 s), 1 min on the P1 route (ADR-042).
     assert!(tg_relay::ROUTE_TIMEOUT * 2 <= Duration::from_secs(60));
 }
 

@@ -3,8 +3,9 @@
 # (docs/operations/observability.md §8); this repository installs nothing.
 #
 # [[binary]]: a program of this workspace that a stack unit runs. The
-# operator builds it with `cargo build --release --locked -p <package>` and
-# installs `target/release/<package>` with `install -D -m <mode>` (§8).
+# operator builds it at the top of the repository with `cargo build --release
+# --locked -p <package> --target-dir target/install` and installs
+# `target/install/release/<package>` with `install -D -m <mode>` (§8).
 
 [[binary]]
 package = "tg-relay"

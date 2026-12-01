@@ -340,6 +340,10 @@ _Avoid_: notification (the stack's alerts are `[MON P?]`)
 A push service besides Telegram for direct alerts (alert-direct `SecondChannel`, design §7.7): it gets a copy of every message through its own bounded outbox and thread, and the Telegram-down notice. Which service is not decided (D3); md-collector and the OMS run without one (the OMS accepts only `second_channel = "none"`; `alerts::start` takes one for tests).
 _Avoid_: backup bot (it is the same bot that fails), fallback route (that is the pinned Telegram IP)
 
+**Telegram relay** (텔레그램 중계):
+The program `tg-relay` on `127.0.0.1:18081` that Alertmanager's Telegram configs name as `api_url` (ADR-042): it forwards `POST /bot<token>/sendMessage` and nothing else to the Bot API over alert-direct's two routes (DNS, then the pinned Telegram IP), with TLS to `api.telegram.org`, and gives Telegram's answer back unchanged, or 502 when no route answers. It carries the `[MON …]` messages only; direct alerts do not go through it.
+_Avoid_: proxy (it takes one request shape to one host), fallback route (that is one of its two routes)
+
 **Telegram-down notice** (텔레그램 장애 알림):
 The direct alert, on the second channel only, that Telegram has failed for more than `second_after_ms` (60 s; `[alert] second_after_ms` in the OMS): counted from the first failed attempt since Telegram last answered (delivered or refused), with the repeat rule (start, every 5 min, clear when Telegram answers). Not raised while nothing is queued (no probe).
 _Avoid_: Telegram outage (only failed sends are seen)
