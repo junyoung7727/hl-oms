@@ -27,6 +27,13 @@ The same happens on any install whose first start is not on the hour (the X1 ins
 
 Whether the partial first hour should instead be sealed (keeps ~37 min of data in sealed L0). Default: keep F7 (not sealed) and only fix the readers; say in the PR how a later change could seal it.
 
+## Mechanism (chosen in implementation, ADR-041)
+
+- The first hour is the earliest hour of the venue with a seal log (`md_lake::seal::first_logged_hour`). The seal writes a log for every closed hour from its first hour on, in order, without skipping one, and none before it. No persisted shape and no lake contract change.
+- `md-archiver` `date_state`: an open file in a `hour=HH` folder before that hour is not part of the date. A date with only such files is "no L0". A file in a folder not named `hour=HH` (00–23) still makes the date wait.
+- `unsealed_hours` (`lake_seal_lag_hours`): an hour before that hour is left out.
+- No seal log yet (fresh install, the seal never ran): no first hour is known, and every open file counts as before (the archiver waits, the lag counts). A seal that never runs is a lag.
+
 ## Tickets
 
 - `issues/01-archiver-first-hour.md`
