@@ -1,6 +1,15 @@
 # Repository file (under deploy/observability/) -> install path and mode.
 # The operator installs with `install -D -m <mode> <src> <dst>`
 # (docs/operations/observability.md §8); this repository installs nothing.
+#
+# [[binary]]: a program of this workspace that a stack unit runs. The
+# operator builds it with `cargo build --release --locked -p <package>` and
+# installs `target/release/<package>` with `install -D -m <mode>` (§8).
+
+[[binary]]
+package = "tg-relay"
+dst = "/usr/local/bin/tg-relay"
+mode = "0755"
 
 [[file]]
 src = "alertmanager/alertmanager.json"
@@ -115,6 +124,11 @@ mode = "0644"
 [[file]]
 src = "systemd/oms-projector.service"
 dst = "/etc/systemd/system/oms-projector.service"
+mode = "0644"
+
+[[file]]
+src = "systemd/tg-relay.service"
+dst = "/etc/systemd/system/tg-relay.service"
 mode = "0644"
 
 [[file]]

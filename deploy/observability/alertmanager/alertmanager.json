@@ -95,6 +95,7 @@
         {
           "bot_token_file": "/etc/hl-oms/alertmanager-telegram-token",
           "chat_id_file": "/etc/hl-oms/alertmanager-telegram-chat-id",
+          "api_url": "http://127.0.0.1:18081",
           "parse_mode": "",
           "send_resolved": true,
           "message": "[MON P1] {{ .GroupLabels.alertname }}{{ with .GroupLabels.venue }} {{ . }}{{ end }} {{ if eq .Status \"firing\" }}발생 {{ len .Alerts.Firing }}건{{ else }}해소{{ end }}\n{{ range .Alerts }}- {{ if eq .Status \"resolved\" }}(해소) {{ end }}{{ .Annotations.summary }} ({{ .StartsAt.UTC.Format \"01-02 15:04:05\" }} UTC)\n{{ end }}"
@@ -107,6 +108,7 @@
         {
           "bot_token_file": "/etc/hl-oms/alertmanager-telegram-token",
           "chat_id_file": "/etc/hl-oms/alertmanager-telegram-chat-id",
+          "api_url": "http://127.0.0.1:18081",
           "parse_mode": "",
           "send_resolved": true,
           "disable_notifications": true,
@@ -120,6 +122,7 @@
         {
           "bot_token_file": "/etc/hl-oms/alertmanager-telegram-token",
           "chat_id_file": "/etc/hl-oms/alertmanager-telegram-chat-id",
+          "api_url": "http://127.0.0.1:18081",
           "parse_mode": "",
           "send_resolved": false,
           "disable_notifications": true,

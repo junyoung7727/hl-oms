@@ -40,6 +40,7 @@ const STACK: &[(&str, Want)] = &[
         Is("/mnt/nvme/observability/alertmanager"),
     ),
     ("grafana.service", Is("/mnt/nvme/observability/grafana")),
+    ("tg-relay.service", Absent),
 ];
 
 /// U18: restarted after a failure, sandboxed, and stopped by no other unit
@@ -85,6 +86,7 @@ pub const MEMORY_MAX: &[(&str, &str)] = &[
     ("vmalert-logs.service", "200M"),
     ("alertmanager.service", "100M"),
     ("grafana.service", "512M"),
+    ("tg-relay.service", "50M"),
     ("md-collector@.service", "1G"),
     ("md-lake-seal@.service", "1G"),
     ("md-archiver@.service", "4G"),
@@ -253,6 +255,15 @@ const OMS_SANDBOX: &[(&str, &str, Want)] = &[
     ("Service", "ProtectHome", Is("yes")),
     ("Service", "PrivateTmp", Is("yes")),
 ];
+
+/// The Telegram relay (ADR-042): its unit and the one address it listens
+/// on (U8). Alertmanager's `api_url` names that address (R11).
+pub const RELAY: &str = "tg-relay.service";
+pub const RELAY_LISTEN: &str = "127.0.0.1:18081";
+/// U14: where a binary of this workspace (`[[binary]]` of the install map)
+/// goes, and its mode.
+const BIN_DIR: &str = "/usr/local/bin/";
+const BIN_MODE: &str = "0755";
 
 /// Files under `deploy/observability/` that are not installed (U14).
 const NOT_INSTALLED: &[&str] = &["README.md", "install.toml", "venues.toml", "metrics.toml"];
@@ -642,7 +653,7 @@ fn u8_listeners(p: &Parsed, out: &mut Vec<Finding>) {
     // one as a second listener (VictoriaMetrics, Alertmanager) or let the
     // last value win.
     for u in &p.units {
-        for flag in ["httpListenAddr", "web.listen-address"] {
+        for flag in ["httpListenAddr", "web.listen-address", "listen"] {
             for v in flag_values(u, flag) {
                 if !loopback_port(&v) {
                     finding(
@@ -668,6 +679,17 @@ fn u8_listeners(p: &Parsed, out: &mut Vec<Finding>) {
             if flag_values(u, flag).len() != 1 {
                 finding(out, &u.path, "U8", format!("-{flag} must be given once"));
             }
+        }
+    }
+    // The relay listens where Alertmanager's `api_url` sends (R11).
+    for u in required(p, RELAY, "U8", out) {
+        if flag_values(u, "listen") != [RELAY_LISTEN] {
+            finding(
+                out,
+                &u.path,
+                "U8",
+                format!("--listen must be given once as {RELAY_LISTEN}, the address of Alertmanager's api_url"),
+            );
         }
     }
     for u in named(p, "alertmanager.service") {
@@ -993,6 +1015,41 @@ fn install_target(src: &str) -> (String, &'static str) {
     }
 }
 
+/// The program of each command line of a unit: its first word, without
+/// systemd's prefixes (`-`, `@`, `:`, `+`, `!`).
+fn programs(u: &Unit) -> Vec<&str> {
+    exec_lines(u)
+        .into_iter()
+        .filter_map(|l| l.split_whitespace().next())
+        .map(|w| w.trim_start_matches(['-', '@', ':', '+', '!']))
+        .collect()
+}
+
+/// `(package, dst, mode)` of every `[[binary]]` of the install map; a
+/// malformed entry is a finding and is left out.
+fn binary_entries(p: &Parsed, out: &mut Vec<Finding>) -> Vec<(String, String, String)> {
+    let path = format!("{OBS}install.toml");
+    let bins = p
+        .toml
+        .get(&path)
+        .and_then(|v| v.get("binary"))
+        .and_then(|v| v.as_array());
+    let mut entries = Vec::new();
+    for (i, b) in bins.into_iter().flatten().enumerate() {
+        let get = |k: &str| b.get(k).and_then(|v| v.as_str()).map(str::to_string);
+        match (get("package"), get("dst"), get("mode")) {
+            (Some(pk), Some(d), Some(m)) => entries.push((pk, d, m)),
+            _ => finding(
+                out,
+                &path,
+                "U14",
+                format!("[[binary]] {i} needs package, dst and mode as strings"),
+            ),
+        }
+    }
+    entries
+}
+
 /// `(src, dst, mode)` of every entry of the install map; a malformed entry
 /// is a finding and is left out.
 pub fn install_entries(p: &Parsed, out: &mut Vec<Finding>) -> Vec<(String, String, String)> {
@@ -1052,6 +1109,42 @@ fn u14_install_map(t: &Tree, p: &Parsed, out: &mut Vec<Finding>) {
     for file in t.files.keys().filter_map(|k| k.strip_prefix(OBS)) {
         if !not_installed(file) && !srcs.contains(file) {
             finding(out, &path, "U14", format!("{file} has no install entry"));
+        }
+    }
+    let bins = binary_entries(p, out);
+    let mut seen = BTreeSet::new();
+    for (package, dst, mode) in &bins {
+        if !seen.insert(dst.as_str()) {
+            finding(out, &path, "U14", format!("binary dst {dst} is given twice"));
+        }
+        if *dst != format!("{BIN_DIR}{package}") || mode != BIN_MODE {
+            finding(
+                out,
+                &path,
+                "U14",
+                format!(
+                    "binary {package} must install to {BIN_DIR}{package} with mode {BIN_MODE} (found {dst} {mode})"
+                ),
+            );
+        }
+        if !p.units.iter().any(|u| programs(u).contains(&dst.as_str())) {
+            finding(
+                out,
+                &path,
+                "U14",
+                format!("binary {dst}: no unit runs it"),
+            );
+        }
+    }
+    for u in named(p, RELAY) {
+        let runs = programs(u);
+        if runs.is_empty() || !runs.iter().all(|r| bins.iter().any(|(_, d, _)| d == r)) {
+            finding(
+                out,
+                &u.path,
+                "U14",
+                "its program is no [[binary]] dst of the install map",
+            );
         }
     }
     for u in &p.units {
@@ -3609,5 +3702,104 @@ fn the_oms_units_are_sandboxed() {
         "Nice=10\n",
         "Nice=10\nSlice=trading.slice\n",
         &["U24"],
+    );
+}
+
+#[test]
+fn the_relay_listens_on_its_one_loopback_address() {
+    for to in [
+        "--listen 0.0.0.0:18081",
+        "--listen 127.0.0.1:18082",
+        "--listen=127.0.0.1:18081 --listen 127.0.0.1:18082",
+        "--listen 127.0.0.1:18081 -listen=0.0.0.0:1",
+        "--other",
+    ] {
+        plant(RELAY, "--listen 127.0.0.1:18081", to, &["U8"]);
+    }
+    // Another spelling of the same address passes.
+    plant(
+        RELAY,
+        "--listen 127.0.0.1:18081",
+        "--listen=127.0.0.1:18081",
+        &[],
+    );
+    // A `--listen` off loopback in any other unit fails too.
+    plant(
+        "victoriametrics.service",
+        "-httpListenAddr=127.0.0.1:8428",
+        "-httpListenAddr=127.0.0.1:8428 --listen=0.0.0.0:1",
+        &["U8"],
+    );
+}
+
+#[test]
+fn the_relay_is_a_stack_unit_with_its_design_cap() {
+    plant(RELAY, "MemoryMax=50M\n", "MemoryMax=100M\n", &["U6"]);
+    plant(RELAY, "User=hlobs\n", "", &["U15"]);
+    for (from, to) in [
+        ("Restart=on-failure\n", "Restart=always\n"),
+        ("RestartSec=5\n", ""),
+        ("NoNewPrivileges=yes\n", ""),
+        ("ProtectSystem=strict\n", "ProtectSystem=full\n"),
+        ("ProtectHome=yes\n", ""),
+        ("PrivateTmp=yes\n", ""),
+        // It writes nowhere.
+        (
+            "PrivateTmp=yes\n",
+            "PrivateTmp=yes\nReadWritePaths=/mnt/nvme/observability\n",
+        ),
+        (
+            "After=network.target\n",
+            "After=network.target\nPartOf=alertmanager.service\n",
+        ),
+    ] {
+        plant(RELAY, from, to, &["U18"]);
+    }
+    let mut t = Tree::real();
+    t.remove(&unit(RELAY));
+    let f = crate::check(&t);
+    for rule in ["U6", "U8", "U18"] {
+        assert!(
+            f.iter()
+                .any(|x| x.rule == rule && x.file == unit(RELAY) && x.text == "missing"),
+            "{rule}: {f:?}"
+        );
+    }
+}
+
+#[test]
+fn the_relay_binary_is_in_the_install_map() {
+    let entry = "[[binary]]\npackage = \"tg-relay\"\ndst = \"/usr/local/bin/tg-relay\"\nmode = \"0755\"\n";
+    for to in [
+        // Gone: the relay unit runs a program that nothing installs.
+        String::new(),
+        entry.replace("/usr/local/bin/tg-relay", "/usr/local/lib/hl-oms-obs/tg-relay"),
+        entry.replace("\"0755\"", "\"0644\""),
+        entry.replace("package = \"tg-relay\"\n", ""),
+        entry.replace("\"tg-relay\"", "\"tg-relay2\""),
+        // Given twice.
+        format!("{entry}\n{entry}"),
+        // A binary that no unit runs.
+        format!(
+            "{entry}\n{}",
+            entry.replace("tg-relay", "oms-export")
+        ),
+    ] {
+        let mut t = Tree::real();
+        t.replace(INSTALL, entry, &to);
+        assert_rules(&crate::check(&t), &["U14"]);
+    }
+    // The unit runs another path than the map's.
+    plant(
+        RELAY,
+        "ExecStart=/usr/local/bin/tg-relay ",
+        "ExecStart=/usr/local/bin/tg-relay-old ",
+        &["U14"],
+    );
+    plant(
+        RELAY,
+        "ExecStart=/usr/local/bin/tg-relay ",
+        "ExecStart=/usr/bin/env /usr/local/bin/tg-relay ",
+        &["U14"],
     );
 }

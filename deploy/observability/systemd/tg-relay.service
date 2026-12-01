@@ -1,0 +1,20 @@
+# Not installed or enabled by this repository: docs/operations/observability.md.
+[Unit]
+Description=tg-relay: Alertmanager to Telegram on 127.0.0.1:18081 over alert-direct's routes (ADR-042)
+After=network.target
+
+[Service]
+Type=simple
+User=hlobs
+Group=hlobs
+ExecStart=/usr/local/bin/tg-relay --listen 127.0.0.1:18081
+Restart=on-failure
+RestartSec=5
+MemoryMax=50M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
