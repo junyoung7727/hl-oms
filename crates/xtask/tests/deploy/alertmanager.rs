@@ -14,7 +14,11 @@ pub const AM: &str = "deploy/observability/alertmanager/alertmanager.json";
 /// else): dashboard and weekly review only, so no integration.
 const DEFAULT_RECEIVER: &str = "null";
 /// R10: the labels every message is grouped by (inherited by every child).
-const GROUP_BY: &[&str] = &["alertname", "venue"];
+/// `unit` keeps each daily job's `DailyJobFailed` in its own group: a
+/// resolve of a job that never failed then meets a group with nothing
+/// firing and sends nothing (ADR-043, A-26). No vmalert alert has a `unit`
+/// label, so their groups do not change.
+const GROUP_BY: &[&str] = &["alertname", "venue", "unit"];
 /// R10: the child routes, in this order: the one matcher, the receiver,
 /// `group_wait` / `group_interval` / `repeat_interval` (spec D8; the
 /// timings are 판단(모델 아님), each one written out: a missing one would
@@ -775,6 +779,12 @@ fn the_routes_send_watchdog_p1_p2_where_they_belong() {
     // Grouping without the venue: one message for every venue's alerts.
     plant(|v| v["route"]["group_by"] = json!(["alertname"]), &["R10"]);
     plant(|v| v["route"]["group_by"] = json!(["..."]), &["R10"]);
+    // Grouping without the unit: a daily job's resolve joins another job's
+    // firing `DailyJobFailed` of the same venue and is sent (ADR-043).
+    plant(
+        |v| v["route"]["group_by"] = json!(["alertname", "venue"]),
+        &["R10"],
+    );
     // A child that groups by something else.
     plant(
         |v| routes_mut(v)[3]["group_by"] = json!(["alertname"]),
@@ -879,7 +889,7 @@ fn the_routes_send_watchdog_p1_p2_where_they_belong() {
         &["R10"],
     );
     plant(|v| routes_mut(v)[3]["group_wait"] = json!("30m"), &["R10"]);
-    // A key on the root route; `...` next to the two labels (one group for
+    // A key on the root route; `...` next to the three labels (one group for
     // every label set).
     plant(
         |v| v["route"]["mute_time_intervals"] = json!(["night"]),

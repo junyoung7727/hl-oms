@@ -3,7 +3,8 @@
     "receiver": "null",
     "group_by": [
       "alertname",
-      "venue"
+      "venue",
+      "unit"
     ],
     "routes": [
       {
