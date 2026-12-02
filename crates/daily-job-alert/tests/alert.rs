@@ -384,7 +384,8 @@ fn a_down_or_hung_alertmanager_ends_within_the_total_bound() {
     let many = Retry {
         attempts: 1000,
         pause: Duration::from_millis(20),
-        per_try: Duration::from_millis(200),
+        // Longer than the total: each attempt ends with the total.
+        per_try: Duration::from_secs(5),
         total: Duration::from_millis(400),
     };
     // Refused: nothing listens.
@@ -397,7 +398,11 @@ fn a_down_or_hung_alertmanager_ends_within_the_total_bound() {
         &many,
     );
     assert!(matches!(r, Err(Failure::NotPosted(_))), "{r:?}");
-    assert!(t.elapsed() < Duration::from_secs(3), "{:?}", t.elapsed());
+    assert!(
+        t.elapsed() < Duration::from_millis(1500),
+        "{:?}",
+        t.elapsed()
+    );
     // Hung: the request is read and never answered.
     let fake = FakeHttp::start(Answer::Hang);
     let t = Instant::now();
@@ -408,7 +413,11 @@ fn a_down_or_hung_alertmanager_ends_within_the_total_bound() {
         &many,
     );
     assert!(matches!(r, Err(Failure::NotPosted(_))), "{r:?}");
-    assert!(t.elapsed() < Duration::from_secs(3), "{:?}", t.elapsed());
+    assert!(
+        t.elapsed() < Duration::from_millis(1500),
+        "{:?}",
+        t.elapsed()
+    );
     let n = fake.requests().len();
     assert!((1..=3).contains(&n), "{n}");
 }

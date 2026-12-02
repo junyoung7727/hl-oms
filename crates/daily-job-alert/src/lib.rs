@@ -146,11 +146,7 @@ fn outcome(show: &str) -> Option<(String, u32)> {
             {
                 result = Some(v.to_string());
             }
-            Some(("ExecMainStatus", v))
-                if !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()) =>
-            {
-                status = v.parse().ok();
-            }
+            Some(("ExecMainStatus", v)) => status = v.parse().ok(),
             _ => {}
         }
     }
@@ -293,9 +289,7 @@ fn post(addr: SocketAddr, body: &str, retry: &Retry) -> Result<(), String> {
     let left = || retry.total.saturating_sub(start.elapsed());
     let mut last = "no attempt within the total time".to_string();
     for attempt in 1..=retry.attempts {
-        if left().is_zero() {
-            break;
-        }
+        // After `total` each attempt times out at once.
         match post_once(addr, body, retry.per_try.min(left())) {
             Ok(code) if (200..300).contains(&code) => return Ok(()),
             Ok(code) => last = format!("attempt {attempt}: HTTP {code}"),
