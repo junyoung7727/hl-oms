@@ -3956,7 +3956,15 @@ fn each_daily_job_names_the_two_handlers_once_with_its_full_name() {
         ] {
             plant(job, from, to, &["U25"]);
         }
-        // In [Service], where systemd does not read it.
+        // Also in [Service], where systemd does not read it.
+        let mut t = Tree::real();
+        let text = t.files[&unit(job)].clone();
+        t.set(
+            &unit(job),
+            &text.replace("[Service]\n", &format!("[Service]\n{both}")),
+        );
+        assert_rules(&crate::check(&t), &["U25"]);
+        // Only in [Service].
         let mut t = Tree::real();
         t.replace(&unit(job), both, "");
         let text = t.files[&unit(job)].clone();
