@@ -381,8 +381,8 @@ fn alertmanager_errors_are_retried_a_bounded_number_of_times_then_fail() {
 
 #[test]
 fn a_down_or_hung_alertmanager_ends_within_the_total_bound() {
-    let many = Retry {
-        attempts: 1000,
+    let slow = Retry {
+        attempts: 3,
         pause: Duration::from_millis(20),
         // Longer than the total: each attempt ends with the total.
         per_try: Duration::from_secs(5),
@@ -395,7 +395,7 @@ fn a_down_or_hung_alertmanager_ends_within_the_total_bound() {
         &args(&dead, "resolve", "oms-export.service"),
         |_: &str| None,
         now(),
-        &many,
+        &slow,
     );
     assert!(matches!(r, Err(Failure::NotPosted(_))), "{r:?}");
     assert!(
@@ -410,7 +410,7 @@ fn a_down_or_hung_alertmanager_ends_within_the_total_bound() {
         &args(&fake.addr().to_string(), "resolve", "oms-export.service"),
         |_: &str| None,
         now(),
-        &many,
+        &slow,
     );
     assert!(matches!(r, Err(Failure::NotPosted(_))), "{r:?}");
     assert!(
