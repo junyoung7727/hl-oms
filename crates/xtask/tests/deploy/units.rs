@@ -1760,9 +1760,6 @@ fn u25_job_handlers(p: &Parsed, out: &mut Vec<Finding>) {
         for u in required(p, name, "U25", out) {
             for &(key, want) in JOB_HOOKS {
                 expect(u, "U25", ("Unit", key, Is(want)), out);
-                if u.ini.any(key).len() != u.ini.values("Unit", key).len() {
-                    finding(out, &u.path, "U25", format!("{key}= only in [Unit]"));
-                }
             }
         }
     }
@@ -3956,7 +3953,8 @@ fn each_daily_job_names_the_two_handlers_once_with_its_full_name() {
         ] {
             plant(job, from, to, &["U25"]);
         }
-        // Also in [Service], where systemd does not read it.
+        // Also in [Service], where systemd does not read it: a handler
+        // named outside the two hooks.
         let mut t = Tree::real();
         let text = t.files[&unit(job)].clone();
         t.set(
