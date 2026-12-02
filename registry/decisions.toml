@@ -409,3 +409,13 @@ alternatives = ["OnFailure=/OnSuccess= 템플릿 처리기가 Alertmanager API v
 chosen = "crates/daily-job-alert(Rust, serde_json만): --alertmanager <루프백> fire|resolve <단위>. 네 작업 단위의 [Unit]에 OnFailure=daily-job-alert@%n.service와 OnSuccess=daily-job-resolve@%n.service. 단위 이름은 md-lake-seal@·md-archiver@·crypto-lake-audit@<[a-z0-9_-]+>.service와 oms-export.service만(그 밖은 종료 코드 2, 아무것도 보내지 않음). fire는 systemctl show -p Result -p ExecMainStatus를 읽고 alertname=DailyJobFailed, severity=P2, unit, 거래소 템플릿이면 venue, 한국어 summary(작업, Result, 종료 코드, journalctl -u, 아카이버는 §4의 손 실행), startsAt 지금, endsAt 지금+26시간을 POST /api/v2/alerts. resolve는 같은 라벨에 endsAt 지금. 2xx만 성공, 시도 넷·2초 간격·시도마다 5초·모두 30초, 그 뒤 종료 코드 1. 처리기 단위: oneshot, hlobs, TimeoutStartSec=90, MemoryMax=32M, IPAddressDeny=any와 IPAddressAllow=localhost, U18의 격리, 쓰는 곳 없음, OnFailure/OnSuccess 없음(고리 없음). install.toml의 [[binary]]와 단위 둘. 경로는 4번(telegram-p2), Alertmanager의 group_by에 unit을 더해 작업마다 묶음이 따로(다른 작업의 해소가 울리는 묶음에 섞여 문자를 만들지 않음), 억제 규칙 추가 없음. 배치 검사 U25, U2 예외, U6·U14·U15·U18, G6(D3 글 패널)"
 gives_up = "일일 작업의 실패 역사(지표 없음), Alertmanager가 죽은 동안의 문자(tg-relay가 죽으면 늦게 옴, 둘 다 매일 확인 명령이 남음), Alertmanager가 다시 시작되면 울리던 알림, 처리기 자신의 실패 알림, 해소 처리기가 실패하면 26시간까지 울림"
 revisit = "Alertmanager의 판을 올릴 때(A-26), 일일 작업을 더하거나 이름을 바꿀 때, 바깥 dead-man(Q1)이나 둘째 채널(D3)이 정해질 때, 단위 상태를 지표로 내보내기로 할 때"
+
+[[adr]]
+id = "ADR-044"
+title = "시세 대시보드 둘: 수집 감시(D2)와 시세 데이터(D5), 종목 수에 맞춘 규칙"
+file = "docs/adr/ADR-044-market-data-dashboards-health-and-data.md"
+problem = "D2가 수집 상태(메시지, 공백, 재연결, 지연, 멈춘 주제, 큐)와 종목별 시세(스프레드, 호가 깊이)를 섞어 소유자가 깊이 패널을 '10단 책도 받는다'로 읽었고, 종목 변수 All의 종목별 선은 계획한 수백 종목에서 읽을 수 없고 느리다"
+alternatives = ["D2는 감시만, 새 D5에 시세 데이터(D2 uid 유지)", "D2 하나를 행으로 나눔", "종목 집계를 기록 규칙으로", "그대로 두고 종목 기본값만 하나로"]
+chosen = "D2(uid d2-market-data, 'D2 시세 수집 감시: 수집이 비거나 늦는 곳이 있나'): 거래소 변수 하나, 거래소·시장·채널·연결별 패널과 종목 topk 표(마지막 메시지 경과, 수신 지연 p99, 10분 공백; N 20, 순간 질의), 알림 패널과 G8의 MdTopicsStale 식 유지, 재연결은 주제 합(알림 값)과 주제 중 최댓값. D5(uid d5-market-data, 'D5 시세 데이터: 종목의 스프레드와 호가는 어떤가'): 거래소·시장·종목(All 없음, 기본 BTCUSDT) 변수, 모든 종목의 표(스프레드 topk, 10단 깊이 bottomk를 호가 통화(md_mid_px 곱)와 기준 코인으로), 고른 종목의 선(스프레드, 중간 가격, 10·50단 깊이 매수·매도). install.toml에 D5. 배치 검사 G8은 D1~D5, G11: D2에 종목 변수 없음, symbol 라벨을 가진 지표의 선택자는 그것을 버리는 집계 안이거나 식 전체가 topk/bottomk(N <= 20) 순간 표; D5의 symbol 변수는 includeAll false, 선은 symbol=~\"$symbol\". expr.rs에 keeping·outer_call, FUNCTIONS에 bottomk"
+gives_up = "D2 한 화면의 시세, 종목 하나의 지연·공백 시계열(표의 지금 값만); 합으로 울리는 MdReconnectsHigh·MdGapsHigh는 종목 수와 함께 커짐(알림 규칙은 범위 밖); 호가 통화 깊이는 중간 가격이 있는 종목만, inverse는 호가 통화가 아님"
+revisit = "시세 지표에 라벨이나 종목 집계 지표를 더할 때, 시장 단위 알림을 종목 수에 맞게 바꿀 때, 거래소를 더할 때, 종목 수가 계열 수 판단을 측정으로 바꿀 만큼 늘었을 때"

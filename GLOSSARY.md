@@ -435,6 +435,10 @@ _Avoid_: hold severity (a class decides the delay and the OMS-up gate as well as
 The rule (G10) that every journal event name of `Event::name` is in exactly one of three lists: the order and fill panel of the event timeline D4, its hold, kill and mismatch panel, or the deploy check's left-out list (frequent, periodic or bookkeeping kinds). A new event kind without a place, a kind in two panels and a misspelt kind fail the check (ADR-038).
 _Avoid_: event filter (the lists are a partition, not a choice of what to show)
 
+**Dashboard scale rule** (대시보드 규모 규칙):
+The rule (G11) that the collection-health dashboard D2 does not grow with the number of symbols: no symbol variable, and every selector of a metric with a `symbol` label is inside an aggregation that drops it, or the whole expression is a `topk`/`bottomk` table of at most 20 rows on an instant query. On the market-data dashboard D5 the symbol variable has no "All" and every line is filtered to the chosen symbols (ADR-044).
+_Avoid_: cardinality limit (the rule is on what a dashboard draws, not on the series stored)
+
 **Install map** (설치 지도):
 `deploy/observability/install.toml`: each repository file under `deploy/observability/` with the absolute path and mode it is installed to. The operator installs from it; this repository installs nothing (ADR-035).
 _Avoid_: manifest (that is the lake's), package
