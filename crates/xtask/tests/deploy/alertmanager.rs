@@ -105,14 +105,19 @@ const INHIBIT_KEYS: &[&str] = &["source_matchers", "target_matchers", "equal"];
 /// R11: keys that would hold a secret in the file, or send it elsewhere
 /// (another API host, a proxy). A webhook address is a secret too (a
 /// dead-man ping address keeps the dead-man quiet): only `url_file`.
+/// `api_url` is allowed in a Telegram config only, as [`relay_url`].
 const FORBIDDEN_KEYS: &[&str] = &[
     "bot_token",
     "chat_id",
-    "api_url",
     "http_config",
     "telegram_api_url",
     "url",
 ];
+/// R11: the one `api_url` allowed, in every Telegram config: the loopback
+/// relay to Telegram (ADR-042; its listener is U8's).
+pub fn relay_url() -> String {
+    format!("http://{}", crate::units::RELAY_LISTEN)
+}
 /// R11: the keys of every Telegram config that name its secret files.
 const SECRET_FILES: &[&str] = &["bot_token_file", "chat_id_file"];
 
@@ -244,6 +249,7 @@ pub fn check(t: &Tree, p: &Parsed, out: &mut Vec<Finding>) {
     r10_inhibit(p, doc, out);
     r11_keys(doc, out);
     r11_files(doc, out);
+    r11_api_url(doc, out);
 }
 
 /// No deploy file holds a token or a chat id. No R11 finding repeats the
@@ -294,15 +300,55 @@ fn r11_keys(doc: &Value, out: &mut Vec<Finding>) {
     }
 }
 
-fn r11_files(doc: &Value, out: &mut Vec<Finding>) {
-    let configs = doc
-        .get("receivers")
+fn telegram_configs(doc: &Value) -> impl Iterator<Item = &Value> {
+    doc.get("receivers")
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
         .filter_map(|r| r.get("telegram_configs").and_then(Value::as_array))
-        .flatten();
-    for c in configs {
+        .flatten()
+}
+
+/// Every Telegram config sends to the relay, and no other object of the
+/// file has an `api_url`. The value found is not printed: it may hold the
+/// token.
+fn r11_api_url(doc: &Value, out: &mut Vec<Finding>) {
+    let want = relay_url();
+    let configs: Vec<&Value> = telegram_configs(doc).collect();
+    for c in &configs {
+        if c.get("api_url").and_then(Value::as_str) != Some(want.as_str()) {
+            finding(
+                out,
+                AM,
+                "R11",
+                format!(
+                    "every telegram config needs api_url {want}, the relay (the value is missing or another one)"
+                ),
+            );
+        }
+    }
+    let mut todo = vec![doc];
+    while let Some(v) = todo.pop() {
+        match v {
+            Value::Object(m) => {
+                if m.contains_key("api_url") && !configs.iter().any(|c| std::ptr::eq(*c, v)) {
+                    finding(
+                        out,
+                        AM,
+                        "R11",
+                        "key api_url is allowed in a telegram config only",
+                    );
+                }
+                todo.extend(m.values());
+            }
+            Value::Array(a) => todo.extend(a),
+            _ => {}
+        }
+    }
+}
+
+fn r11_files(doc: &Value, out: &mut Vec<Finding>) {
+    for c in telegram_configs(doc) {
         for key in SECRET_FILES {
             let path = c.get(*key).and_then(Value::as_str);
             let ok = path.is_some_and(|p| {
@@ -1250,4 +1296,58 @@ fn secret_files_are_absolute_paths_under_etc() {
         |v| telegram_mut(v, "telegram-p1")["chat_id_file"] = json!("/etc/hl-oms/other-chat-id"),
         &[],
     );
+}
+
+#[test]
+fn api_url_is_the_relay_inside_each_telegram_config_only() {
+    let relay = json!(relay_url());
+    // Another value: R11, and the finding does not repeat it.
+    let token = format!("{}:{}", "7".repeat(10), "a".repeat(35));
+    for value in [
+        json!("http://127.0.0.1:18082"),
+        json!("http://127.0.0.1:18081/"),
+        json!("https://127.0.0.1:18081"),
+        json!("http://localhost:18081"),
+        json!("https://api.telegram.org"),
+        json!("https://149.154.167.220"),
+        json!(format!("http://127.0.0.1:18081/bot{token}")),
+        json!(1),
+        json!(null),
+    ] {
+        let mut t = Tree::real();
+        edit(&mut t, |v| telegram_mut(v, "telegram-p2")["api_url"] = value.clone());
+        let f = crate::check(&t);
+        assert_rules(&f, &["R11"]);
+        if let Some(s) = value.as_str() {
+            assert!(f.iter().all(|x| !x.text.contains(s)), "{f:?}");
+        }
+    }
+    // Missing in one config: Alertmanager would go to api.telegram.org.
+    for name in ["telegram-p1", "telegram-p2", "telegram-p2-noresolve"] {
+        plant(
+            |v| {
+                telegram_mut(v, name).as_object_mut().unwrap().remove("api_url");
+            },
+            &["R11"],
+        );
+    }
+    // The relay's address anywhere else.
+    plant(
+        |v| receiver_mut(v, "telegram-p1")["api_url"] = relay.clone(),
+        &["R10", "R11"],
+    );
+    plant(|v| v["global"] = json!({"api_url": relay.clone()}), &["R11"]);
+    plant(
+        |v| v["global"] = json!({"telegram_api_url": relay.clone()}),
+        &["R11"],
+    );
+    // The other forbidden keys still fail next to it.
+    for (key, value) in [
+        ("bot_token", json!("x")),
+        ("chat_id", json!(12345)),
+        ("http_config", json!({"proxy_url": "http://127.0.0.1:1/"})),
+        ("url", json!("https://127.0.0.1:1/ping/x")),
+    ] {
+        plant(|v| telegram_mut(v, "telegram-p1")[key] = value, &["R11"]);
+    }
 }

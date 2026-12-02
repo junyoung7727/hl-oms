@@ -389,3 +389,13 @@ alternatives = ["가장 이른 봉인 기록의 시간을 첫 시간으로 읽�
 chosen = "crates/md-lake/src/seal.rs first_logged_hour(가장 이른 date= 폴더의 가장 이른 hour=HH.json); unsealed_hours는 그 앞 시간을 세지 않고, md-archiver date_state는 그 앞 hour=HH 폴더의 열린 파일을 날짜에 넣지 않음. 봉인 기록이 없으면(봉인이 아직 돌지 않음) 모든 열린 파일이 지금처럼 셈. 봉인은 첫 시간부터 한 시간도 건너뛰지 않고 순서대로 기록을 쓰므로 그 앞 시간은 봉인되지 않을 시간이다"
 gives_up = "운영자가 --first-hour를 이미 봉인된 시간보다 앞으로 옮기면 그 사이 시간은 봉인이 처리할 때까지 지연으로 세지 않음; 첫 설치에서 봉인이 처음 돌기 전에는 첫 시간 앞 시간이 지연으로 셈; 부분 첫 시간의 데이터는 봉인된 L0에 없음(F7 유지)"
 revisit = "봉인이 시간을 건너뛰거나 순서 없이 봉인하게 될 때, 봉인 기록을 지우는 보존 정리를 더할 때, qdp 계약이 첫 시간을 명시적으로 기록할 때, 부분 첫 시간을 봉인하기로 할 때"
+
+[[adr]]
+id = "ADR-042"
+title = "Alertmanager의 Telegram 전송: 로컬 중계 tg-relay"
+file = "docs/adr/ADR-042-alertmanager-telegram-relay.md"
+problem = "이 PC에서 api.telegram.org는 시간 초과되는 149.154.166.110으로 풀린다. 직접 알림은 149.154.167.220 고정 경로가 있지만 Alertmanager는 설정한 이름으로만 보내고, Telegram은 Host·SNI로 나누므로 주소만 쓴 api_url은 실패한다. [MON …] 문자와 AlertmanagerTelegramFailing이 Telegram에 오지 않았다(운영 항목 X4)"
+alternatives = ["로컬 중계(alert-direct의 경로)", "네트워크 원인 제거", "/etc/hosts에 고정 주소", "http_config.proxy_url의 일반 프록시", "파일럿의 파이썬 중계를 그대로"]
+chosen = "crates/tg-relay: 127.0.0.1:18081에서 POST /bot<token>/sendMessage만 받아 alert-direct의 Route::telegram()(DNS, 그다음 149.154.167.220) 순서로 https 전송, 시스템 루트로 인증서 확인, 리다이렉트·환경 프록시 없음, 경로마다 연결 3초·요청 10초. Telegram의 상태와 본문을 그대로, 모든 경로 실패면 502, 중계 자신의 답은 JSON ok:false(telebot은 읽지 못하는 본문을 성공으로 셈). 로그는 경로·상태·오류 종류만. 단위 tg-relay.service(hlobs, 50M, U18 설정, 쓰는 곳 없음), install.toml의 [[binary]], alertmanager.json의 Telegram 설정 셋에 api_url. 배치 검사: R11은 api_url을 Telegram 설정 안에서 중계 주소로만 받고 모두에 요구, U8은 중계의 --listen, U14는 [[binary]]. 중계 자신의 지표·알림은 없음(AlertmanagerTelegramFailing과 systemd 재시작)"
+gives_up = "중계 자신의 지표(어느 경로가 실패하는지는 로그에만), 중계가 죽은 동안의 [MON …] 문자(대시보드의 AlertmanagerTelegramFailing만), 시간 초과 뒤 다음 경로의 중복 전송, 동시 연결 수 한도"
+revisit = "Alertmanager의 판을 올릴 때(A-25), Telegram 고정 주소가 바뀔 때, 네트워크 원인이 풀릴 때, 바깥 dead-man(Q1)이나 둘째 채널(D3)이 정해질 때"

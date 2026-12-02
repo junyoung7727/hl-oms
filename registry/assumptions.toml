@@ -216,3 +216,12 @@ basis = "이 PC(2026-11-26): /proc/sys/kernel/core_pattern = |/usr/share/apport/
 if_broken = "처리기가 한도를 무시하면(다른 처리기, 또는 apport의 unpackaged = true) OMS나 워처의 abort가 API 비밀이 든 메모리를 /var/crash 등 디스크에 쓴다"
 detection = "설치할 PC에서 cat /proc/sys/kernel/core_pattern과 처리기의 설정을 본다. 지표나 알림은 없다"
 checked = "apport의 소스를 읽었을 뿐이다. 실제 abort로 시험하지 않았고, 다른 처리기(systemd-coredump)는 보지 않았다"
+
+[[assumption]]
+id = "A-25"
+statement = "Alertmanager의 Telegram 알림기는 Bot API에 POST {api_url}/bot<token>/sendMessage(Content-Type application/json, 질의 없음) 하나만 보내고 getMe 같은 다른 방법을 부르지 않으며, 성공 여부는 HTTP 상태가 아니라 답 본문의 JSON ok로 판단하고(읽지 못하는 본문은 성공), 실패는 다시 시도한다"
+depends_on = "Alertmanager(설치할 판, 파일럿 0.35.1)와 그 안의 gopkg.in/telebot.v3"
+basis = "소스 읽음(2026-12-02): alertmanager v0.28.1 notify/telegram/telegram.go(telebot.Settings의 Offline: true, Notify의 n.client.Send와 return true, err), go.mod(telebot v3.3.8); telebot v3.3.8 api.go(Raw: url := b.URL + \"/bot\" + b.Token + \"/\" + method, http.MethodPost, Content-Type application/json; sendText: b.Raw(\"sendMessage\", params); extractOk). 0.35.1의 소스는 읽지 않았다"
+if_broken = "tg-relay가 다른 방법을 404로 거절해 [MON …] 문자가 가지 않는다. 판단 방식이 바뀌어 상태를 보면 중계의 502·404는 그대로 실패로 보인다"
+detection = "Alertmanager의 전송 실패: alertmanager_notifications_failed_total → AlertmanagerTelegramFailing(P2, 대시보드). 중계 로그의 request refused 줄(상태 404·405)"
+checked = "소스를 읽은 것뿐이다. 파일럿(2026-12-01, Alertmanager 0.35.1과 모든 요청을 넘기는 파이썬 중계)에서 [MON P2] 문자가 도착했다. 0.35.1이 다른 방법을 부르지 않는다는 것은 tg-relay로 돌려 보지 않았다(설치 X1에서 시험 알림으로 확인)"
