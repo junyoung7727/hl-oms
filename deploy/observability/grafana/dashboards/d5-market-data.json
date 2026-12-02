@@ -220,7 +220,7 @@
             "uid": "vm"
           },
           "expr": "md_spread_bp{venue=~\"$venue\", market=~\"$market\", symbol=~\"$symbol\"}",
-          "legendFormat": "{{symbol}} 스프레드"
+          "legendFormat": "{{market}} {{symbol}} 스프레드"
         }
       ],
       "fieldConfig": {
@@ -253,7 +253,7 @@
             "uid": "vm"
           },
           "expr": "md_mid_px{venue=~\"$venue\", market=~\"$market\", symbol=~\"$symbol\"}",
-          "legendFormat": "{{symbol}} 중간 가격"
+          "legendFormat": "{{market}} {{symbol}} 중간 가격"
         }
       ],
       "fieldConfig": {
@@ -286,7 +286,7 @@
             "uid": "vm"
           },
           "expr": "md_depth_qty{venue=~\"$venue\", market=~\"$market\", symbol=~\"$symbol\", levels=\"10\", side=\"bid\"}",
-          "legendFormat": "{{symbol}} 매수 상위 10단 합"
+          "legendFormat": "{{market}} {{symbol}} 매수 상위 10단 합"
         },
         {
           "refId": "B",
@@ -295,7 +295,7 @@
             "uid": "vm"
           },
           "expr": "md_depth_qty{venue=~\"$venue\", market=~\"$market\", symbol=~\"$symbol\", levels=\"10\", side=\"ask\"}",
-          "legendFormat": "{{symbol}} 매도 상위 10단 합"
+          "legendFormat": "{{market}} {{symbol}} 매도 상위 10단 합"
         }
       ],
       "fieldConfig": {
@@ -328,7 +328,7 @@
             "uid": "vm"
           },
           "expr": "md_depth_qty{venue=~\"$venue\", market=~\"$market\", symbol=~\"$symbol\", levels=\"50\", side=\"bid\"}",
-          "legendFormat": "{{symbol}} 매수 상위 50단 합"
+          "legendFormat": "{{market}} {{symbol}} 매수 상위 50단 합"
         },
         {
           "refId": "B",
@@ -337,7 +337,7 @@
             "uid": "vm"
           },
           "expr": "md_depth_qty{venue=~\"$venue\", market=~\"$market\", symbol=~\"$symbol\", levels=\"50\", side=\"ask\"}",
-          "legendFormat": "{{symbol}} 매도 상위 50단 합"
+          "legendFormat": "{{market}} {{symbol}} 매도 상위 50단 합"
         }
       ],
       "fieldConfig": {

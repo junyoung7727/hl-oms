@@ -407,8 +407,8 @@
     {
       "id": 9,
       "type": "table",
-      "title": "마지막 메시지 경과 상위 20",
-      "description": "가장 오래 조용한 주제 20개(초). 거래 채널(publicTrade)은 조용한 종목에서 늘 길다: 멈춘 호가는 호가 채널(orderbook.*)의 행을 본다.",
+      "title": "호가 주제 마지막 메시지 경과 상위 20",
+      "description": "호가 채널(orderbook.*)에서 가장 오래 조용한 주제 20개(초). 60초를 넘은 행이 MdTopicsStale이 센 멈춘 주제다. 거래 채널(publicTrade)은 넣지 않는다: 조용한 종목에서 늘 60초를 넘겨 행을 채우면 멈춘 호가가 밀려나기 때문(G8이 알림의 채널과 같음을 확인).",
       "gridPos": {
         "h": 8,
         "w": 8,
@@ -426,7 +426,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "topk(20, max by (venue, market, symbol, channel) (md_last_msg_age_s{venue=~\"$venue\"}))",
+          "expr": "topk(20, max by (venue, market, symbol, channel) (md_last_msg_age_s{venue=~\"$venue\", channel=~\"orderbook.*\"}))",
           "legendFormat": "{{venue}} {{market}} {{symbol}} {{channel}}",
           "instant": true,
           "range": false,

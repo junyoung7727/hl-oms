@@ -199,6 +199,17 @@ const PINNED: &[(&str, &str, &str, &str)] = &[
     (HEALTH_UID, "MdGapsHigh", " > 20", VENUE_FILTER),
 ];
 const VENUE_FILTER: &str = "venue=~\"$venue\"";
+/// G8: D2's table of the oldest topics among those `MdTopicsStale` counts,
+/// so it names the alert's cause: the selector takes the venue filter and
+/// the alert's channel matcher. Over every channel, quiet trade channels
+/// (always past 60 s) would fill the rows (ADR-044).
+const STALE_CAUSE: (&str, (&str, &str)) = (
+    "MdTopicsStale",
+    (
+        "topk(20, max by (venue, market, symbol, channel) (md_last_msg_age_s{venue=~\"$venue\"",
+        "}))",
+    ),
+);
 /// G8: D3's memory panel divides each scraped component's memory by its
 /// unit's `MemoryMax` (rule U6), one term per scrape job.
 const MEMORY_METRIC: &str = "process_resident_memory_bytes";
@@ -778,16 +789,18 @@ fn g8_boards(
     // `LakeAuditFailed` is also rule R7's finding; a missing alert is no
     // finding here (R7 pins `LakeAuditFailed`, nothing pins `MdTopicsStale`).
     let (rules, _) = crate::rules::collect(p);
+    let alert = |name: &str| {
+        rules
+            .iter()
+            .find(|r| r.alert() == Some(name))
+            .and_then(|r| r.expr())
+            .map(crate::rules::norm)
+    };
     for &(board, name, threshold, filter) in PINNED {
         let Some((path, exprs)) = board_exprs(board) else {
             continue;
         };
-        let alert = rules
-            .iter()
-            .find(|r| r.alert() == Some(name))
-            .and_then(|r| r.expr())
-            .map(crate::rules::norm);
-        if let Some(a) = alert {
+        if let Some(a) = alert(name) {
             let want = with_filter(a.strip_suffix(threshold).unwrap_or(&a), filter);
             if !exprs.contains(&want) {
                 finding(
@@ -797,6 +810,29 @@ fn g8_boards(
                     format!("a panel must show {want} ({name} without{threshold})"),
                 );
             }
+        }
+    }
+    // D2's table naming the cause of `MdTopicsStale` ranks the topics of
+    // the alert's channels only (its first channel matcher).
+    if let (Some((path, exprs)), Some(a)) = (board_exprs(HEALTH_UID), alert(STALE_CAUSE.0)) {
+        let channel = a.find("channel=").and_then(|i| {
+            let m = &a[i..];
+            let open = m.find('"')?;
+            let close = open + 1 + m[open + 1..].find('"')?;
+            Some(&m[..=close])
+        });
+        let (head, tail) = STALE_CAUSE.1;
+        let want = match channel {
+            Some(c) => format!("{head}, {c}{tail}"),
+            None => format!("{head}{tail}"),
+        };
+        if !exprs.contains(&want) {
+            finding(
+                out,
+                path,
+                "G8",
+                format!("a table must show {want} (the topics {} counts)", STALE_CAUSE.0),
+            );
         }
     }
     let board = |want_uid: &str| -> Option<(&str, &Value)> {
@@ -1038,7 +1074,7 @@ fn g11_scale(boards: &[(&str, &Value)], cat: &Catalogue, out: &mut Vec<Finding>)
                 out,
                 path,
                 "G11",
-                format!("{HEALTH_UID} has no variable over the symbols (found {})", symbol_vars.len()),
+                format!("{HEALTH_UID} must have no variable over the symbols (found {})", symbol_vars.len()),
             );
         }
         let ok = matches!(symbol_vars[..], [v] if v.get("name").and_then(Value::as_str) == Some(SYMBOL)
@@ -1704,8 +1740,25 @@ fn the_market_data_and_system_dashboards_exist() {
             &["G8"],
         );
     }
+    // The table naming the cause of `MdTopicsStale` ranks only the alert's
+    // channels: over every channel, quiet trade channels (always past 60 s)
+    // fill the 20 rows and push the stale book out.
+    for e in [
+        "topk(20, max by (venue, market, symbol, channel) (md_last_msg_age_s{venue=~\"$venue\"}))",
+        "topk(20, max by (venue, market, symbol, channel) (md_last_msg_age_s{venue=~\"$venue\", channel=~\"publicTrade\"}))",
+    ] {
+        plant_json(D2, move |v| panel_mut(v, STALEST)["targets"][0]["expr"] = json!(e), &["G8"]);
+    }
+    // `MdTopicsStale`'s channels changed without the table (and the ratio
+    // panel).
+    plant(
+        "deploy/observability/vmalert/metrics/market-data.rules.json",
+        "(md_last_msg_age_s{channel=~\\\"orderbook.*\\\"} > 60) / count by (venue, market, channel) (md_last_msg_age_s{channel=~\\\"orderbook.*\\\"})",
+        "(md_last_msg_age_s{channel=~\\\"orderbook.50\\\"} > 60) / count by (venue, market, channel) (md_last_msg_age_s{channel=~\\\"orderbook.50\\\"})",
+        &["G8"],
+    );
     // An alert changed without its panel (R7 pins the alert).
-    let lake = "deploy/observability/vmalert/metrics/lake.rules.json";
+    let lake ="deploy/observability/vmalert/metrics/lake.rules.json";
     plant(
         lake,
         "last_over_time(lake_audit_fail_total[26h]) * 0)) > 0",
@@ -1899,7 +1952,7 @@ fn the_event_dashboard_names_only_journal_event_kinds() {
 }
 
 const D5: &str = "deploy/observability/grafana/dashboards/d5-market-data.json";
-const STALEST: &str = "마지막 메시지 경과 상위 20";
+const STALEST: &str = "호가 주제 마지막 메시지 경과 상위 20";
 const LAG_TOP: &str = "수신 지연 p99 상위 20 (종목·채널)";
 const SPREAD_TOP: &str = "스프레드 넓은 종목 상위 20 (bp)";
 const THIN_QUOTE: &str = "호가 얇은 종목 하위 20: 10단 합, 호가 통화";
