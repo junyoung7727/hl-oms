@@ -165,8 +165,18 @@ fn summary(job: &Job, mode: Mode, outcome: Option<&(String, u32)>) -> String {
     if mode == Mode::Resolve {
         return format!("{what} 다시 성공: {unit}");
     }
+    // `ExecMainStatus` is an exit code only after `exit-code`; after a kill
+    // or a timeout it may be the signal. A failed dependency (a mount, a
+    // `Requires=`) starts the handler without a run, so the unit still
+    // holds the last run's `success`.
     let how = match outcome {
-        Some((result, status)) => format!("Result={result}, 종료 코드 {status}"),
+        Some((result, _)) if result == "success" => format!(
+            "작업이 돌지 못함(의존 단위·마운트 실패 등, Result는 앞 실행의 success), systemctl status {unit}로 본다"
+        ),
+        Some((result, status)) if result == "exit-code" => {
+            format!("Result={result}, 종료 코드 {status}")
+        }
+        Some((result, status)) => format!("Result={result}, ExecMainStatus={status}"),
         None => "Result와 종료 코드를 읽지 못함(systemctl show 실패)".to_string(),
     };
     let more = match job.kind {

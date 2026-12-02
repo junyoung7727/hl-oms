@@ -174,10 +174,29 @@ fn a_kill_or_timeout_is_named_by_its_result() {
     );
     assert_eq!(r, Ok(()));
     let s = summary(&alert(&fake.requests()));
+    // Not an exit code: after a kill `ExecMainStatus` may be the signal.
     assert!(
-        s.contains("Result=oom-kill") && s.contains("종료 코드 9"),
+        s.contains("Result=oom-kill, ExecMainStatus=9") && !s.contains("종료 코드"),
         "{s}"
     );
+}
+
+#[test]
+fn a_failure_whose_result_is_still_success_says_the_job_did_not_run() {
+    // A failed dependency (e.g. a mount) starts the handler without a run:
+    // the unit keeps the last run's `Result=success`.
+    let fake = ok_fake();
+    let (r, _) = handle(
+        &fake,
+        "fire",
+        "oms-export.service",
+        Some("Result=success\nExecMainStatus=0\n"),
+    );
+    assert_eq!(r, Ok(()));
+    let s = summary(&alert(&fake.requests()));
+    assert!(s.contains("작업이 돌지 못함"), "{s}");
+    assert!(s.contains("systemctl status oms-export.service"), "{s}");
+    assert!(!s.contains("종료 코드 0"), "{s}");
 }
 
 #[test]
