@@ -189,16 +189,16 @@ const EVENT_RS: &str = "crates/oms-core/src/event.rs";
 /// so the panel and the alert cannot drift apart: (dashboard uid, alert,
 /// threshold, the dashboard's variable filter put first in each selector).
 /// D3: `LakeAuditFailed`, new failures in 26 h. D2: `MdTopicsStale`, the
-/// share of stale order-book topics per market and channel.
+/// share of stale order-book topics per market and channel;
+/// `MdReconnectsHigh` and `MdGapsHigh`, the 10-minute sums per market over
+/// every channel (ADR-044).
 const PINNED: &[(&str, &str, &str, &str)] = &[
     (SYSTEM_UID, "LakeAuditFailed", " > 0", ""),
-    (
-        HEALTH_UID,
-        "MdTopicsStale",
-        " > 0.1",
-        "venue=~\"$venue\", ",
-    ),
+    (HEALTH_UID, "MdTopicsStale", " > 0.1", VENUE_FILTER),
+    (HEALTH_UID, "MdReconnectsHigh", " > 10", VENUE_FILTER),
+    (HEALTH_UID, "MdGapsHigh", " > 20", VENUE_FILTER),
 ];
+const VENUE_FILTER: &str = "venue=~\"$venue\"";
 /// G8: D3's memory panel divides each scraped component's memory by its
 /// unit's `MemoryMax` (rule U6), one term per scrape job.
 const MEMORY_METRIC: &str = "process_resident_memory_bytes";
@@ -216,10 +216,24 @@ const SYMBOL: &str = "symbol";
 /// D5's symbol filter, the matcher every selector of a D5 time series has.
 const SYMBOL_FILTER: (&str, &str, &str) = ("symbol", "=~", "$symbol");
 /// A bounded table: the whole expression is one of these with N at most
-/// `TOP_MAX`, in a table panel, on an instant query (a range query keeps
-/// the top N of every step, so up to every symbol over the time range).
+/// `TOP_MAX`, in a table panel, on an instant query and not also a range
+/// query (a range query keeps the top N of every step, so up to every
+/// symbol over the time range; Grafana runs both when both are set).
 const BOUNDED: &[&str] = &["topk", "bottomk"];
 const TOP_MAX: u64 = 20;
+
+/// The alert's expression with the dashboard's filter put first in each
+/// selector: inside its braces, or as braces before the range of a bare
+/// selector (`m[10m]`). Every pinned alert's selectors are all of one kind.
+fn with_filter(e: &str, filter: &str) -> String {
+    if filter.is_empty() {
+        e.to_string()
+    } else if e.contains('{') {
+        e.replace('{', &format!("{{{filter}, "))
+    } else {
+        e.replace('[', &format!("{{{filter}}}["))
+    }
+}
 
 /// G9: where Grafana keeps its data and plugins (ADR-035 D1).
 const DATA_DISK: &str = "/mnt/nvme/";
@@ -774,10 +788,7 @@ fn g8_boards(
             .and_then(|r| r.expr())
             .map(crate::rules::norm);
         if let Some(a) = alert {
-            let want = a
-                .strip_suffix(threshold)
-                .unwrap_or(&a)
-                .replace('{', &format!("{{{filter}"));
+            let want = with_filter(a.strip_suffix(threshold).unwrap_or(&a), filter);
             if !exprs.contains(&want) {
                 finding(
                     out,
@@ -958,12 +969,13 @@ fn scale_findings(panel: &Value, t: &Value, chosen: bool, cat: &Catalogue) -> Ve
     if let Some(n) = bounded(e) {
         let ok = (1..=TOP_MAX).contains(&n)
             && panel_type(panel) == "table"
-            && t.get("instant").and_then(Value::as_bool) == Some(true);
+            && t.get("instant").and_then(Value::as_bool) == Some(true)
+            && t.get("range").and_then(Value::as_bool) != Some(true);
         return if ok {
             Vec::new()
         } else {
             vec![format!(
-                "{BOUNDED:?} must keep at most {TOP_MAX} rows: N <= {TOP_MAX}, a table panel, an instant query (found N {n})"
+                "{BOUNDED:?} must keep at most {TOP_MAX} rows: N <= {TOP_MAX}, a table panel, an instant query and no range query (found N {n})"
             )]
         };
     }
@@ -1368,6 +1380,8 @@ const TEXT_TITLE: &str = "실패한 일일 작업: DailyJobFailed와 대신 확�
 const AUDIT_PANEL: &str = "26시간 안의 새 감사 실패";
 const MEMORY_PANEL: &str = "메모리 / 단위 상한 (구성 요소별)";
 const STALE_PANEL: &str = "멈춘 호가 주제 비율 (시장·채널별)";
+const GAPS_PANEL: &str = "10분 공백 (시장별)";
+const RECONNECTS_PANEL: &str = "10분 재연결 (시장별 합, 채널별 최댓값)";
 
 #[test]
 fn a_dashboard_panel_with_an_unknown_datasource_fails() {
@@ -1650,6 +1664,46 @@ fn the_market_data_and_system_dashboards_exist() {
         "(md_last_msg_age_s{channel=~\\\"orderbook.*\\\"} > 90)",
         &["G8"],
     );
+    // The gap and reconnect panels show their alert's value, the sum over
+    // every channel of a market: split by channel, each line is a share of
+    // it and stays under the threshold while the alert fires.
+    let sum = |panel: &'static str, e: &'static str| -> Edit {
+        Box::new(move |v| panel_mut(v, panel)["targets"][0]["expr"] = json!(e))
+    };
+    for f in [
+        sum(
+            GAPS_PANEL,
+            "sum by (venue, market, channel) (increase(md_gaps_total{venue=~\"$venue\"}[10m]))",
+        ),
+        sum(
+            RECONNECTS_PANEL,
+            "sum by (venue, market, channel) (increase(md_reconnects_total{venue=~\"$venue\"}[10m]))",
+        ),
+        sum(
+            RECONNECTS_PANEL,
+            "sum by (venue, market) (increase(md_reconnects_total{venue=~\"$venue\"}[5m]))",
+        ),
+    ] {
+        plant_json(D2, f, &["G8"]);
+    }
+    // `MdReconnectsHigh` and `MdGapsHigh` changed without their panels.
+    for (from, to) in [
+        (
+            "increase(md_reconnects_total[10m])) > 10",
+            "increase(md_reconnects_total[15m])) > 10",
+        ),
+        (
+            "sum by (venue, market) (increase(md_gaps_total[10m]))",
+            "sum by (venue) (increase(md_gaps_total[10m]))",
+        ),
+    ] {
+        plant(
+            "deploy/observability/vmalert/metrics/market-data.rules.json",
+            from,
+            to,
+            &["G8"],
+        );
+    }
     // An alert changed without its panel (R7 pins the alert).
     let lake = "deploy/observability/vmalert/metrics/lake.rules.json";
     plant(
@@ -1903,6 +1957,8 @@ fn the_collection_dashboard_does_not_grow_with_the_symbols() {
         ),
         Box::new(|v| panel_mut(v, STALEST)["type"] = json!("timeseries")),
         Box::new(|v| panel_mut(v, LAG_TOP)["targets"][0]["instant"] = json!(false)),
+        // Instant and range both: Grafana runs both queries.
+        Box::new(|v| panel_mut(v, LAG_TOP)["targets"][0]["range"] = json!(true)),
     ];
     for f in cases {
         plant_json(D2, f, &["G11"]);
@@ -1947,6 +2003,7 @@ fn the_market_data_dashboard_draws_only_chosen_symbols() {
         }),
         // A table over all symbols that is not bounded.
         Box::new(|v| panel_mut(v, SPREAD_TOP)["targets"][0]["instant"] = json!(false)),
+        Box::new(|v| panel_mut(v, SPREAD_TOP)["targets"][0]["range"] = json!(true)),
         Box::new(|v| panel_mut(v, THIN_QUOTE)["type"] = json!("timeseries")),
     ];
     for f in cases {

@@ -1045,6 +1045,10 @@ fn set_expr(file: &str, name: &str, e: &str, rules: &[&str]) -> Vec<Finding> {
 }
 
 const GAPS: &str = "sum by (venue, market) (increase(md_gaps_total[10m])) > 20";
+/// The alert the expression cases below are put in: one that neither R7
+/// nor G8 pins (G8 pins `MdGapsHigh` to its D2 panel), so each case is its
+/// own rule's finding only.
+const UNPINNED: &str = "MdRecvLagHigh";
 
 #[test]
 fn a_rule_with_an_unknown_metric_fails() {
@@ -1056,7 +1060,7 @@ fn a_rule_with_an_unknown_metric_fails() {
         &format!("md_no_such_metric{{venue=\"bybit\"}} > 0 or {GAPS}"),
         &format!("{GAPS} or absent_over_time(md_no_such_metric[5m])"),
     ] {
-        let f = set_expr(MD, "MdGapsHigh", e, &["R1"]);
+        let f = set_expr(MD, UNPINNED, e, &["R1"]);
         assert_eq!(f.len(), 1, "{e}: {f:?}");
     }
     // In a pinned design rule the same name is R1 and R7.
@@ -1134,12 +1138,12 @@ fn an_unknown_label_or_function_fails() {
             "R4",
         ),
     ] {
-        set_expr(MD, "MdGapsHigh", e, &[rule]);
+        set_expr(MD, UNPINNED, e, &[rule]);
     }
     // job and instance are known without a catalogue row naming them.
     set_expr(
         MD,
-        "MdGapsHigh",
+        UNPINNED,
         "sum by (venue, market, instance) (increase(md_gaps_total[10m])) > 20",
         &[],
     );

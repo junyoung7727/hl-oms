@@ -143,8 +143,8 @@
     {
       "id": 4,
       "type": "timeseries",
-      "title": "10분 공백 (시장·채널별)",
-      "description": "순번이 건너뛴 횟수, 주제마다 세어 더한 값. 시장마다 10분에 20번을 넘으면 MdGapsHigh(P2). 어느 종목인지는 '10분 공백 상위 20'.",
+      "title": "10분 공백 (시장별)",
+      "description": "순번이 건너뛴 횟수, 주제마다 세어 시장의 모든 채널을 더한 값: MdGapsHigh의 식에서 ' > 20'을 뺀 값(G8이 같음을 확인). 20을 넘으면 MdGapsHigh(P2). 어느 종목인지는 '10분 공백 상위 20'.",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -162,13 +162,31 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "sum by (venue, market, channel) (increase(md_gaps_total{venue=~\"$venue\"}[10m]))",
-          "legendFormat": "{{venue}} {{market}} {{channel}}"
+          "expr": "sum by (venue, market) (increase(md_gaps_total{venue=~\"$venue\"}[10m]))",
+          "legendFormat": "{{venue}} {{market}} 주제 합(알림 값)"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 20
+              }
+            ]
+          },
+          "custom": {
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
         },
         "overrides": []
       }
@@ -176,8 +194,8 @@
     {
       "id": 5,
       "type": "timeseries",
-      "title": "10분 재연결 (시장·채널별)",
-      "description": "재연결은 그 연결의 주제마다 하나씩 센다(crates/md-collector/src/telemetry.rs). 그래서 합(A)은 한 번 끊겨도 그 연결의 주제 수만큼 오른다: 시장마다 10분에 10을 넘으면 MdReconnectsHigh(P2). 가장 많이 끊긴 연결의 실제 횟수는 주제 중 최댓값(B).",
+      "title": "10분 재연결 (시장별 합, 채널별 최댓값)",
+      "description": "재연결은 그 연결의 주제마다 하나씩 센다(crates/md-collector/src/telemetry.rs). 그래서 시장의 모든 채널을 더한 주제 합(A)은 한 번 끊겨도 그 연결의 주제 수만큼 오른다. A는 MdReconnectsHigh의 식에서 ' > 10'을 뺀 값(G8이 같음을 확인): 10을 넘으면 MdReconnectsHigh(P2). 가장 많이 끊긴 연결의 실제 횟수는 채널마다 주제 중 최댓값(B).",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -195,8 +213,8 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "sum by (venue, market, channel) (increase(md_reconnects_total{venue=~\"$venue\"}[10m]))",
-          "legendFormat": "{{venue}} {{market}} {{channel}} 주제 합"
+          "expr": "sum by (venue, market) (increase(md_reconnects_total{venue=~\"$venue\"}[10m]))",
+          "legendFormat": "{{venue}} {{market}} 주제 합(알림 값)"
         },
         {
           "refId": "B",
@@ -210,7 +228,25 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 10
+              }
+            ]
+          },
+          "custom": {
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
         },
         "overrides": []
       }
