@@ -48,6 +48,9 @@ const LIST_OPTIONAL: &[&str] = &["group_left", "group_right"];
 /// Keywords that are neither names nor functions.
 const SKIP_KEYWORDS: &[&str] = &["and", "or", "unless", "bool", "offset"];
 
+/// `(label, operator, value)` of a matcher inside `{…}`.
+pub type Matcher = (String, String, String);
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Scan {
     pub names: Vec<String>,
@@ -272,6 +275,17 @@ fn matchers(t: &[Tok], mut i: usize, s: &mut Scan) -> usize {
     i
 }
 
+/// The function of `expr` when the whole expression is one call `f(…)`.
+pub fn outer_call(expr: &str) -> Option<String> {
+    let t = tokens(expr, &mut Vec::new());
+    match (&t.first()?, t.get(1)) {
+        (Tok::Ident(f), Some(Tok::Open('('))) if closing(&t, 1) == Some(t.len() - 1) => {
+            Some(f.clone())
+        }
+        _ => None,
+    }
+}
+
 /// Aggregations whose result keeps only the labels of their `by` list,
 /// every label but those of their `without` list, or none without a list.
 const AGGREGATES: &[&str] = &["sum", "max", "min", "count", "avg"];
@@ -344,7 +358,7 @@ fn dropping_spans(t: &[Tok], label: &str) -> Vec<(usize, usize)> {
 /// or `f (…) by (…)` without `label` in the list, `f without (…) (…)` with
 /// it, `f (…)` with no list). `topk` and other functions keep every label;
 /// each side of a binary operation is read on its own.
-pub fn keeping(expr: &str, label: &str) -> Vec<(String, Vec<(String, String, String)>)> {
+pub fn keeping(expr: &str, label: &str) -> Vec<(String, Vec<Matcher>)> {
     let t = tokens(expr, &mut Vec::new());
     let spans = dropping_spans(&t, label);
     let mut out = Vec::new();
@@ -511,6 +525,11 @@ fn the_selectors_that_keep_a_label_are_those_outside_an_aggregation_dropping_it(
     for &(e, want) in cases {
         assert_eq!(names(e), want, "{e}");
     }
+    // The whole expression as one call, or not.
+    assert_eq!(outer_call("topk(20, max by (a) (x))").as_deref(), Some("topk"));
+    assert_eq!(outer_call(" bottomk (20, x) ").as_deref(), Some("bottomk"));
+    assert_eq!(outer_call("topk(20, x) or y"), None);
+    assert_eq!(outer_call("x"), None);
     // Each kept selector comes with its own matchers.
     assert_eq!(
         keeping(
