@@ -411,6 +411,10 @@ _Avoid_: research slice (that is where research jobs go, with `MemoryHigh=8G`), 
 The file `/run/lock/hl-oms-daily.lock` that every daily job (archiver and audit runs of every venue) takes with `flock` before it starts, so only one runs at a time and their memory caps never add up. Every user of it runs as root (ADR-035).
 _Avoid_: seal lock (that is `md-lake seal`'s own lock, exit 3)
 
+**Daily-job alert** (일일 작업 알림):
+The alert `DailyJobFailed` (P2) that a daily job (seal, archiver, audit, export) raises itself when it fails: its `OnFailure=` starts `daily-job-alert@<unit>.service`, which posts it straight to the loopback Alertmanager (not through vmalert), and its `OnSuccess=` starts `daily-job-resolve@<unit>.service`, which resolves it (ADR-043). When Alertmanager or the relay is down, `systemctl list-units --failed` is still the check.
+_Avoid_: unit-state metric (none is exported), OnFailure hook (that is the unit key, not the alert)
+
 **Stop permission** (정지 권한):
 The polkit rule `deploy/observability/polkit/50-hl-oms-watcher-stop.rules`: processes of the user `hloms` (the watcher) may run `StopUnit` on `oms-node.service`, nothing else; start, restart, kill and every other unit stay refused. It is what lets the watcher's kill step K3 (`systemctl stop`) work; whether systemd passes the unit and verb to polkit is assumption A-22 (ADR-036).
 _Avoid_: kill permission (the kill itself is the marker, `watcher_kill` and the cancel-all; this is one step of it), sudo rule
