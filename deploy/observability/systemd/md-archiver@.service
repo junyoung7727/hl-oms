@@ -3,6 +3,9 @@
 [Unit]
 Description=md-archiver L0 to L1 build for %i
 After=md-lake-seal@%i.service
+# On failure DailyJobFailed (P2), on the next success its resolve (ADR-043).
+OnFailure=daily-job-alert@%n.service
+OnSuccess=daily-job-resolve@%n.service
 
 [Service]
 Type=oneshot
