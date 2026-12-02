@@ -410,6 +410,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "daily-job-alert"
+version = "0.1.0"
+dependencies = [
+ "http-fake",
+ "serde_json",
+]
+
+[[package]]
 name = "data-encoding"
 version = "2.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
