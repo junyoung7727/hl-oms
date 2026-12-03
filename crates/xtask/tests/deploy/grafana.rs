@@ -122,7 +122,7 @@ const METRICS_UID: &str = "vm";
 /// write error after the push, a failed verify, a killed archiver run, an
 /// export's lake or schema error; no exporter of unit state exists).
 const SYSTEM_UID: &str = "d3-system";
-const FAILED_JOBS_TITLE: &str = "실패한 일일 작업: DailyJobFailed와 대신 확인";
+const FAILED_JOBS_TITLE: &str = "매일 도는 작업이 실패했을 때";
 const FAILED_JOBS_ALERT: &str = "[MON P2] DailyJobFailed";
 const FAILED_JOBS_COMMAND: &str = "systemctl list-units --failed 'md-*' 'crypto-lake-audit*' 'oms-export*'";
 /// G8: the dashboards of design §8.4 (uid, title: the one question each
@@ -802,7 +802,14 @@ fn g8_boards(
         };
         if let Some(a) = alert(name) {
             let want = with_filter(a.strip_suffix(threshold).unwrap_or(&a), filter);
-            if !exprs.contains(&want) {
+            // A ratio's numerator is empty, not 0, when no series passes its
+            // filter, and Grafana then shows "No data" for a healthy value.
+            // The panel may add `or 0 * <denominator>`: 0 while the
+            // denominator has series, still empty when it has none.
+            let zero_filled = want
+                .rsplit_once(" / ")
+                .map(|(_, den)| format!("{want} or 0 * {den}"));
+            if !exprs.contains(&want) && !zero_filled.is_some_and(|z| exprs.contains(&z)) {
                 finding(
                     out,
                     path,
@@ -1410,14 +1417,14 @@ fn var_mut<'a>(v: &'a mut Value, name: &str) -> &'a mut Value {
         .unwrap_or_else(|| panic!("no variable {name}"))
 }
 
-const MSGS: &str = "초당 메시지 (시장별)";
-const QUEUE: &str = "연결별 큐 바이트";
-const TEXT_TITLE: &str = "실패한 일일 작업: DailyJobFailed와 대신 확인";
-const AUDIT_PANEL: &str = "26시간 안의 새 감사 실패";
-const MEMORY_PANEL: &str = "메모리 / 단위 상한 (구성 요소별)";
-const STALE_PANEL: &str = "멈춘 호가 주제 비율 (시장·채널별)";
-const GAPS_PANEL: &str = "10분 공백 (시장별)";
-const RECONNECTS_PANEL: &str = "10분 재연결 (시장별 합, 채널별 최댓값)";
+const MSGS: &str = "1초에 받는 데이터 건수 (시장별)";
+const QUEUE: &str = "받았지만 아직 저장 못 한 데이터 (연결별)";
+const TEXT_TITLE: &str = "매일 도는 작업이 실패했을 때";
+const AUDIT_PANEL: &str = "최근 26시간 새 감사 실패";
+const MEMORY_PANEL: &str = "메모리 사용률 (상한 대비)";
+const STALE_PANEL: &str = "호가가 멈춘 종목 비율";
+const GAPS_PANEL: &str = "10분 동안 빠진 데이터 횟수 (시장별)";
+const RECONNECTS_PANEL: &str = "10분 동안 다시 연결한 횟수";
 
 #[test]
 fn a_dashboard_panel_with_an_unknown_datasource_fails() {
@@ -1690,6 +1697,14 @@ fn the_market_data_and_system_dashboards_exist() {
         stale(
             "count by (venue, market, channel) (md_last_msg_age_s{venue=~\"$venue\", channel=~\"orderbook.*\"} > 30) / count by (venue, market, channel) (md_last_msg_age_s{venue=~\"$venue\", channel=~\"orderbook.*\"})",
         ),
+        // The zero fill only with the ratio's own denominator: a constant 0
+        // would also show 0 while the collector sends nothing.
+        stale(
+            "count by (venue, market, channel) (md_last_msg_age_s{venue=~\"$venue\", channel=~\"orderbook.*\"} > 60) / count by (venue, market, channel) (md_last_msg_age_s{venue=~\"$venue\", channel=~\"orderbook.*\"}) or vector(0)",
+        ),
+        stale(
+            "count by (venue, market, channel) (md_last_msg_age_s{venue=~\"$venue\", channel=~\"orderbook.*\"} > 60) / count by (venue, market, channel) (md_last_msg_age_s{venue=~\"$venue\", channel=~\"orderbook.*\"}) or 0 * count by (venue, market, channel) (md_last_msg_age_s{venue=~\"$venue\"})",
+        ),
     ] {
         plant_json(D2, f, &["G8"]);
     }
@@ -1952,12 +1967,12 @@ fn the_event_dashboard_names_only_journal_event_kinds() {
 }
 
 const D5: &str = "deploy/observability/grafana/dashboards/d5-market-data.json";
-const STALEST: &str = "호가 주제 마지막 메시지 경과 상위 20";
-const LAG_TOP: &str = "수신 지연 p99 상위 20 (종목·채널)";
-const SPREAD_TOP: &str = "스프레드 넓은 종목 상위 20 (bp)";
-const THIN_QUOTE: &str = "호가 얇은 종목 하위 20: 10단 합, 호가 통화";
-const SPREAD: &str = "스프레드 (bp)";
-const DEPTH_10: &str = "호가 깊이: 상위 10단 합";
+const STALEST: &str = "호가가 가장 오래 안 들어온 종목 20개";
+const LAG_TOP: &str = "가장 늦게 도착하는 종목 20개";
+const SPREAD_TOP: &str = "매수·매도 가격 차이가 큰 종목 20개";
+const THIN_QUOTE: &str = "주문이 얇은 종목 20개 (USDT 환산)";
+const SPREAD: &str = "고른 종목의 매수·매도 가격 차이";
+const DEPTH_10: &str = "고른 종목 주문 쌓인 양: 가까운 10개 가격대";
 
 #[test]
 fn the_collection_dashboard_does_not_grow_with_the_symbols() {

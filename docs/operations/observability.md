@@ -1,7 +1,7 @@
 # 관측 스택과 시세 단위 배치 (deploy/observability)
 
 주인: 준영
-검토일: 2026-12-03
+검토일: 2026-12-04
 
 이 PC(Linux, 단일 호스트)에서 VictoriaMetrics·VictoriaLogs·vmalert 둘·Alertmanager·Grafana와 시세 수집기·봉인·아카이버·레이크 감사를 systemd로 돌리는 방법이다. 결정과 대안은 [ADR-035](../adr/ADR-035-observability-deployment-files.md)에 있다. 판단(모델 아님)은 측정이나 모델 없이 정한 숫자다.
 
@@ -514,16 +514,16 @@ sudo -u hlobs /opt/grafana/bin/grafana cli --homepath /opt/grafana --pluginsDir 
 
 | 패널 | 값 | 관련 알림(§9) |
 |---|---|---|
-| 초당 메시지, 초당 바이트(시장별) | `md_msgs`·`md_bytes`의 1분 합 / 60 | `MdConnectionSilent` |
-| 수집 중인 주제 수(시장·채널별) | `count by (venue, market, channel) (md_last_msg_age_s)`: 값을 내는 주제(종목·채널) 수. 종목을 더하면 늘고, 갑자기 줄면 수집기가 주제를 잃었다 | — |
-| 10분 공백(시장별) | `sum by (venue, market) (increase(md_gaps_total[10m]))`: 주제마다 센 공백을 시장의 모든 채널에 걸쳐 더한 값, 선 20. `MdGapsHigh`의 식에서 ` > 20`을 뺀 값에 거래소 변수만 더함(G8이 같음을 확인) | `MdGapsHigh` |
-| 10분 재연결(시장별 합, 채널별 최댓값) | 둘: 시장의 모든 채널을 더한 주제 합(알림의 값, 선 10)과 채널마다 주제 중 최댓값. 합은 `MdReconnectsHigh`의 식에서 ` > 10`을 뺀 값에 거래소 변수만 더함(G8이 같음을 확인). 채널별로 나누면 선마다 알림 값의 일부라 알림이 울려도 선이 10에 못 미친다. 재연결은 끊긴 연결의 주제마다 하나씩 세므로(`crates/md-collector/src/telemetry.rs`) 합은 한 번 끊겨도 그 연결의 주제 수만큼 오른다. 최댓값이 가장 많이 끊긴 연결의 실제 횟수다 | `MdReconnectsHigh` |
-| 수신 지연 p99(시장별) | `max by (venue, market) (md_recv_lag_ms{quantile="0.99"})`, 선 1000 ms | `MdRecvLagHigh` |
-| 멈춘 호가 주제 비율(시장·채널별) | 호가 채널(`orderbook.*`)에서 마지막 메시지가 60초보다 오래된 주제 / 그 채널의 모든 주제, 선 10%. `MdTopicsStale`의 식에서 ` > 0.1`을 뺀 값에 거래소 변수만 더함(G8이 같음을 확인). 거래 채널은 넣지 않는다: 조용한 종목의 거래 채널은 늘 60초를 넘기 때문. 멈춘 주제가 없으면 빈 패널이다(나누는 쪽이 비어 결과가 없음) | `MdTopicsStale` |
-| 연결별 큐 바이트 | `md_queue_bytes`, 선 8 MiB | `MdQueueHigh` |
-| 호가 주제 마지막 메시지 경과 상위 20 | 표: `topk(20, max by (venue, market, symbol, channel) (md_last_msg_age_s{channel=~"orderbook.*"}))`(초). 60초를 넘은 행이 멈춘 주제다. 채널은 `MdTopicsStale`의 것만(G8이 같음을 확인): 모든 채널을 넣으면 조용한 종목의 거래 채널(늘 60초를 넘김)이 20행을 채워 멈춘 호가가 밀려날 수 있다(리뷰 2, 종목이 수백 개일 때, 판단(모델 아님)) | `MdTopicsStale`의 원인 종목 |
-| 수신 지연 p99 상위 20(종목·채널) | 표: `topk(20, max by (venue, market, symbol, channel) (md_recv_lag_ms{quantile="0.99"}))` | `MdRecvLagHigh`의 원인 종목 |
-| 10분 공백 상위 20(종목·채널) | 표: `topk(20, increase(md_gaps_total[10m]) > 0)`. 공백이 없으면 비어 있다 | `MdGapsHigh`의 원인 종목 |
+| 1초에 받는 데이터 건수, 1초에 받는 데이터 양(시장별) | `md_msgs`·`md_bytes`의 1분 합 / 60 | `MdConnectionSilent` |
+| 수집 중인 데이터 흐름 수(시장·채널별) | `count by (venue, market, channel) (md_last_msg_age_s)`: 값을 내는 주제(종목·채널) 수. 종목을 더하면 늘고, 갑자기 줄면 수집기가 주제를 잃었다 | — |
+| 10분 동안 빠진 데이터 횟수(시장별) | `sum by (venue, market) (increase(md_gaps_total[10m]))`: 주제마다 센 공백을 시장의 모든 채널에 걸쳐 더한 값, 선 20. `MdGapsHigh`의 식에서 ` > 20`을 뺀 값에 거래소 변수만 더함(G8이 같음을 확인) | `MdGapsHigh` |
+| 10분 동안 다시 연결한 횟수(시장별 합, 채널별 최댓값) | 둘: 시장의 모든 채널을 더한 주제 합(알림의 값, 선 10)과 채널마다 주제 중 최댓값. 합은 `MdReconnectsHigh`의 식에서 ` > 10`을 뺀 값에 거래소 변수만 더함(G8이 같음을 확인). 채널별로 나누면 선마다 알림 값의 일부라 알림이 울려도 선이 10에 못 미친다. 재연결은 끊긴 연결의 주제마다 하나씩 세므로(`crates/md-collector/src/telemetry.rs`) 합은 한 번 끊겨도 그 연결의 주제 수만큼 오른다. 최댓값이 가장 많이 끊긴 연결의 실제 횟수다 | `MdReconnectsHigh` |
+| 데이터가 늦게 도착한 정도(느린 1% 기준, 시장별) | `max by (venue, market) (md_recv_lag_ms{quantile="0.99"})`, 선 1000 ms | `MdRecvLagHigh` |
+| 호가가 멈춘 종목 비율(시장·채널별) | 호가 채널(`orderbook.*`)에서 마지막 메시지가 60초보다 오래된 주제 / 그 채널의 모든 주제, 선 10%. `MdTopicsStale`의 식에서 ` > 0.1`을 뺀 값에 거래소 변수만 더함(G8이 같음을 확인). 거래 채널은 넣지 않는다: 조용한 종목의 거래 채널은 늘 60초를 넘기 때문. 멈춘 주제가 없으면 나누어지는 쪽이 비어 결과가 없으므로 패널 식은 뒤에 ` or 0 * <나누는 쪽>`을 붙인다: 주제가 있으면 0%, 수집기가 아무 주제도 내지 않으면 여전히 빈 패널이다(`or vector(0)`은 수집기가 죽어도 0%를 그리므로 G8이 거부한다) | `MdTopicsStale` |
+| 받았지만 아직 저장 못 한 데이터(연결별) | `md_queue_bytes`, 선 8 MiB | `MdQueueHigh` |
+| 호가가 가장 오래 안 들어온 종목 20개 | 표: `topk(20, max by (venue, market, symbol, channel) (md_last_msg_age_s{channel=~"orderbook.*"}))`(초). 60초를 넘은 행이 멈춘 주제다. 채널은 `MdTopicsStale`의 것만(G8이 같음을 확인): 모든 채널을 넣으면 조용한 종목의 거래 채널(늘 60초를 넘김)이 20행을 채워 멈춘 호가가 밀려날 수 있다(리뷰 2, 종목이 수백 개일 때, 판단(모델 아님)) | `MdTopicsStale`의 원인 종목 |
+| 가장 늦게 도착하는 종목 20개 | 표: `topk(20, max by (venue, market, symbol, channel) (md_recv_lag_ms{quantile="0.99"}))` | `MdRecvLagHigh`의 원인 종목 |
+| 10분 동안 데이터가 빠진 종목 | 표: `topk(20, increase(md_gaps_total[10m]) > 0)`. 공백이 없으면 비어 있다 | `MdGapsHigh`의 원인 종목 |
 
 - 표는 지금 값만 보인다(순간 질의). 몇 분 전에 나빴던 종목은 사라질 수 있다. 범위 질의의 `topk`는 단계마다 상위 20이라 시간 범위 전체로는 더 많은 종목을 그리므로 쓰지 않는다. 순간과 범위를 함께 켜도 Grafana는 둘 다 돌리므로 실패다(G11).
 - D2의 공백·재연결·멈춘 주제 패널은 그 알림의 식을, 호가 주제 경과 표는 `MdTopicsStale`의 채널을 따라간다. 그 알림을 고치면 패널도 고친다(G8).
@@ -533,19 +533,19 @@ sudo -u hlobs /opt/grafana/bin/grafana cli --homepath /opt/grafana --pluginsDir 
 
 | 패널 | 값 | 관련 알림(§9) |
 |---|---|---|
-| 수집기 심박 경과(거래소별) | `time() - md_collector_heartbeat_ts`, 선 60초 | `MdCollectorDown` |
-| 스택 생존 | `up`(작업별) | `victorialogs`·`vmalert-logs`·`alertmanager`는 `ObsComponentDown`. `victoriametrics`·`vmalert-metrics`는 자기 알림을 낼 수 없어 `Watchdog`이 끊기는 것으로만 보인다(바깥 dead-man은 Q1 전까지 없음) |
-| 메모리 / 단위 상한 | 구성 요소마다 상주 메모리 / 그 단위의 `MemoryMax`(§3), 선 0.9와 1. G8이 상한을 U6 표와 맞춘다 | `ObsMemoryNearCap` |
-| 레이크 디스크 여유, 남은 일수 | `lake_disk_free_bytes`, `lake_disk_days_left`(2일 아래 빨강, 7일 아래 주황, 축은 365일에서 자름: 디스크가 줄지 않으면 값이 남은 바이트만큼 커져 2일·7일 구간이 보이지 않기 때문, 판단(모델 아님)) | `LakeDiskDaysLeftLow`·`Critical` |
-| 봉인 지연 | `lake_seal_lag_hours`, 선 2시간 | `LakeSealLag` |
-| 시각 오프셋 | `node_clock_offset_ms` | `ClockOffsetHigh` |
-| 지표 전송 버림(10분) | `increase(obs_push_dropped_total[10m])` | `MdObsPushDropping` |
-| 마지막 감사 경과 | `time() - lake_audit_last_run_ts`(최근 3일), 선 36시간 | `LakeAuditStale` |
-| 26시간 안의 새 감사 실패 | `LakeAuditFailed`의 식에서 ` > 0`을 뺀 값(G8이 같음을 확인). 0보다 크면 `crypto/audit/venue=<v>/date=<d>.json`을 읽는다 | `LakeAuditFailed` |
-| 감사 공백 행: `clock_step`, 종류별 | `lake_audit_gap_rows`(최근 값). `clock_step`은 §6 | — |
-| VictoriaMetrics·VictoriaLogs 디스크 여유 | `vm_free_disk_space_bytes`, `vl_free_disk_space_bytes` | — |
-| 울리는 알림 | `ALERTS{alertstate="firing"}` 표. 보냈는지는 Alertmanager가 정한다(§10) | — |
-| 실패한 일일 작업: DailyJobFailed와 대신 확인 | 글: 실패한 일일 작업은 `[MON P2] DailyJobFailed`를 보낸다는 것, Alertmanager나 `tg-relay`가 죽었을 때 대신 돌리는 `systemctl list-units --failed 'md-*' 'crypto-lake-audit*' 'oms-export*'`, 이 화면의 값에 나타나지 않는 실패(감사 날짜 하나의 쓰기 오류 종료 코드 3, verify 실패 종료 코드 5, 아카이버 실패·강제 종료, 내보내기 종료 코드 1) | `DailyJobFailed`(§4, §9) |
+| 수집기 마지막 신호 뒤 지난 시간(거래소별) | `time() - md_collector_heartbeat_ts`, 선 60초 | `MdCollectorDown` |
+| 모니터링 프로그램 살아 있나 | `up`(작업별) | `victorialogs`·`vmalert-logs`·`alertmanager`는 `ObsComponentDown`. `victoriametrics`·`vmalert-metrics`는 자기 알림을 낼 수 없어 `Watchdog`이 끊기는 것으로만 보인다(바깥 dead-man은 Q1 전까지 없음) |
+| 메모리 사용률(상한 대비) | 구성 요소마다 상주 메모리 / 그 단위의 `MemoryMax`(§3), 선 0.9와 1. G8이 상한을 U6 표와 맞춘다 | `ObsMemoryNearCap` |
+| 시세 저장 디스크 남은 용량, 며칠 더 버티나 | `lake_disk_free_bytes`, `lake_disk_days_left`(2일 아래 빨강, 7일 아래 주황, 축은 365일에서 자름: 디스크가 줄지 않으면 값이 남은 바이트만큼 커져 2일·7일 구간이 보이지 않기 때문, 판단(모델 아님)) | `LakeDiskDaysLeftLow`·`Critical` |
+| 시간 파일 마감이 밀린 시간(봉인 지연) | `lake_seal_lag_hours`, 선 2시간 | `LakeSealLag` |
+| 이 PC 시계 오차 | `node_clock_offset_ms` | `ClockOffsetHigh` |
+| 모니터링 데이터 버린 건수(10분) | `increase(obs_push_dropped_total[10m])` | `MdObsPushDropping` |
+| 마지막 데이터 감사 뒤 지난 시간 | `time() - lake_audit_last_run_ts`(최근 3일), 선 36시간 | `LakeAuditStale` |
+| 최근 26시간 새 감사 실패 | `LakeAuditFailed`의 식에서 ` > 0`을 뺀 값(G8이 같음을 확인). 0보다 크면 `crypto/audit/venue=<v>/date=<d>.json`을 읽는다 | `LakeAuditFailed` |
+| 시계가 뒤로 간 구간 수, 감사에서 찾은 빈 구간(종류별) | `lake_audit_gap_rows`(최근 값). `clock_step`은 §6 | — |
+| 지표 저장소·로그 저장소 디스크 남은 용량 | `vm_free_disk_space_bytes`, `vl_free_disk_space_bytes` | — |
+| 지금 울리는 알림 | `ALERTS{alertstate="firing"}` 표. 보냈는지는 Alertmanager가 정한다(§10) | — |
+| 매일 도는 작업이 실패했을 때 | 글: 실패한 일일 작업은 `[MON P2] DailyJobFailed`를 보낸다는 것, Alertmanager나 `tg-relay`가 죽었을 때 대신 돌리는 `systemctl list-units --failed 'md-*' 'crypto-lake-audit*' 'oms-export*'`, 이 화면의 값에 나타나지 않는 실패(감사 날짜 하나의 쓰기 오류 종료 코드 3, verify 실패 종료 코드 5, 아카이버 실패·강제 종료, 내보내기 종료 코드 1) | `DailyJobFailed`(§4, §9) |
 
 수집기의 메모리와 일일 작업 단위의 상태는 값으로 보여 주지 않는다. 내보내는 것이 없다(ADR-035). 일일 작업의 실패는 `DailyJobFailed`가 알린다(ADR-043).
 
@@ -559,6 +559,7 @@ iPhone에서 Tailscale을 켜고 같은 tailnet에서 `http://<이 PC의 Tailsca
 - 패널 식은 규칙 파일과 같은 지표 목록으로 검사된다(G7). 없는 지표나 라벨, 허용되지 않은 함수를 쓰면 `cargo test --locked -p xtask --test deploy`가 실패한다.
 - D3의 감사 실패 패널은 `LakeAuditFailed`의 식을 따라간다. 그 알림을 고치면 패널도 고친다(G8).
 - 저널 이벤트 종류를 더하면 D4의 두 목록 중 하나나 배치 검사의 뺀 목록에 넣는다(G10, §12.9).
+- 패널 제목은 소유자가 바로 읽는 말로 쓴다(주제·채널·p99·bp 같은 내부 용어를 넣지 않음). 설명은 세 줄로 맞춘다: **무엇**, **정상**, **이상할 때**. 알림 이름은 설명 끝의 괄호에만 둔다. 범례와 표의 라벨 값은 변환으로 바꿔 보인다(`linear` → 선물(USDT), `inverse` → 선물(코인), `spot` → 현물, `option` → 옵션, `orderbook.50` → 호가, `publicTrade` → 체결, `tickers` → 시세 요약): 시계열은 `renameByRegex`, 표는 값 매핑과 열 이름 바꾸기. 식과 라벨 자체는 바꾸지 않는다(G7·G8이 식을 알림과 맞춘다).
 - D2에 종목별 선이나 종목 변수를 넣으면 G11이 실패한다. 종목은 D2에서 `topk(N ≤ 20, …)` 표(순간 질의)로, D5에서는 고른 종목(`symbol=~"$symbol"`)이나 같은 표로 그린다(§12.4, §12.10).
 
 ### 12.8 D1 거래: 지금 한도까지 얼마나 남았나
@@ -605,12 +606,12 @@ _stream:{service="oms"} venue:="$venue" kind:in(<종류 목록>) | fields _time,
 
 | 패널 | 값 |
 |---|---|
-| 스프레드 넓은 종목 상위 20(bp) | 표: `topk(20, md_spread_bp)`. 1 bp = 0.01%. 멈추거나 교차한 책은 값이 없어 빠진다 |
-| 호가 얇은 종목 하위 20: 10단 합, 호가 통화 | 표: `bottomk(20, md_depth_qty{levels="10"} * on(venue, market, symbol, channel) group_left md_mid_px)`. 기준 코인 수량에 중간 가격을 곱해 호가 통화(USDT)로 바꾸므로 종목끼리 비교된다. 매수·매도가 따로 행. `md_mid_px`가 없는 종목은 빠진다 |
-| 호가 얇은 종목 하위 20: 10단 합, 기준 코인 | 표: `bottomk(20, md_depth_qty{levels="10"})`. 가격이 다른 종목끼리는 비교되지 않는다(BTC 1개와 DOGE 1개) |
-| 스프레드(bp) | 고른 종목의 `md_spread_bp` |
-| 중간 가격 | 고른 종목의 `md_mid_px`: (최우선 매수 + 최우선 매도) / 2 |
-| 호가 깊이: 상위 10단 합, 상위 50단 합 | 고른 종목의 `md_depth_qty{levels="10"}`, `{levels="50"}`, 매수·매도 따로(범례 `{{market}} {{symbol}} 매수 상위 10단 합` …) |
+| 매수·매도 가격 차이가 큰 종목 20개 | 표: `topk(20, md_spread_bp)`. 1 bp = 0.01%. 멈추거나 교차한 책은 값이 없어 빠진다 |
+| 주문이 얇은 종목 20개(USDT 환산) | 표: `bottomk(20, md_depth_qty{levels="10"} * on(venue, market, symbol, channel) group_left md_mid_px)`. 기준 코인 수량에 중간 가격을 곱해 호가 통화(USDT)로 바꾸므로 종목끼리 비교된다. 매수·매도가 따로 행. `md_mid_px`가 없는 종목은 빠진다 |
+| 주문이 얇은 종목 20개(코인 수량) | 표: `bottomk(20, md_depth_qty{levels="10"})`. 가격이 다른 종목끼리는 비교되지 않는다(BTC 1개와 DOGE 1개) |
+| 고른 종목의 매수·매도 가격 차이 | 고른 종목의 `md_spread_bp` |
+| 고른 종목의 가격(중간값) | 고른 종목의 `md_mid_px`: (최우선 매수 + 최우선 매도) / 2 |
+| 고른 종목 주문 쌓인 양: 가까운 10개 가격대, 가까운 50개 가격대 | 고른 종목의 `md_depth_qty{levels="10"}`, `{levels="50"}`, 매수·매도 따로(범례 `{{symbol}} 매수`, `{{symbol}} 매도`) |
 
 - 호가 깊이가 무엇인가: 수집기는 종목마다 호가 스트림 하나(`orderbook.50`, 50단)를 받는다. `md_depth_qty`는 그 책에서 가장 좋은 10단, 그리고 50단(책 전체) 안의 수량 합이다(`crates/md-collector/src/telemetry.rs`). 10단 책을 따로 받는 것이 아니다. 단위는 거래소 수량: linear·spot은 기준 코인(BTCUSDT의 BTC). inverse 시장은 수량 단위가 달라 호가 통화 곱이 맞지 않는다(설치된 수집기는 linear만).
 - 지표의 계열 수(판단(모델 아님), 측정 안 함): 종목 하나에 linear 채널 셋(`orderbook.50`, `publicTrade`, `tickers`)이면 `md_spread_bp` 1, `md_mid_px` 1, `md_depth_qty` 4, `md_recv_lag_ms` 6(채널마다 분위수 2), `md_gaps_total` 1, `md_reconnects_total` 3, `md_last_msg_age_s` 3, 합 19. 종목 300개면 약 5,700 계열이다. 2026-12-03 이 PC(종목 둘): 시세 지표 47 계열. 화면은 표 20행과 고른 종목의 선만 그리므로 화면의 크기는 종목 수와 함께 늘지 않는다. 저장되는 계열은 는다.

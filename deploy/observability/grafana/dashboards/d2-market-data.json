@@ -1,7 +1,7 @@
 {
   "uid": "d2-market-data",
   "title": "D2 시세 수집 감시: 수집이 비거나 늦는 곳이 있나",
-  "description": "수집이 건강한가만 본다: 거래소·시장·채널·연결별 메시지율, 공백, 재연결, 지연 p99, 멈춘 주제, 큐(설계 §8.4). 종목별 선은 없다: 종목이 수백 개가 되어도 패널의 선 수가 늘지 않게, 종목은 가장 나쁜 20개 표로만 보인다(ADR-044, G11). 종목의 스프레드와 호가는 D5. 알림은 vmalert가 낸다.",
+  "description": "수집이 잘 되고 있는지만 봐요: 받는 양, 빠진 데이터, 끊김, 늦게 도착, 멈춘 호가, 저장 대기. 종목별 가격·호가는 D5에서 봐요. 종목이 수백 개로 늘어도 그래프 선은 늘지 않고, 종목은 '상위 20개' 표로만 나와요.",
   "tags": [
     "hl-oms"
   ],
@@ -44,8 +44,8 @@
     {
       "id": 1,
       "type": "timeseries",
-      "title": "초당 메시지 (시장별)",
-      "description": "1분 동안 받은 메시지 수 / 60. 0이 되면 그 시장의 연결이 아무것도 받지 못한다(MdConnectionSilent).",
+      "title": "1초에 받는 데이터 건수 (시장별)",
+      "description": "**무엇**: 거래소에서 1초에 받는 메시지 수예요(1분 평균). 메시지 하나는 호가 변경, 체결 한 묶음 같은 소식 한 건이에요.\n\n**정상**: 평소 높이에서 크게 출렁이지 않아요. 장이 바쁘면 올라가요.\n\n**이상할 때**: 0으로 떨어지면 그 연결이 아무것도 못 받는 중이에요. 2분 동안 0이 1분 넘게 이어지면 텔레그램 알림(소리 없음)이 와요.\n\n(알림 이름: MdConnectionSilent)",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -72,13 +72,71 @@
           "unit": "short"
         },
         "overrides": []
-      }
+      },
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\blinear\\b(.*)$",
+            "renamePattern": "$1선물(USDT)$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\binverse\\b(.*)$",
+            "renamePattern": "$1선물(코인)$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bspot\\b(.*)$",
+            "renamePattern": "$1현물$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\boption\\b(.*)$",
+            "renamePattern": "$1옵션$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\borderbook\\.50\\b(.*)$",
+            "renamePattern": "$1호가$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bpublicTrade\\b(.*)$",
+            "renamePattern": "$1체결$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\btickers\\b(.*)$",
+            "renamePattern": "$1시세 요약$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bbybit\\b(.*)$",
+            "renamePattern": "$1Bybit$2"
+          }
+        }
+      ]
     },
     {
       "id": 2,
       "type": "timeseries",
-      "title": "초당 바이트 (시장별)",
-      "description": "1분 동안 받은 바이트 / 60.",
+      "title": "1초에 받는 데이터 양 (시장별)",
+      "description": "**무엇**: 거래소에서 1초에 받는 데이터 크기예요(1분 평균).\n\n**정상**: 건수 그래프와 같은 모양으로 움직여요.\n\n**이상할 때**: 건수는 그대로인데 양만 크게 늘면 거래소가 보내는 형식이 바뀌었을 수 있어요. 이 그래프에는 알림이 없어요.",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -105,13 +163,71 @@
           "unit": "Bps"
         },
         "overrides": []
-      }
+      },
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\blinear\\b(.*)$",
+            "renamePattern": "$1선물(USDT)$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\binverse\\b(.*)$",
+            "renamePattern": "$1선물(코인)$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bspot\\b(.*)$",
+            "renamePattern": "$1현물$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\boption\\b(.*)$",
+            "renamePattern": "$1옵션$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\borderbook\\.50\\b(.*)$",
+            "renamePattern": "$1호가$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bpublicTrade\\b(.*)$",
+            "renamePattern": "$1체결$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\btickers\\b(.*)$",
+            "renamePattern": "$1시세 요약$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bbybit\\b(.*)$",
+            "renamePattern": "$1Bybit$2"
+          }
+        }
+      ]
     },
     {
       "id": 3,
       "type": "timeseries",
-      "title": "수집 중인 주제 수 (시장·채널별)",
-      "description": "값을 내는 주제(종목·채널)의 수: md_last_msg_age_s의 계열 수. 종목을 더하거나 빼면 바뀐다. 갑자기 줄면 수집기가 주제를 잃었다.",
+      "title": "수집 중인 데이터 흐름 수",
+      "description": "**무엇**: 지금 받고 있는 '종목 × 데이터 종류'의 개수예요. 예: BTC 호가, BTC 체결, ETH 호가는 3개예요.\n\n**정상**: 설정한 종목 수에 맞춰 일정해요. 종목을 더하거나 빼면 그만큼 바뀌어요.\n\n**이상할 때**: 아무것도 안 바꿨는데 갑자기 줄면 수집기가 일부 종목을 놓친 거예요. 이 그래프에는 알림이 없어요.",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -138,13 +254,71 @@
           "unit": "short"
         },
         "overrides": []
-      }
+      },
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\blinear\\b(.*)$",
+            "renamePattern": "$1선물(USDT)$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\binverse\\b(.*)$",
+            "renamePattern": "$1선물(코인)$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bspot\\b(.*)$",
+            "renamePattern": "$1현물$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\boption\\b(.*)$",
+            "renamePattern": "$1옵션$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\borderbook\\.50\\b(.*)$",
+            "renamePattern": "$1호가$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bpublicTrade\\b(.*)$",
+            "renamePattern": "$1체결$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\btickers\\b(.*)$",
+            "renamePattern": "$1시세 요약$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bbybit\\b(.*)$",
+            "renamePattern": "$1Bybit$2"
+          }
+        }
+      ]
     },
     {
       "id": 4,
       "type": "timeseries",
-      "title": "10분 공백 (시장별)",
-      "description": "순번이 건너뛴 횟수, 주제마다 세어 시장의 모든 채널을 더한 값: MdGapsHigh의 식에서 ' > 20'을 뺀 값(G8이 같음을 확인). 20을 넘으면 MdGapsHigh(P2). 어느 종목인지는 '10분 공백 상위 20'.",
+      "title": "10분 동안 빠진 데이터 횟수 (시장별)",
+      "description": "**무엇**: 거래소는 메시지마다 순번을 붙여요. 순번이 건너뛴 횟수, 즉 중간 메시지를 못 받은 횟수예요(최근 10분, 시장의 모든 종목 합).\n\n**정상**: 0이에요.\n\n**이상할 때**: 20을 넘으면 텔레그램 알림(소리 없음)이 와요. 어느 종목인지는 아래 '10분 동안 데이터가 빠진 종목' 표에서 봐요.\n\n(알림 이름: MdGapsHigh. 이 선은 알림이 보는 값과 같아요)",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -163,7 +337,7 @@
             "uid": "vm"
           },
           "expr": "sum by (venue, market) (increase(md_gaps_total{venue=~\"$venue\"}[10m]))",
-          "legendFormat": "{{venue}} {{market}} 주제 합(알림 값)"
+          "legendFormat": "{{venue}} {{market}}"
         }
       ],
       "fieldConfig": {
@@ -189,13 +363,71 @@
           }
         },
         "overrides": []
-      }
+      },
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\blinear\\b(.*)$",
+            "renamePattern": "$1선물(USDT)$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\binverse\\b(.*)$",
+            "renamePattern": "$1선물(코인)$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bspot\\b(.*)$",
+            "renamePattern": "$1현물$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\boption\\b(.*)$",
+            "renamePattern": "$1옵션$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\borderbook\\.50\\b(.*)$",
+            "renamePattern": "$1호가$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bpublicTrade\\b(.*)$",
+            "renamePattern": "$1체결$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\btickers\\b(.*)$",
+            "renamePattern": "$1시세 요약$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bbybit\\b(.*)$",
+            "renamePattern": "$1Bybit$2"
+          }
+        }
+      ]
     },
     {
       "id": 5,
       "type": "timeseries",
-      "title": "10분 재연결 (시장별 합, 채널별 최댓값)",
-      "description": "재연결은 그 연결의 주제마다 하나씩 센다(crates/md-collector/src/telemetry.rs). 그래서 시장의 모든 채널을 더한 주제 합(A)은 한 번 끊겨도 그 연결의 주제 수만큼 오른다. A는 MdReconnectsHigh의 식에서 ' > 10'을 뺀 값(G8이 같음을 확인): 10을 넘으면 MdReconnectsHigh(P2). 가장 많이 끊긴 연결의 실제 횟수는 채널마다 주제 중 최댓값(B).",
+      "title": "10분 동안 다시 연결한 횟수",
+      "description": "**무엇**: 거래소 연결이 끊겨 다시 붙은 횟수예요(최근 10분). 한 연결로 여러 종목을 받기 때문에, 한 번 끊기면 그 연결의 종목 수만큼 올라가요.\n\n**정상**: 0이에요. 거래소 점검 때는 잠깐 올라갈 수 있어요.\n\n**이상할 때**: '시장 합' 선이 10을 넘으면 텔레그램 알림(소리 없음)이 와요. '가장 많이 끊긴 연결' 선은 어느 데이터 종류에서 끊겼는지 보여 줘요.\n\n(알림 이름: MdReconnectsHigh. '시장 합' 선은 알림이 보는 값과 같아요)",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -214,7 +446,7 @@
             "uid": "vm"
           },
           "expr": "sum by (venue, market) (increase(md_reconnects_total{venue=~\"$venue\"}[10m]))",
-          "legendFormat": "{{venue}} {{market}} 주제 합(알림 값)"
+          "legendFormat": "{{venue}} {{market}} 시장 합(알림 기준)"
         },
         {
           "refId": "B",
@@ -249,13 +481,71 @@
           }
         },
         "overrides": []
-      }
+      },
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\blinear\\b(.*)$",
+            "renamePattern": "$1선물(USDT)$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\binverse\\b(.*)$",
+            "renamePattern": "$1선물(코인)$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bspot\\b(.*)$",
+            "renamePattern": "$1현물$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\boption\\b(.*)$",
+            "renamePattern": "$1옵션$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\borderbook\\.50\\b(.*)$",
+            "renamePattern": "$1호가$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bpublicTrade\\b(.*)$",
+            "renamePattern": "$1체결$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\btickers\\b(.*)$",
+            "renamePattern": "$1시세 요약$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bbybit\\b(.*)$",
+            "renamePattern": "$1Bybit$2"
+          }
+        }
+      ]
     },
     {
       "id": 6,
       "type": "timeseries",
-      "title": "수신 지연 p99 (시장별)",
-      "description": "거래소 시각에서 받은 시각까지의 99번째 백분위, 시장의 주제 중 최댓값. 1000 ms를 5분 넘으면 MdRecvLagHigh(P2). 어느 종목인지는 '수신 지연 p99 상위 20'.",
+      "title": "데이터가 늦게 도착한 정도 (느린 1% 기준)",
+      "description": "**무엇**: 거래소가 메시지를 보낸 시각부터 이 PC가 받은 시각까지 걸린 시간이에요. 100건 중 가장 느린 1건을 기준으로 재요. 시장에서 가장 느린 종목 값을 보여 줘요.\n\n**정상**: 1초(1000 ms)보다 한참 아래예요.\n\n**이상할 때**: 1초를 넘는 상태가 5분 이어지면 텔레그램 알림(소리 없음)이 와요. 어느 종목인지는 아래 '가장 늦게 도착하는 종목' 표에서 봐요.\n\n(알림 이름: MdRecvLagHigh)",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -300,13 +590,71 @@
           }
         },
         "overrides": []
-      }
+      },
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\blinear\\b(.*)$",
+            "renamePattern": "$1선물(USDT)$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\binverse\\b(.*)$",
+            "renamePattern": "$1선물(코인)$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bspot\\b(.*)$",
+            "renamePattern": "$1현물$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\boption\\b(.*)$",
+            "renamePattern": "$1옵션$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\borderbook\\.50\\b(.*)$",
+            "renamePattern": "$1호가$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bpublicTrade\\b(.*)$",
+            "renamePattern": "$1체결$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\btickers\\b(.*)$",
+            "renamePattern": "$1시세 요약$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bbybit\\b(.*)$",
+            "renamePattern": "$1Bybit$2"
+          }
+        }
+      ]
     },
     {
       "id": 7,
       "type": "timeseries",
-      "title": "멈춘 호가 주제 비율 (시장·채널별)",
-      "description": "호가 채널(orderbook.*)마다 마지막 메시지가 60초보다 오래된 주제의 비율. MdTopicsStale의 식에서 > 0.1을 뺀 값(G8이 같음을 확인). 10%를 5분 넘으면 MdTopicsStale(P2).",
+      "title": "호가가 멈춘 종목 비율",
+      "description": "**무엇**: 호가(매수·매도 주문 목록)가 1분 넘게 한 번도 안 들어온 종목이 몇 %인지예요.\n\n**정상**: 0%예요.\n\n**이상할 때**: 10%를 넘는 상태가 5분 이어지면 텔레그램 알림(소리 없음)이 와요. 어느 종목인지는 아래 '호가가 가장 오래 안 들어온 종목' 표에서 봐요. 그래프가 비어 있으면(No data) 수집기가 값을 안 보내는 거예요: D3의 '수집기 마지막 신호'를 봐요.\n\n(알림 이름: MdTopicsStale. 선은 알림이 보는 값과 같고, 멈춘 종목이 없을 때만 0으로 채워요)",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -324,7 +672,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "count by (venue, market, channel) (md_last_msg_age_s{venue=~\"$venue\", channel=~\"orderbook.*\"} > 60) / count by (venue, market, channel) (md_last_msg_age_s{venue=~\"$venue\", channel=~\"orderbook.*\"})",
+          "expr": "count by (venue, market, channel) (md_last_msg_age_s{venue=~\"$venue\", channel=~\"orderbook.*\"} > 60) / count by (venue, market, channel) (md_last_msg_age_s{venue=~\"$venue\", channel=~\"orderbook.*\"}) or 0 * count by (venue, market, channel) (md_last_msg_age_s{venue=~\"$venue\", channel=~\"orderbook.*\"})",
           "legendFormat": "{{venue}} {{market}} {{channel}}"
         }
       ],
@@ -351,13 +699,71 @@
           }
         },
         "overrides": []
-      }
+      },
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\blinear\\b(.*)$",
+            "renamePattern": "$1선물(USDT)$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\binverse\\b(.*)$",
+            "renamePattern": "$1선물(코인)$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bspot\\b(.*)$",
+            "renamePattern": "$1현물$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\boption\\b(.*)$",
+            "renamePattern": "$1옵션$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\borderbook\\.50\\b(.*)$",
+            "renamePattern": "$1호가$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bpublicTrade\\b(.*)$",
+            "renamePattern": "$1체결$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\btickers\\b(.*)$",
+            "renamePattern": "$1시세 요약$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bbybit\\b(.*)$",
+            "renamePattern": "$1Bybit$2"
+          }
+        }
+      ]
     },
     {
       "id": 8,
       "type": "timeseries",
-      "title": "연결별 큐 바이트",
-      "description": "연결의 기록 큐. 8 MiB(칸 상한 16 MiB의 절반)를 1분 넘으면 MdQueueHigh(P2).",
+      "title": "받았지만 아직 저장 못 한 데이터 (연결별)",
+      "description": "**무엇**: 거래소에서 받았지만 아직 디스크에 쓰지 못하고 기다리는 데이터의 양이에요(대기열).\n\n**정상**: 거의 0이에요.\n\n**이상할 때**: 8 MiB를 1분 넘게 넘으면 텔레그램 알림(소리 없음)이 와요. 계속 쌓이면 디스크가 느리거나 수집기가 바쁜 거예요. 16 MiB가 대기열 상한이에요.\n\n(알림 이름: MdQueueHigh)",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -376,7 +782,7 @@
             "uid": "vm"
           },
           "expr": "max by (venue, conn) (md_queue_bytes{venue=~\"$venue\"})",
-          "legendFormat": "{{venue}} {{conn}}"
+          "legendFormat": "{{venue}} 연결 {{conn}}"
         }
       ],
       "fieldConfig": {
@@ -402,13 +808,71 @@
           }
         },
         "overrides": []
-      }
+      },
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\blinear\\b(.*)$",
+            "renamePattern": "$1선물(USDT)$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\binverse\\b(.*)$",
+            "renamePattern": "$1선물(코인)$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bspot\\b(.*)$",
+            "renamePattern": "$1현물$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\boption\\b(.*)$",
+            "renamePattern": "$1옵션$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\borderbook\\.50\\b(.*)$",
+            "renamePattern": "$1호가$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bpublicTrade\\b(.*)$",
+            "renamePattern": "$1체결$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\btickers\\b(.*)$",
+            "renamePattern": "$1시세 요약$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bbybit\\b(.*)$",
+            "renamePattern": "$1Bybit$2"
+          }
+        }
+      ]
     },
     {
       "id": 9,
       "type": "table",
-      "title": "호가 주제 마지막 메시지 경과 상위 20",
-      "description": "호가 채널(orderbook.*)에서 가장 오래 조용한 주제 20개(초). 60초를 넘은 행이 MdTopicsStale이 센 멈춘 주제다. 거래 채널(publicTrade)은 넣지 않는다: 조용한 종목에서 늘 60초를 넘겨 행을 채우면 멈춘 호가가 밀려나기 때문(G8이 알림의 채널과 같음을 확인).",
+      "title": "호가가 가장 오래 안 들어온 종목 20개",
+      "description": "**무엇**: 종목마다 마지막 호가를 받은 뒤 지난 시간이에요. 가장 오래된 20개를 보여 줘요.\n\n**정상**: 모두 몇 초 안쪽이에요.\n\n**이상할 때**: 60초를 넘은 줄이 '멈춘 종목'이에요. 위 '호가가 멈춘 종목 비율'이 세는 대상이에요.\n\n체결은 넣지 않아요. 거래가 드문 종목은 체결이 늘 60초를 넘겨서 표를 채워 버리기 때문이에요.",
       "gridPos": {
         "h": 8,
         "w": 8,
@@ -435,16 +899,73 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "s"
+          "unit": "s",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "linear": {
+                  "text": "선물(USDT)",
+                  "index": 0
+                },
+                "inverse": {
+                  "text": "선물(코인)",
+                  "index": 1
+                },
+                "spot": {
+                  "text": "현물",
+                  "index": 2
+                },
+                "option": {
+                  "text": "옵션",
+                  "index": 3
+                },
+                "orderbook.50": {
+                  "text": "호가",
+                  "index": 4
+                },
+                "publicTrade": {
+                  "text": "체결",
+                  "index": 5
+                },
+                "tickers": {
+                  "text": "시세 요약",
+                  "index": 6
+                },
+                "bybit": {
+                  "text": "Bybit",
+                  "index": 7
+                }
+              }
+            }
+          ]
         },
         "overrides": []
-      }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "venue": "거래소",
+              "market": "시장",
+              "symbol": "종목",
+              "channel": "데이터 종류",
+              "side": "방향",
+              "Value": "마지막 호가 뒤 지난 시간"
+            }
+          }
+        }
+      ]
     },
     {
       "id": 10,
       "type": "table",
-      "title": "수신 지연 p99 상위 20 (종목·채널)",
-      "description": "MdRecvLagHigh는 시장마다 주제 중 최댓값으로 울린다: 이 표가 어느 종목·채널인지 보여 준다(ms).",
+      "title": "가장 늦게 도착하는 종목 20개",
+      "description": "**무엇**: 종목·데이터 종류마다 '늦게 도착한 정도(느린 1% 기준)'를 재서 가장 늦은 20개를 보여 줘요(ms, 1000 ms = 1초).\n\n**정상**: 모두 1000 ms보다 한참 아래예요.\n\n**이상할 때**: 위 '데이터가 늦게 도착한 정도' 알림이 울리면 여기서 원인 종목을 찾아요.",
       "gridPos": {
         "h": 8,
         "w": 8,
@@ -471,16 +992,73 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "ms"
+          "unit": "ms",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "linear": {
+                  "text": "선물(USDT)",
+                  "index": 0
+                },
+                "inverse": {
+                  "text": "선물(코인)",
+                  "index": 1
+                },
+                "spot": {
+                  "text": "현물",
+                  "index": 2
+                },
+                "option": {
+                  "text": "옵션",
+                  "index": 3
+                },
+                "orderbook.50": {
+                  "text": "호가",
+                  "index": 4
+                },
+                "publicTrade": {
+                  "text": "체결",
+                  "index": 5
+                },
+                "tickers": {
+                  "text": "시세 요약",
+                  "index": 6
+                },
+                "bybit": {
+                  "text": "Bybit",
+                  "index": 7
+                }
+              }
+            }
+          ]
         },
         "overrides": []
-      }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "venue": "거래소",
+              "market": "시장",
+              "symbol": "종목",
+              "channel": "데이터 종류",
+              "side": "방향",
+              "Value": "늦게 도착한 정도"
+            }
+          }
+        }
+      ]
     },
     {
       "id": 11,
       "type": "table",
-      "title": "10분 공백 상위 20 (종목·채널)",
-      "description": "MdGapsHigh는 시장마다 합으로 울린다: 이 표가 공백이 난 종목·채널을 보여 준다. 공백이 없으면 비어 있다.",
+      "title": "10분 동안 데이터가 빠진 종목",
+      "description": "**무엇**: 최근 10분 동안 순번이 건너뛴(메시지를 못 받은) 종목이에요. 많은 순으로 20개까지 보여 줘요.\n\n**정상**: 비어 있어요. 빠진 종목이 없다는 뜻이에요.\n\n**이상할 때**: 위 '10분 동안 빠진 데이터 횟수' 알림이 울리면 여기서 원인 종목을 찾아요.",
       "gridPos": {
         "h": 8,
         "w": 8,
@@ -507,10 +1085,67 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "linear": {
+                  "text": "선물(USDT)",
+                  "index": 0
+                },
+                "inverse": {
+                  "text": "선물(코인)",
+                  "index": 1
+                },
+                "spot": {
+                  "text": "현물",
+                  "index": 2
+                },
+                "option": {
+                  "text": "옵션",
+                  "index": 3
+                },
+                "orderbook.50": {
+                  "text": "호가",
+                  "index": 4
+                },
+                "publicTrade": {
+                  "text": "체결",
+                  "index": 5
+                },
+                "tickers": {
+                  "text": "시세 요약",
+                  "index": 6
+                },
+                "bybit": {
+                  "text": "Bybit",
+                  "index": 7
+                }
+              }
+            }
+          ]
         },
         "overrides": []
-      }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "venue": "거래소",
+              "market": "시장",
+              "symbol": "종목",
+              "channel": "데이터 종류",
+              "side": "방향",
+              "Value": "10분 동안 빠진 횟수"
+            }
+          }
+        }
+      ]
     }
   ]
 }
