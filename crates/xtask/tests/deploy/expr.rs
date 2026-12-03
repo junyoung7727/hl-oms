@@ -4,7 +4,7 @@
 //! syntax where the binary exists.
 
 /// Functions the rule files may use (rule R4). `label_values` is Grafana
-/// templating only.
+/// templating only; `bottomk` is used by dashboard tables (G11).
 pub const FUNCTIONS: &[&str] = &[
     "time",
     "vector",
@@ -29,6 +29,7 @@ pub const FUNCTIONS: &[&str] = &[
     "count",
     "avg",
     "topk",
+    "bottomk",
     "label_values",
 ];
 
@@ -46,6 +47,9 @@ const LIST_KEYWORDS: &[&str] = &[
 const LIST_OPTIONAL: &[&str] = &["group_left", "group_right"];
 /// Keywords that are neither names nor functions.
 const SKIP_KEYWORDS: &[&str] = &["and", "or", "unless", "bool", "offset"];
+
+/// `(label, operator, value)` of a matcher inside `{…}`.
+pub type Matcher = (String, String, String);
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Scan {
@@ -271,6 +275,135 @@ fn matchers(t: &[Tok], mut i: usize, s: &mut Scan) -> usize {
     i
 }
 
+/// The function of `expr` when the whole expression is one call `f(…)`.
+pub fn outer_call(expr: &str) -> Option<String> {
+    let t = tokens(expr, &mut Vec::new());
+    match (&t.first()?, t.get(1)) {
+        (Tok::Ident(f), Some(Tok::Open('('))) if closing(&t, 1) == Some(t.len() - 1) => {
+            Some(f.clone())
+        }
+        _ => None,
+    }
+}
+
+/// Aggregations whose result keeps only the labels of their `by` list,
+/// every label but those of their `without` list, or none without a list.
+const AGGREGATES: &[&str] = &["sum", "max", "min", "count", "avg"];
+
+/// The labels of the list whose `(` is at `open`, and the index of its `)`.
+fn list_at(t: &[Tok], open: usize) -> Option<(Vec<&str>, usize)> {
+    let close = closing(t, open)?;
+    let labels = t[open + 1..close]
+        .iter()
+        .filter_map(|x| match x {
+            Tok::Ident(l) => Some(l.as_str()),
+            _ => None,
+        })
+        .collect();
+    Some((labels, close))
+}
+
+/// Whether an aggregation with this grouping drops `label`.
+fn drops(grouping: Option<(&str, Vec<&str>)>, label: &str) -> bool {
+    match grouping {
+        None => true,
+        Some(("without", l)) => l.contains(&label),
+        Some((_, l)) => !l.contains(&label),
+    }
+}
+
+/// The argument spans `(open, close)` of the aggregations that drop `label`.
+fn dropping_spans(t: &[Tok], label: &str) -> Vec<(usize, usize)> {
+    fn grouping_kw(x: Option<&Tok>) -> Option<&str> {
+        match x {
+            Some(Tok::Ident(k)) if k == "by" || k == "without" => Some(k.as_str()),
+            _ => None,
+        }
+    }
+    let mut spans = Vec::new();
+    for i in 0..t.len() {
+        let Tok::Ident(f) = &t[i] else { continue };
+        if !AGGREGATES.contains(&f.as_str()) {
+            continue;
+        }
+        if t.get(i + 1) == Some(&Tok::Open('(')) {
+            // `f (…)` or `f (…) by (…)`.
+            let Some(close) = closing(t, i + 1) else { continue };
+            let grouping = grouping_kw(t.get(close + 1))
+                .filter(|_| t.get(close + 2) == Some(&Tok::Open('(')))
+                .and_then(|k| Some((k, list_at(t, close + 2)?.0)));
+            if drops(grouping, label) {
+                spans.push((i + 1, close));
+            }
+        } else if let Some(k) = grouping_kw(t.get(i + 1)) {
+            // `f by (…) (…)`.
+            if t.get(i + 2) != Some(&Tok::Open('(')) {
+                continue;
+            }
+            let Some((labels, list_close)) = list_at(t, i + 2) else { continue };
+            if t.get(list_close + 1) != Some(&Tok::Open('(')) {
+                continue;
+            }
+            let Some(close) = closing(t, list_close + 1) else { continue };
+            if drops(Some((k, labels)), label) {
+                spans.push((list_close + 1, close));
+            }
+        }
+    }
+    spans
+}
+
+/// The metric selectors of `expr` whose series keep `label`, each with its
+/// matchers: those not inside an aggregation that drops it (`f by (…) (…)`
+/// or `f (…) by (…)` without `label` in the list, `f without (…) (…)` with
+/// it, `f (…)` with no list). `topk` and other functions keep every label;
+/// each side of a binary operation is read on its own.
+pub fn keeping(expr: &str, label: &str) -> Vec<(String, Vec<Matcher>)> {
+    let t = tokens(expr, &mut Vec::new());
+    let spans = dropping_spans(&t, label);
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < t.len() {
+        match &t[i] {
+            Tok::Ident(w) if LIST_KEYWORDS.contains(&w.as_str()) => {
+                if t.get(i + 1) == Some(&Tok::Open('(')) {
+                    i = closing(&t, i + 1).map_or(t.len(), |c| c + 1);
+                    continue;
+                }
+            }
+            Tok::Ident(w) if SKIP_KEYWORDS.contains(&w.as_str()) => {}
+            Tok::Ident(w) => {
+                let function = matches!(t.get(i + 1), Some(Tok::Open('(')))
+                    || matches!(t.get(i + 1), Some(Tok::Ident(k)) if k == "by" || k == "without");
+                if !function {
+                    let mut s = Scan::default();
+                    let next = if t.get(i + 1) == Some(&Tok::Open('{')) {
+                        matchers(&t, i + 2, &mut s)
+                    } else {
+                        i + 1
+                    };
+                    if !spans.iter().any(|&(a, b)| a < i && i < b) {
+                        out.push((w.clone(), s.matchers));
+                    }
+                    i = next;
+                    continue;
+                }
+            }
+            Tok::Open('{') => {
+                i = matchers(&t, i + 1, &mut Scan::default());
+                continue;
+            }
+            Tok::Open('[') => {
+                i = closing(&t, i).map_or(t.len(), |c| c + 1);
+                continue;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    out
+}
+
 /// (expr, names, labels, functions, error count).
 type Case = (
     &'static str,
@@ -348,6 +481,73 @@ fn the_scanner_finds_names_labels_and_functions() {
         vec![
             ("job".to_string(), "=~".to_string(), "a|b".to_string()),
             ("x".to_string(), "!=".to_string(), String::new()),
+        ]
+    );
+}
+
+#[test]
+fn the_selectors_that_keep_a_label_are_those_outside_an_aggregation_dropping_it() {
+    fn names(e: &str) -> Vec<String> {
+        keeping(e, "symbol").into_iter().map(|(n, _)| n).collect()
+    }
+    let none: &[&str] = &[];
+    let cases: &[(&str, &[&str])] = &[
+        // Dropped: a `by` list without the label in either form, a `without`
+        // list with it, no list, or an outer aggregation that drops it.
+        (
+            "sum by (market) (sum_over_time(md_msgs{venue=~\"$venue\"}[1m])) / 60",
+            none,
+        ),
+        ("sum(x) by (venue, market)", none),
+        ("sum without (symbol) (x)", none),
+        ("count(x > 60) / count(x)", none),
+        ("sum by (venue) (max by (symbol) (x))", none),
+        (
+            "count by (venue, market, channel) (x{channel=~\"orderbook.*\"} > 60) / count by (venue, market, channel) (x)",
+            none,
+        ),
+        // Kept: the label in the `by` list, another label in `without`, a
+        // function that is no aggregation, `topk`, no aggregation at all.
+        ("max by (market, symbol) (x)", &["x"]),
+        ("sum(x) by (symbol)", &["x"]),
+        ("sum without (side) (x)", &["x"]),
+        ("rate(x[5m])", &["x"]),
+        ("topk(20, max by (market, symbol) (x))", &["x"]),
+        ("x", &["x"]),
+        // Each side of a binary operation on its own.
+        ("sum by (market) (x) * on(market) group_left y", &["y"]),
+        (
+            "x{levels=\"10\"} * on(venue, market, symbol, channel) group_left y",
+            &["x", "y"],
+        ),
+        ("max by (venue) (x) or z", &["z"]),
+    ];
+    for &(e, want) in cases {
+        assert_eq!(names(e), want, "{e}");
+    }
+    // The whole expression as one call, or not.
+    assert_eq!(outer_call("topk(20, max by (a) (x))").as_deref(), Some("topk"));
+    assert_eq!(outer_call(" bottomk (20, x) ").as_deref(), Some("bottomk"));
+    assert_eq!(outer_call("topk(20, x) or y"), None);
+    assert_eq!(outer_call("x"), None);
+    // Each kept selector comes with its own matchers.
+    assert_eq!(
+        keeping(
+            "x{venue=~\"$venue\", symbol=~\"$symbol\"} / y{symbol=\"A\"}",
+            "symbol"
+        ),
+        vec![
+            (
+                "x".to_string(),
+                vec![
+                    ("venue".to_string(), "=~".to_string(), "$venue".to_string()),
+                    ("symbol".to_string(), "=~".to_string(), "$symbol".to_string()),
+                ]
+            ),
+            (
+                "y".to_string(),
+                vec![("symbol".to_string(), "=".to_string(), "A".to_string())]
+            ),
         ]
     );
 }
