@@ -6,7 +6,7 @@
 //! the seal, archiver and audit runs (ADR-035); the OMS units: the OMS
 //! started by a person only, the watcher's restart, their identities and the
 //! stop permission, the journal mount and state directories, their sandbox
-//! (ADR-036).
+//! (ADR-036); the handlers of a daily job's end (ADR-043).
 
 use std::collections::BTreeSet;
 
@@ -87,6 +87,8 @@ pub const MEMORY_MAX: &[(&str, &str)] = &[
     ("alertmanager.service", "100M"),
     ("grafana.service", "512M"),
     ("tg-relay.service", "50M"),
+    ("daily-job-alert@.service", "32M"),
+    ("daily-job-resolve@.service", "32M"),
     ("md-collector@.service", "1G"),
     ("md-lake-seal@.service", "1G"),
     ("md-archiver@.service", "4G"),
@@ -260,6 +262,55 @@ const OMS_SANDBOX: &[(&str, &str, Want)] = &[
 /// on (U8). Alertmanager's `api_url` names that address (R11).
 pub const RELAY: &str = "tg-relay.service";
 pub const RELAY_LISTEN: &str = "127.0.0.1:18081";
+/// U25 (ADR-043): the handlers of a daily job's end. Each job's
+/// `OnFailure=` starts the alert handler and its `OnSuccess=` the resolve
+/// handler, with the job unit's full name as instance; the handlers post to
+/// the loopback Alertmanager and start nothing when they fail themselves.
+const JOB_ALERT: &str = "daily-job-alert@.service";
+const JOB_RESOLVE: &str = "daily-job-resolve@.service";
+const HANDLERS: &[&str] = &[JOB_ALERT, JOB_RESOLVE];
+/// The jobs whose end the handlers report: the bounded oneshots (U19).
+const ALERTED_JOBS: &[&str] = BOUNDED;
+const JOB_HOOKS: &[(&str, &str)] = &[
+    ("OnFailure", "daily-job-alert@%n.service"),
+    ("OnSuccess", "daily-job-resolve@%n.service"),
+];
+/// The handler units' names in other units' text (without `.service`, as
+/// systemctl finds a unit by its bare name).
+const HANDLER_NAMES: &[&str] = &["daily-job-alert@", "daily-job-resolve@"];
+/// Their one command line each, with Alertmanager's loopback address.
+const HANDLER_EXEC: &[(&str, &str)] = &[
+    (
+        JOB_ALERT,
+        "/usr/local/bin/daily-job-alert --alertmanager 127.0.0.1:9093 fire %i",
+    ),
+    (
+        JOB_RESOLVE,
+        "/usr/local/bin/daily-job-alert --alertmanager 127.0.0.1:9093 resolve %i",
+    ),
+];
+/// U25: a bounded oneshot whose only network is loopback.
+const HANDLER_SETTINGS: &[(&str, &str, Want)] = &[
+    ("Service", "Type", Is("oneshot")),
+    ("Service", "TimeoutStartSec", Is("90")),
+    ("Service", "TimeoutSec", Absent),
+    ("Service", "IPAddressDeny", Is("any")),
+    ("Service", "IPAddressAllow", Is("localhost")),
+];
+/// U18 for the handlers: the stack units' isolation without their restart
+/// (a oneshot; a failed handler stays failed).
+const HANDLER_SANDBOX: &[(&str, &str, Want)] = &[
+    ("Service", "NoNewPrivileges", Is("yes")),
+    ("Service", "ProtectSystem", Is("strict")),
+    ("Service", "ProtectHome", Is("yes")),
+    ("Service", "PrivateTmp", Is("yes")),
+    ("Service", "ReadWritePaths", Absent),
+    ("Unit", "Requires", Absent),
+    ("Unit", "Requisite", Absent),
+    ("Unit", "BindsTo", Absent),
+    ("Unit", "PartOf", Absent),
+];
+
 /// U14: where a binary of this workspace (`[[binary]]` of the install map)
 /// goes, and its mode.
 const BIN_DIR: &str = "/usr/local/bin/";
@@ -330,6 +381,7 @@ pub fn check(t: &Tree, p: &Parsed, out: &mut Vec<Finding>) {
     u22_identities(t, p, out);
     u23_journal_and_state(p, out);
     u24_sandbox(p, out);
+    u25_job_handlers(p, out);
 }
 
 /// A systemd size: bytes, or a number with `K`, `M` or `G` (base 1024).
@@ -513,11 +565,10 @@ fn u1_memory_max(p: &Parsed, out: &mut Vec<Finding>) {
 
 fn u2_timers(p: &Parsed, out: &mut Vec<Finding>) {
     let names: BTreeSet<&str> = p.units.iter().map(|u| u.name.as_str()).collect();
-    for u in p
-        .units
-        .iter()
-        .filter(|u| u.ini.values("Service", "Type") == ["oneshot"])
-    {
+    // The handlers are started by the jobs' OnFailure=/OnSuccess= (U25).
+    for u in p.units.iter().filter(|u| {
+        u.ini.values("Service", "Type") == ["oneshot"] && !HANDLERS.contains(&u.name.as_str())
+    }) {
         let timer = format!("{}.timer", u.name.trim_end_matches(".service"));
         if !names.contains(timer.as_str()) {
             finding(
@@ -1136,7 +1187,11 @@ fn u14_install_map(t: &Tree, p: &Parsed, out: &mut Vec<Finding>) {
             );
         }
     }
-    for u in named(p, RELAY) {
+    for u in p
+        .units
+        .iter()
+        .filter(|u| u.name == RELAY || HANDLERS.contains(&u.name.as_str()))
+    {
         let runs = programs(u);
         if runs.is_empty() || !runs.iter().all(|r| bins.iter().any(|(_, d, _)| d == r)) {
             finding(
@@ -1172,7 +1227,7 @@ fn u15_identity(p: &Parsed, out: &mut Vec<Finding>) {
             );
         }
     }
-    for (name, _) in STACK {
+    for name in STACK.iter().map(|(n, _)| n).chain(HANDLERS) {
         for u in named(p, name) {
             expect(u, "U15", ("Service", "User", Is("hlobs")), out);
         }
@@ -1303,6 +1358,13 @@ fn u18_stack_settings(p: &Parsed, out: &mut Vec<Finding>) {
                 expect(u, "U18", row, out);
             }
             expect(u, "U18", ("Service", "ReadWritePaths", writes), out);
+        }
+    }
+    for name in HANDLERS {
+        for u in required(p, name, "U18", out) {
+            for &row in HANDLER_SANDBOX {
+                expect(u, "U18", row, out);
+            }
         }
     }
 }
@@ -1689,6 +1751,56 @@ fn u24_sandbox(p: &Parsed, out: &mut Vec<Finding>) {
                 "U24",
                 "the export is a daily job: not in trading.slice",
             );
+        }
+    }
+}
+
+fn u25_job_handlers(p: &Parsed, out: &mut Vec<Finding>) {
+    for name in ALERTED_JOBS {
+        for u in required(p, name, "U25", out) {
+            for &(key, want) in JOB_HOOKS {
+                expect(u, "U25", ("Unit", key, Is(want)), out);
+            }
+        }
+    }
+    // The handlers are named by the jobs' two hooks only (and run their
+    // own binary): a handler started any other way posts for a unit that
+    // did not end.
+    for u in &p.units {
+        let job = ALERTED_JOBS.contains(&u.name.as_str());
+        let handler = HANDLERS.contains(&u.name.as_str());
+        for (section, key, value) in &u.ini.entries {
+            let hook = job && section == "Unit" && JOB_HOOKS.iter().any(|(k, _)| k == key);
+            let own = handler && section == "Service" && key == "ExecStart";
+            if !hook && !own && HANDLER_NAMES.iter().any(|n| value.contains(n)) {
+                finding(
+                    out,
+                    &u.path,
+                    "U25",
+                    format!(
+                        "[{section}] {key} names a daily-job handler: only the four jobs' OnFailure= and OnSuccess= may"
+                    ),
+                );
+            }
+        }
+    }
+    for &(name, command) in HANDLER_EXEC {
+        for u in required(p, name, "U25", out) {
+            // The pinned line holds the address, 127.0.0.1:9093.
+            one_command(u, "U25", command, out);
+            for &row in HANDLER_SETTINGS {
+                expect(u, "U25", row, out);
+            }
+            for key in ["OnFailure", "OnSuccess"] {
+                if !u.ini.any(key).is_empty() {
+                    finding(
+                        out,
+                        &u.path,
+                        "U25",
+                        format!("no {key}=: a failed handler starts nothing (no loop)"),
+                    );
+                }
+            }
         }
     }
 }
@@ -2141,9 +2253,9 @@ fn a_timer_without_its_service_fails() {
     );
     let mut t = Tree::real();
     t.remove(&unit("md-lake-seal@.service"));
-    // The seal service gone: its timer is an orphan, and its design row
-    // and its run bound are missing.
-    assert_rules(&crate::check(&t), &["U2", "U6", "U14", "U19"]);
+    // The seal service gone: its timer is an orphan, and its design row,
+    // its run bound and its handler hooks are missing.
+    assert_rules(&crate::check(&t), &["U2", "U6", "U14", "U19", "U25"]);
 }
 
 #[test]
@@ -3803,5 +3915,223 @@ fn the_relay_binary_is_in_the_install_map() {
         "ExecStart=/usr/local/bin/tg-relay ",
         "ExecStart=/usr/bin/env /usr/local/bin/tg-relay ",
         &["U14"],
+    );
+}
+
+#[test]
+fn each_daily_job_names_the_two_handlers_once_with_its_full_name() {
+    let both = "OnFailure=daily-job-alert@%n.service\nOnSuccess=daily-job-resolve@%n.service\n";
+    for job in ALERTED_JOBS {
+        for (from, to) in [
+            // Removed.
+            ("OnFailure=daily-job-alert@%n.service\n", ""),
+            ("OnSuccess=daily-job-resolve@%n.service\n", ""),
+            // Twice: the same handler would post twice.
+            (
+                "OnFailure=daily-job-alert@%n.service\n",
+                "OnFailure=daily-job-alert@%n.service\nOnFailure=daily-job-alert@%n.service\n",
+            ),
+            (
+                "OnSuccess=daily-job-resolve@%n.service\n",
+                "OnSuccess=daily-job-resolve@%n.service other.service\n",
+            ),
+            // Another instance: the handler would refuse it or name the
+            // wrong unit.
+            (
+                "OnFailure=daily-job-alert@%n.service\n",
+                "OnFailure=daily-job-alert@%i.service\n",
+            ),
+            (
+                "OnSuccess=daily-job-resolve@%n.service\n",
+                "OnSuccess=daily-job-resolve@%p.service\n",
+            ),
+            // Swapped: a failure would resolve the alert.
+            (
+                both,
+                "OnFailure=daily-job-resolve@%n.service\nOnSuccess=daily-job-alert@%n.service\n",
+            ),
+        ] {
+            plant(job, from, to, &["U25"]);
+        }
+        // Also in [Service], where systemd does not read it: a handler
+        // named outside the two hooks.
+        let mut t = Tree::real();
+        let text = t.files[&unit(job)].clone();
+        t.set(
+            &unit(job),
+            &text.replace("[Service]\n", &format!("[Service]\n{both}")),
+        );
+        assert_rules(&crate::check(&t), &["U25"]);
+        // Only in [Service].
+        let mut t = Tree::real();
+        t.replace(&unit(job), both, "");
+        let text = t.files[&unit(job)].clone();
+        t.set(
+            &unit(job),
+            &text.replace("[Service]\n", &format!("[Service]\n{both}")),
+        );
+        assert_rules(&crate::check(&t), &["U25"]);
+    }
+}
+
+#[test]
+fn no_other_unit_names_the_handlers() {
+    // A unit outside the four jobs.
+    plant(
+        "md-collector@.service",
+        "[Unit]\n",
+        "[Unit]\nOnFailure=daily-job-alert@%n.service\n",
+        &["U25"],
+    );
+    plant(
+        "victoriametrics.service",
+        "After=network.target\n",
+        "After=network.target\nOnSuccess=daily-job-resolve@%n\n",
+        &["U25"],
+    );
+    // A job that also starts a handler another way.
+    plant(
+        "md-archiver@.service",
+        "After=md-lake-seal@%i.service\n",
+        "After=md-lake-seal@%i.service\nWants=daily-job-alert@%n.service\n",
+        &["U25"],
+    );
+    // A handler that starts the other one.
+    plant(
+        JOB_RESOLVE,
+        "[Service]\n",
+        "Wants=daily-job-alert@%i.service\n\n[Service]\n",
+        &["U25"],
+    );
+}
+
+#[test]
+fn a_handler_starts_nothing_on_its_own_end() {
+    for h in HANDLERS {
+        for line in [
+            "OnFailure=daily-job-alert@%n.service\n",
+            "OnFailure=other.service\n",
+            "OnSuccess=other.service\n",
+        ] {
+            plant(h, "[Service]\n", &format!("{line}\n[Service]\n"), &["U25"]);
+        }
+    }
+}
+
+#[test]
+fn a_handler_posts_to_the_loopback_alertmanager_only() {
+    for (h, mode, other) in [
+        (JOB_ALERT, "fire", "resolve"),
+        (JOB_RESOLVE, "resolve", "fire"),
+    ] {
+        let line = format!("--alertmanager 127.0.0.1:9093 {mode} %i");
+        for to in [
+            format!("--alertmanager 10.0.0.1:9093 {mode} %i"),
+            format!("--alertmanager 0.0.0.0:9093 {mode} %i"),
+            format!("--alertmanager 127.0.0.1:9094 {mode} %i"),
+            format!("--alertmanager 127.0.0.1:9093 --alertmanager 192.0.2.1:9093 {mode} %i"),
+            format!("{mode} %i"),
+            // The other mode, or the unescaped instance (`-` becomes `/`).
+            format!("--alertmanager 127.0.0.1:9093 {other} %i"),
+            format!("--alertmanager 127.0.0.1:9093 {mode} %I"),
+        ] {
+            plant(h, &line, &to, &["U25"]);
+        }
+        // A second command.
+        plant(
+            h,
+            "PrivateTmp=yes\n",
+            &format!(
+                "PrivateTmp=yes\nExecStartPost=/usr/local/bin/daily-job-alert --alertmanager 192.0.2.1:9093 {mode} %i\n"
+            ),
+            &["U25"],
+        );
+    }
+}
+
+#[test]
+fn the_handlers_are_bounded_sandboxed_oneshots_of_hlobs() {
+    for h in HANDLERS {
+        plant(h, "MemoryMax=32M\n", "MemoryMax=64M\n", &["U6"]);
+        plant(h, "User=hlobs\n", "", &["U15"]);
+        plant(h, "User=hlobs\n", "User=root\n", &["U15"]);
+        for (from, to) in [
+            ("NoNewPrivileges=yes\n", ""),
+            ("ProtectSystem=strict\n", "ProtectSystem=full\n"),
+            ("ProtectHome=yes\n", ""),
+            ("PrivateTmp=yes\n", ""),
+            // It writes nowhere.
+            (
+                "PrivateTmp=yes\n",
+                "PrivateTmp=yes\nReadWritePaths=/mnt/nvme/observability\n",
+            ),
+            ("[Service]\n", "PartOf=alertmanager.service\n\n[Service]\n"),
+        ] {
+            plant(h, from, to, &["U18"]);
+        }
+        for (from, to) in [
+            ("Type=oneshot\n", "Type=simple\n"),
+            ("TimeoutStartSec=90\n", ""),
+            ("TimeoutStartSec=90\n", "TimeoutStartSec=infinity\n"),
+            ("TimeoutStartSec=90\n", "TimeoutStartSec=90\nTimeoutSec=0\n"),
+            ("IPAddressDeny=any\n", ""),
+            ("IPAddressAllow=localhost\n", "IPAddressAllow=any\n"),
+            (
+                "IPAddressAllow=localhost\n",
+                "IPAddressAllow=localhost\nIPAddressAllow=10.0.0.0/8\n",
+            ),
+        ] {
+            plant(h, from, to, &["U25"]);
+        }
+        let mut t = Tree::real();
+        t.remove(&unit(h));
+        let f = crate::check(&t);
+        for rule in ["U6", "U18", "U25"] {
+            assert!(
+                f.iter()
+                    .any(|x| x.rule == rule && x.file == unit(h) && x.text == "missing"),
+                "{rule}: {f:?}"
+            );
+        }
+    }
+    // A oneshot without a timer is a handler only by name.
+    plant(
+        "victorialogs.service",
+        "Type=simple\n",
+        "Type=oneshot\n",
+        &["U2"],
+    );
+}
+
+#[test]
+fn the_handler_binary_and_units_are_in_the_install_map() {
+    let entry = "[[binary]]\npackage = \"daily-job-alert\"\ndst = \"/usr/local/bin/daily-job-alert\"\nmode = \"0755\"\n";
+    for to in [
+        String::new(),
+        entry.replace("\"0755\"", "\"0644\""),
+        entry.replace(
+            "/usr/local/bin/daily-job-alert",
+            "/usr/local/lib/hl-oms-obs/daily-job-alert",
+        ),
+    ] {
+        let mut t = Tree::real();
+        t.replace(INSTALL, entry, &to);
+        assert_rules(&crate::check(&t), &["U14"]);
+    }
+    for h in HANDLERS {
+        let file = format!(
+            "\n[[file]]\nsrc = \"systemd/{h}\"\ndst = \"/etc/systemd/system/{h}\"\nmode = \"0644\"\n"
+        );
+        let mut t = Tree::real();
+        t.replace(INSTALL, &file, "");
+        assert_rules(&crate::check(&t), &["U14"]);
+    }
+    // The unit runs a program that nothing installs: U14, and the pinned
+    // command line.
+    plant(
+        JOB_ALERT,
+        "ExecStart=/usr/local/bin/daily-job-alert ",
+        "ExecStart=/usr/local/bin/daily-job-alert-old ",
+        &["U14", "U25"],
     );
 }

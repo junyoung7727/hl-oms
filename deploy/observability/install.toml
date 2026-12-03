@@ -12,6 +12,11 @@ package = "tg-relay"
 dst = "/usr/local/bin/tg-relay"
 mode = "0755"
 
+[[binary]]
+package = "daily-job-alert"
+dst = "/usr/local/bin/daily-job-alert"
+mode = "0755"
+
 [[file]]
 src = "alertmanager/alertmanager.json"
 dst = "/etc/hl-oms-obs/alertmanager/alertmanager.json"
@@ -75,6 +80,16 @@ mode = "0644"
 [[file]]
 src = "systemd/crypto-lake-audit@.timer"
 dst = "/etc/systemd/system/crypto-lake-audit@.timer"
+mode = "0644"
+
+[[file]]
+src = "systemd/daily-job-alert@.service"
+dst = "/etc/systemd/system/daily-job-alert@.service"
+mode = "0644"
+
+[[file]]
+src = "systemd/daily-job-resolve@.service"
+dst = "/etc/systemd/system/daily-job-resolve@.service"
 mode = "0644"
 
 [[file]]

@@ -637,7 +637,7 @@
     {
       "id": 16,
       "type": "text",
-      "title": "매일 확인: 실패한 일일 작업",
+      "title": "실패한 일일 작업: DailyJobFailed와 대신 확인",
       "gridPos": {
         "h": 9,
         "w": 24,
@@ -646,7 +646,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "이 PC에서 매일 한 번 돌린다:\n\n```\nsystemctl list-units --failed 'md-*' 'crypto-lake-audit*' 'oms-export*'\n```\n\n알림이 없는 실패(이 화면의 어느 값에도 나타나지 않음):\n\n- 감사의 날짜 하나 쓰기 오류(종료 코드 3, 감사기는 값을 넣은 뒤)\n- verify 실패(종료 코드 5)\n- 아카이버 실행 실패나 강제 종료(예: 4 GB 상한). 가장 오래된 날짜부터 만들므로 그 뒤 날짜가 모두 밀린다\n- 저널 내보내기(oms-export)의 레이크 쓰기·스키마 오류(종료 코드 1, OMS가 살아 있을 때). 저널은 남으므로 다음 성공한 실행이 밀린 날짜를 쓴다\n\n단위 상태를 내보내는 것이 없으므로 이 명령만 이것들을 보여 준다. 절차: docs/operations/observability.md §4, §13.7."
+        "content": "일일 작업(봉인 `md-lake-seal@`, 아카이버 `md-archiver@`, 감사 `crypto-lake-audit@`, 내보내기 `oms-export`)이 실패하면 그 단위의 `OnFailure=`가 Alertmanager에 알림을 올리고 Telegram에 `[MON P2] DailyJobFailed`가 온다(소리 없음, ADR-043). 문자에 단위, `Result`, 종료 코드, 다음 할 일이 있다. 같은 단위가 다음에 성공하면 해소 문자가 온다.\n\nAlertmanager나 `tg-relay`가 죽었으면 문자가 오지 않는다. 그때는 이 PC에서 돌린다:\n\n```\nsystemctl list-units --failed 'md-*' 'crypto-lake-audit*' 'oms-export*'\n```\n\n이 화면의 어느 값에도 나타나지 않는 실패:\n\n- 감사의 날짜 하나 쓰기 오류(종료 코드 3, 감사기는 값을 넣은 뒤)\n- verify 실패(종료 코드 5)\n- 아카이버 실행 실패나 강제 종료(예: 4 GB 상한). 가장 오래된 날짜부터 만들므로 그 뒤 날짜가 모두 밀린다\n- 저널 내보내기(oms-export)의 레이크 쓰기·스키마 오류(종료 코드 1, OMS가 살아 있을 때). 저널은 남으므로 다음 성공한 실행이 밀린 날짜를 쓴다\n\n단위 상태를 지표로 내보내는 것은 없다. 절차: docs/operations/observability.md §4, §13.7."
       }
     }
   ]

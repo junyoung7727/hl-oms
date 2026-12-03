@@ -115,12 +115,14 @@ const DATASOURCE_UIDS: &[&str] = &["vm", "vl"];
 /// G6, G7: the VictoriaMetrics datasource. Its targets and the variables
 /// are MetricsQL; VictoriaLogs targets are LogsQL and are not scanned.
 const METRICS_UID: &str = "vm";
-/// G6: D3's one text panel: the daily command for the failures that no
-/// metric shows (an audit date's write error after the push, a failed
-/// verify, a killed archiver run, an export's lake or schema error; no
-/// exporter of unit state exists).
+/// G6: D3's one text panel: a failed daily job sends `[MON P2]
+/// DailyJobFailed` (ADR-043), and the command that shows the failed jobs
+/// when Alertmanager or the relay is down (no metric shows an audit date's
+/// write error after the push, a failed verify, a killed archiver run, an
+/// export's lake or schema error; no exporter of unit state exists).
 const SYSTEM_UID: &str = "d3-system";
-const FAILED_JOBS_TITLE: &str = "매일 확인: 실패한 일일 작업";
+const FAILED_JOBS_TITLE: &str = "실패한 일일 작업: DailyJobFailed와 대신 확인";
+const FAILED_JOBS_ALERT: &str = "[MON P2] DailyJobFailed";
 const FAILED_JOBS_COMMAND: &str = "systemctl list-units --failed 'md-*' 'crypto-lake-audit*' 'oms-export*'";
 /// G8: the dashboards of design §8.4 (uid, title: the one question each
 /// answers).
@@ -609,14 +611,14 @@ fn g6_panels(boards: &[(&str, &Value)], out: &mut Vec<Finding>) {
                 && t.get("options")
                     .and_then(|o| o.get("content"))
                     .and_then(Value::as_str)
-                    .is_some_and(|c| c.contains(FAILED_JOBS_COMMAND)));
+                    .is_some_and(|c| c.contains(FAILED_JOBS_COMMAND) && c.contains(FAILED_JOBS_ALERT)));
             if !ok {
                 finding(
                     out,
                     path,
                     "G6",
                     format!(
-                        "{SYSTEM_UID} must have exactly one text panel, {FAILED_JOBS_TITLE:?}, holding {FAILED_JOBS_COMMAND}"
+                        "{SYSTEM_UID} must have exactly one text panel, {FAILED_JOBS_TITLE:?}, holding {FAILED_JOBS_ALERT} and {FAILED_JOBS_COMMAND}"
                     ),
                 );
             }
@@ -1237,7 +1239,7 @@ fn var_mut<'a>(v: &'a mut Value, name: &str) -> &'a mut Value {
 
 const MSGS: &str = "초당 메시지 (시장별)";
 const QUEUE: &str = "연결별 큐 바이트";
-const TEXT_TITLE: &str = "매일 확인: 실패한 일일 작업";
+const TEXT_TITLE: &str = "실패한 일일 작업: DailyJobFailed와 대신 확인";
 const AUDIT_PANEL: &str = "26시간 안의 새 감사 실패";
 const MEMORY_PANEL: &str = "메모리 / 단위 상한 (구성 요소별)";
 const STALE_PANEL: &str = "멈춘 호가 주제 비율 (시장·채널별)";
@@ -1370,6 +1372,14 @@ fn the_system_dashboard_has_the_failed_jobs_text_panel() {
             panel_mut(v, TEXT_TITLE)["options"]["content"] = json!(c);
         }),
         Box::new(|v| panel_mut(v, TEXT_TITLE)["title"] = json!("일일 작업")),
+        // The alert a failed job sends is named.
+        Box::new(|v| {
+            let c = panel_mut(v, TEXT_TITLE)["options"]["content"]
+                .as_str()
+                .unwrap()
+                .replace("[MON P2] DailyJobFailed", "DailyJobFailed");
+            panel_mut(v, TEXT_TITLE)["options"]["content"] = json!(c);
+        }),
     ];
     for f in cases {
         plant_json(D3, f, &["G6"]);

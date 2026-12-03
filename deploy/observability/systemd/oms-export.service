@@ -7,6 +7,9 @@ Description=oms-export: the journal's finished dates to the lake
 After=oms-node.service
 RequiresMountsFor=/mnt/nvme/hl-oms-journal /mnt/nvme/lake
 AssertPathIsMountPoint=/mnt/nvme/hl-oms-journal
+# On failure DailyJobFailed (P2), on the next success its resolve (ADR-043).
+OnFailure=daily-job-alert@%n.service
+OnSuccess=daily-job-resolve@%n.service
 
 [Service]
 # Root, as every user of the daily-job lock (ADR-035).

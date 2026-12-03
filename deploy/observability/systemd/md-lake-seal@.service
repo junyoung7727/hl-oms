@@ -3,6 +3,9 @@
 # YYYY-MM-DDTHH) and never move it back (md-lake F7).
 [Unit]
 Description=md-lake hour and day seal for %i
+# On failure DailyJobFailed (P2), on the next success its resolve (ADR-043).
+OnFailure=daily-job-alert@%n.service
+OnSuccess=daily-job-resolve@%n.service
 
 [Service]
 Type=oneshot

@@ -5,6 +5,9 @@
 Description=Lake verify and qdp audit for %i
 # After downtime all daily timers fire at boot: the archiver goes first.
 After=md-archiver@%i.service
+# On failure DailyJobFailed (P2), on the next success its resolve (ADR-043).
+OnFailure=daily-job-alert@%n.service
+OnSuccess=daily-job-resolve@%n.service
 
 [Service]
 Type=oneshot
