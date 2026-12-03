@@ -1,7 +1,7 @@
 {
   "uid": "d3-system",
   "title": "D3 시스템: 서비스가 살아 있고 자원이 남았나",
-  "description": "서비스 생존, 메모리 대비 상한, 디스크 여유와 일수, 시각 오프셋, 감사(설계 §8.4). 알림은 vmalert가 낸다.",
+  "description": "수집기와 모니터링 프로그램이 살아 있는지, 디스크·메모리·시계가 괜찮은지, 매일 도는 감사 결과가 어떤지 봐요.",
   "tags": [
     "hl-oms"
   ],
@@ -21,8 +21,8 @@
     {
       "id": 1,
       "type": "timeseries",
-      "title": "수집기 심박 경과 (거래소별)",
-      "description": "마지막 심박 뒤 지난 초. 60초를 넘거나 2분 동안 없으면 MdCollectorDown(P1).",
+      "title": "수집기 마지막 신호 뒤 지난 시간",
+      "description": "**무엇**: 수집기는 살아 있다는 신호를 계속 보내요. 마지막 신호를 받은 뒤 지난 초예요.\n\n**정상**: 몇 초예요.\n\n**이상할 때**: 60초를 넘거나 2분 동안 신호가 없으면 텔레그램 알림(소리 있음, 가장 급함)이 와요. 수집기가 죽었거나 멈춘 거예요.\n\n(알림 이름: MdCollectorDown)",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -72,8 +72,8 @@
     {
       "id": 2,
       "type": "stat",
-      "title": "스택 생존 (up)",
-      "description": "VictoriaMetrics가 15초마다 긁은 결과. 0이면 그 구성 요소가 응답하지 않는다. victorialogs, vmalert-logs, alertmanager는 ObsComponentDown(P2)이 알린다. victoriametrics와 vmalert-metrics는 자기 알림을 낼 수 없어 Watchdog이 끊기는 것으로만 보인다(바깥 dead-man은 Q1 전까지 없음). Grafana는 긁지 않는다.",
+      "title": "모니터링 프로그램 살아 있나",
+      "description": "**무엇**: 이 화면을 만드는 프로그램들(지표 저장소, 로그 저장소, 알림 계산기, 알림 발송기)이 응답하는지예요. 15초마다 확인해요. 1이면 살아 있고 0이면 응답이 없어요.\n\n**정상**: 모두 1이에요.\n\n**이상할 때**: 로그 저장소·로그 알림 계산기·알림 발송기가 2분 넘게 0이면 텔레그램 알림(소리 없음)이 와요. 지표 저장소나 지표 알림 계산기가 죽으면 스스로 알릴 수 없어서, 매분 오는 '살아 있음' 신호(Watchdog)가 끊기는 것으로만 알 수 있어요. 바깥에서 그 끊김을 감시하는 장치는 아직 없어요.\n\n(알림 이름: ObsComponentDown)",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -119,8 +119,8 @@
     {
       "id": 3,
       "type": "timeseries",
-      "title": "메모리 / 단위 상한 (구성 요소별)",
-      "description": "상주 메모리를 단위의 MemoryMax로 나눈 값. 1이면 상한이다. 0.9를 10분 넘으면 ObsMemoryNearCap(P3). 수집기와 Grafana는 이 값을 내보내지 않는다.",
+      "title": "메모리 사용률 (상한 대비)",
+      "description": "**무엇**: 프로그램마다 쓰는 메모리를 그 프로그램에 정한 상한으로 나눈 값이에요. 100%가 상한이에요.\n\n**정상**: 100%보다 한참 아래예요.\n\n**이상할 때**: 90%를 넘는 상태가 10분 이어지면 텔레그램 알림(소리 없음)이 와요. 상한에 닿으면 시스템이 그 프로그램을 강제로 끝내요. 수집기와 Grafana는 이 값을 보내지 않아서 여기에 없어요.\n\n(알림 이름: ObsMemoryNearCap)",
       "gridPos": {
         "h": 8,
         "w": 24,
@@ -174,8 +174,8 @@
     {
       "id": 4,
       "type": "timeseries",
-      "title": "레이크 디스크 여유",
-      "description": "수집기가 statvfs로 읽은 레이크 디스크의 남은 바이트.",
+      "title": "시세 저장 디스크 남은 용량",
+      "description": "**무엇**: 시세 데이터를 쌓는 디스크(/mnt/nvme)에 남은 용량이에요.\n\n**정상**: 천천히, 일정하게 줄어요.\n\n**이상할 때**: 아래 '며칠 더 버티나' 그래프로 판단해요.",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -207,8 +207,8 @@
     {
       "id": 5,
       "type": "timeseries",
-      "title": "레이크 디스크 남은 일수",
-      "description": "기록 규칙 lake_disk_days_left. 7일 아래 P2, 2일 아래 P1(12시간 준비 뒤). 디스크가 줄지 않으면 값이 매우 커서 축은 365일에서 자른다(판단(모델 아님)).",
+      "title": "시세 저장 디스크 며칠 더 버티나",
+      "description": "**무엇**: 최근에 줄어든 속도대로 쓰면 디스크가 며칠 뒤 가득 차는지예요.\n\n**정상**: 7일보다 많아요. 디스크가 줄지 않으면 값이 매우 커져서 그래프는 365일에서 잘라요.\n\n**이상할 때**: 7일 아래로 10분 이어지면 텔레그램 알림(소리 없음), 2일 아래면 소리 있는 알림이 와요. 수집 시작 후 처음 12시간은 속도를 믿을 수 없어서 알리지 않아요.\n\n(알림 이름: LakeDiskDaysLeftLow, LakeDiskDaysLeftCritical)",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -258,8 +258,8 @@
     {
       "id": 6,
       "type": "timeseries",
-      "title": "봉인 지연 (시간)",
-      "description": "봉인되지 않은 가장 오래된 시간이 얼마나 지났나. 2시간을 넘으면 LakeSealLag(P2).",
+      "title": "시간 파일 마감이 밀린 시간",
+      "description": "**무엇**: 수집기는 시세를 1시간 단위 파일로 쌓고, 한 시간이 끝나면 그 파일을 마감(봉인)해서 더는 안 바뀌게 해요. 마감 안 된 가장 오래된 파일이 몇 시간 전 것인지예요.\n\n**정상**: 1시간 안팎이에요.\n\n**이상할 때**: 2시간을 넘으면 텔레그램 알림(소리 없음)이 와요. 매시 5분에 도는 마감 작업이 실패하고 있는 거예요.\n\n(알림 이름: LakeSealLag)",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -309,8 +309,8 @@
     {
       "id": 7,
       "type": "timeseries",
-      "title": "시각 오프셋 (ms)",
-      "description": "chrony가 본 이 PC 시계의 차이. 절댓값 5 ms를 5분 넘으면 ClockOffsetHigh(P2).",
+      "title": "이 PC 시계 오차",
+      "description": "**무엇**: 이 PC 시계가 표준 시각과 얼마나 다른지예요(chrony가 재요). 시계가 틀리면 '늦게 도착한 정도'도 틀려져요.\n\n**정상**: ±5 ms 안이에요.\n\n**이상할 때**: 5 ms를 넘는 상태가 5분 이어지면 텔레그램 알림(소리 없음)이 와요.\n\n(알림 이름: ClockOffsetHigh)",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -342,8 +342,8 @@
     {
       "id": 8,
       "type": "timeseries",
-      "title": "지표 전송 버림 (10분)",
-      "description": "obs-push가 큐가 넘쳐 버린 줄. 0보다 크면 MdObsPushDropping(P2).",
+      "title": "모니터링 데이터 버린 건수 (10분)",
+      "description": "**무엇**: 수집기가 이 화면용 지표·로그를 보내다가 대기열이 넘쳐 버린 건수예요(최근 10분). 시세 데이터 자체가 아니라 모니터링 데이터예요.\n\n**정상**: 0이에요.\n\n**이상할 때**: 0보다 크면 텔레그램 알림(소리 없음)이 와요. 이 화면의 그래프에 구멍이 생겨요.\n\n(알림 이름: MdObsPushDropping)",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -375,8 +375,8 @@
     {
       "id": 9,
       "type": "timeseries",
-      "title": "마지막 감사 경과",
-      "description": "qdp 감사기가 마지막으로 값을 넣은 뒤 지난 초. 36시간을 넘으면 LakeAuditStale(P2).",
+      "title": "마지막 데이터 감사 뒤 지난 시간",
+      "description": "**무엇**: 매일 11:30에 쌓인 시세 파일이 온전한지 검사(감사)해요. 마지막 감사 결과가 들어온 뒤 지난 시간이에요.\n\n**정상**: 36시간보다 짧아요(하루 한 번 돌기 때문에 보통 24시간 안팎이에요).\n\n**이상할 때**: 36시간을 넘으면 텔레그램 알림(소리 없음)이 와요. 감사가 안 돌았거나 결과를 못 냈다는 뜻이에요.\n\n(알림 이름: LakeAuditStale)",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -426,8 +426,8 @@
     {
       "id": 10,
       "type": "timeseries",
-      "title": "26시간 안의 새 감사 실패",
-      "description": "LakeAuditFailed의 식에서 '> 0'을 뺀 값: 실패 수가 26시간 전보다 늘어난 만큼. 0보다 크면 crypto/audit/venue=<v>/date=<d>.json을 읽는다.",
+      "title": "최근 26시간 새 감사 실패",
+      "description": "**무엇**: 감사에서 '문제 있음'으로 나온 날짜 수가 26시간 전보다 얼마나 늘었는지예요.\n\n**정상**: 0이에요.\n\n**이상할 때**: 0보다 크면 텔레그램 알림(소리 없음, 해소 문자 없음)이 와요. 자세한 내용은 /mnt/nvme/lake/crypto/audit/venue=<거래소>/date=<날짜>.json 파일에 있어요.\n\n(알림 이름: LakeAuditFailed. 선은 알림이 보는 값과 같아요)",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -472,8 +472,8 @@
     {
       "id": 11,
       "type": "timeseries",
-      "title": "감사 공백 행: clock_step",
-      "description": "감사기가 L1에서 센 시계 뒤로 감 행(최근 값). 그 구간은 수신 지연과 거래소 간 선후 분석에서 뺀다(§6).",
+      "title": "시계가 뒤로 간 구간 수 (감사)",
+      "description": "**무엇**: 감사가 찾은, 이 PC 시계가 뒤로 돌아간 구간의 수예요(최근 감사 값).\n\n**정상**: 0이에요.\n\n**이상할 때**: 0보다 크면 그 구간의 '늦게 도착한 정도'와 거래소 간 순서 비교는 믿을 수 없어서 분석에서 빼요. 알림은 없어요.",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -505,8 +505,8 @@
     {
       "id": 12,
       "type": "timeseries",
-      "title": "감사 공백 행 (종류별)",
-      "description": "감사기가 L1에서 센 공백 행, 종류별(최근 값).",
+      "title": "감사에서 찾은 빈 구간 (종류별)",
+      "description": "**무엇**: 감사가 저장된 시세에서 찾은 빈 구간 수를 원인 종류별로 보여 줘요(최근 감사 값). 예: 연결 끊김, 메시지 빠짐.\n\n**정상**: 0이거나 작아요.\n\n**이상할 때**: 갑자기 늘면 그날 수집에 문제가 있었던 거예요. 알림은 없어요.",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -538,8 +538,8 @@
     {
       "id": 13,
       "type": "timeseries",
-      "title": "VictoriaMetrics 디스크 여유",
-      "description": "VictoriaMetrics 저장 경로의 남은 바이트.",
+      "title": "지표 저장소 디스크 남은 용량",
+      "description": "**무엇**: 이 화면의 그래프 데이터를 저장하는 곳(VictoriaMetrics)에 남은 디스크 용량이에요.\n\n**정상**: 천천히 줄어요. 1년 지난 데이터는 지워져서 일정 수준에서 멈춰요.\n\n**이상할 때**: 빠르게 줄면 지표가 예상보다 많이 쌓이는 거예요. 이 그래프에는 알림이 없어요.",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -571,8 +571,8 @@
     {
       "id": 14,
       "type": "timeseries",
-      "title": "VictoriaLogs 디스크 여유",
-      "description": "VictoriaLogs 저장 경로의 남은 바이트.",
+      "title": "로그 저장소 디스크 남은 용량",
+      "description": "**무엇**: 프로그램 로그를 저장하는 곳(VictoriaLogs)에 남은 디스크 용량이에요.\n\n**정상**: 천천히 줄어요.\n\n**이상할 때**: 빠르게 줄면 오류 로그가 쏟아지는 중일 수 있어요. 이 그래프에는 알림이 없어요.",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -604,8 +604,8 @@
     {
       "id": 15,
       "type": "table",
-      "title": "울리는 알림",
-      "description": "vmalert가 지금 울리고 있는 알림(ALERTS). 보냈는지는 Alertmanager가 정한다(§10).",
+      "title": "지금 울리는 알림",
+      "description": "**무엇**: 지금 조건에 걸려 있는 알림 목록이에요. 텔레그램으로 실제로 보낼지와 언제 보낼지는 알림 발송기(Alertmanager)가 정해요.\n\n**정상**: 'Watchdog' 한 줄만 있어요. Watchdog은 알림 장치가 살아 있다는 표시라서 늘 울려요.\n\n**이상할 때**: 다른 줄이 있으면 그 이름의 알림이 걸린 거예요. 각 그래프 설명 끝의 '알림 이름'에서 찾아요.",
       "gridPos": {
         "h": 8,
         "w": 24,
@@ -630,14 +630,72 @@
         }
       ],
       "fieldConfig": {
-        "defaults": {},
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "linear": {
+                  "text": "선물(USDT)",
+                  "index": 0
+                },
+                "inverse": {
+                  "text": "선물(코인)",
+                  "index": 1
+                },
+                "spot": {
+                  "text": "현물",
+                  "index": 2
+                },
+                "option": {
+                  "text": "옵션",
+                  "index": 3
+                },
+                "orderbook.50": {
+                  "text": "호가",
+                  "index": 4
+                },
+                "publicTrade": {
+                  "text": "체결",
+                  "index": 5
+                },
+                "tickers": {
+                  "text": "시세 요약",
+                  "index": 6
+                },
+                "bybit": {
+                  "text": "Bybit",
+                  "index": 7
+                }
+              }
+            }
+          ]
+        },
         "overrides": []
-      }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "venue": "거래소",
+              "market": "시장",
+              "symbol": "종목",
+              "channel": "데이터 종류",
+              "side": "방향",
+              "Value": "값"
+            }
+          }
+        }
+      ]
     },
     {
       "id": 16,
       "type": "text",
-      "title": "실패한 일일 작업: DailyJobFailed와 대신 확인",
+      "title": "매일 도는 작업이 실패했을 때",
       "gridPos": {
         "h": 9,
         "w": 24,
@@ -646,7 +704,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "일일 작업(봉인 `md-lake-seal@`, 아카이버 `md-archiver@`, 감사 `crypto-lake-audit@`, 내보내기 `oms-export`)이 실패하면 그 단위의 `OnFailure=`가 Alertmanager에 알림을 올리고 Telegram에 `[MON P2] DailyJobFailed`가 온다(소리 없음, ADR-043). 문자에 단위, `Result`, 종료 코드, 다음 할 일이 있다. 같은 단위가 다음에 성공하면 해소 문자가 온다.\n\nAlertmanager나 `tg-relay`가 죽었으면 문자가 오지 않는다. 그때는 이 PC에서 돌린다:\n\n```\nsystemctl list-units --failed 'md-*' 'crypto-lake-audit*' 'oms-export*'\n```\n\n이 화면의 어느 값에도 나타나지 않는 실패:\n\n- 감사의 날짜 하나 쓰기 오류(종료 코드 3, 감사기는 값을 넣은 뒤)\n- verify 실패(종료 코드 5)\n- 아카이버 실행 실패나 강제 종료(예: 4 GB 상한). 가장 오래된 날짜부터 만들므로 그 뒤 날짜가 모두 밀린다\n- 저널 내보내기(oms-export)의 레이크 쓰기·스키마 오류(종료 코드 1, OMS가 살아 있을 때). 저널은 남으므로 다음 성공한 실행이 밀린 날짜를 쓴다\n\n단위 상태를 지표로 내보내는 것은 없다. 절차: docs/operations/observability.md §4, §13.7."
+        "content": "매일(또는 매시) 자동으로 도는 작업이 넷 있어요.\n\n- 파일 마감(봉인, `md-lake-seal@`): 매시 5분\n- 정리본 만들기(아카이버, `md-archiver@`): 매일 10:10\n- 데이터 감사(`crypto-lake-audit@`): 매일 11:30\n- 주문 기록 내보내기(`oms-export`): 주문 시스템을 켠 뒤부터\n\n이 중 하나가 실패하면 텔레그램에 `[MON P2] DailyJobFailed`가 와요(소리 없음). 문자에 어떤 작업이 어떻게 실패했는지, 다음에 할 일이 적혀 있어요. 같은 작업이 다음에 성공하면 '해소' 문자가 와요.\n\n알림 발송기(Alertmanager)나 텔레그램 중계(`tg-relay`)가 죽어 있으면 문자가 안 와요. 그럴 때는 이 PC 터미널에서 직접 확인해요:\n\n```\nsystemctl list-units --failed 'md-*' 'crypto-lake-audit*' 'oms-export*'\n```\n\n아무것도 안 나오면 실패한 작업이 없어요. 이 실패들은 이 화면의 그래프에는 나타나지 않고 위 문자와 명령으로만 알 수 있어요. 자세한 절차: docs/operations/observability.md §4, §13.7."
       }
     }
   ]

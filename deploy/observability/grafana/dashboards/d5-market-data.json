@@ -1,7 +1,7 @@
 {
   "uid": "d5-market-data",
   "title": "D5 시세 데이터: 종목의 스프레드와 호가는 어떤가",
-  "description": "종목의 스프레드, 중간 가격, 호가 깊이(설계 §8.4). 수집이 건강한지는 D2. 표는 모든 종목에서 가장 나쁜 20개를 보이고, 선은 고른 종목만 그린다: 종목 변수에 All이 없다(ADR-044, G11).",
+  "description": "수집한 시세 자체를 봐요: 종목의 매수·매도 가격 차이와 쌓인 주문량. 위 '종목' 칸에서 하나를 고르면 아래 그래프가 그 종목으로 바뀌어요. 위의 표 셋은 모든 종목 중 눈여겨볼 20개예요.",
   "tags": [
     "hl-oms"
   ],
@@ -92,8 +92,8 @@
     {
       "id": 1,
       "type": "table",
-      "title": "스프레드 넓은 종목 상위 20 (bp)",
-      "description": "모든 종목 중 지금 매수·매도 최우선 호가 차이가 가장 넓은 20개(bp, 1 bp = 0.01%). 책이 멈췄거나 교차한 종목은 값이 없어 빠진다.",
+      "title": "매수·매도 가격 차이가 큰 종목 20개",
+      "description": "**무엇**: 종목마다 가장 비싸게 사겠다는 가격과 가장 싸게 팔겠다는 가격의 차이(스프레드)예요. 가격 대비 비율로, 단위는 bp예요(1 bp = 0.01%, 100 bp = 1%).\n\n**정상**: 많이 거래되는 종목은 1~2 bp 안팎이에요.\n\n**이상할 때**: 차이가 크면 그 종목은 사고팔 때 손해가 커요. 호가가 멈췄거나 매수·매도 가격이 뒤집힌 종목은 값이 없어서 빠져요. 알림은 없어요.",
       "gridPos": {
         "h": 8,
         "w": 8,
@@ -120,16 +120,73 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "linear": {
+                  "text": "선물(USDT)",
+                  "index": 0
+                },
+                "inverse": {
+                  "text": "선물(코인)",
+                  "index": 1
+                },
+                "spot": {
+                  "text": "현물",
+                  "index": 2
+                },
+                "option": {
+                  "text": "옵션",
+                  "index": 3
+                },
+                "orderbook.50": {
+                  "text": "호가",
+                  "index": 4
+                },
+                "publicTrade": {
+                  "text": "체결",
+                  "index": 5
+                },
+                "tickers": {
+                  "text": "시세 요약",
+                  "index": 6
+                },
+                "bybit": {
+                  "text": "Bybit",
+                  "index": 7
+                }
+              }
+            }
+          ]
         },
         "overrides": []
-      }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "venue": "거래소",
+              "market": "시장",
+              "symbol": "종목",
+              "channel": "데이터 종류",
+              "side": "방향",
+              "Value": "매수·매도 가격 차이(bp)"
+            }
+          }
+        }
+      ]
     },
     {
       "id": 2,
       "type": "table",
-      "title": "호가 얇은 종목 하위 20: 10단 합, 호가 통화",
-      "description": "호가 깊이는 orderbook.50 한 스트림의 책에서 가장 좋은 10단(또는 50단) 안의 수량 합이다. 10단 책을 따로 받지 않는다. 단위는 거래소 수량: linear·spot은 기준 코인(BTCUSDT의 BTC)에 중간 가격을 곱해 호가 통화(USDT)로 바꾼 값이라 종목끼리 비교된다. 매수·매도가 따로 행이다. 중간 가격이 없는 종목(멈춘 책)은 빠진다. inverse 시장은 수량 단위가 달라 이 곱이 호가 통화가 아니다(설치된 수집기는 linear만).",
+      "title": "주문이 얇은 종목 20개 (USDT 환산)",
+      "description": "**무엇**: 가장 가까운 10개 가격대에 쌓인 주문량을 USDT로 바꾼 값이에요. 작은 순으로 20개예요. 매수·매도가 따로 한 줄씩이에요.\n\n**정상**: 많이 거래되는 종목일수록 커요.\n\n**이상할 때**: 작으면 조금만 사고팔아도 가격이 크게 움직여요. 가격이 없는 종목(호가가 멈춘 종목)은 빠져요. 알림은 없어요.",
       "gridPos": {
         "h": 8,
         "w": 8,
@@ -156,16 +213,73 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "linear": {
+                  "text": "선물(USDT)",
+                  "index": 0
+                },
+                "inverse": {
+                  "text": "선물(코인)",
+                  "index": 1
+                },
+                "spot": {
+                  "text": "현물",
+                  "index": 2
+                },
+                "option": {
+                  "text": "옵션",
+                  "index": 3
+                },
+                "orderbook.50": {
+                  "text": "호가",
+                  "index": 4
+                },
+                "publicTrade": {
+                  "text": "체결",
+                  "index": 5
+                },
+                "tickers": {
+                  "text": "시세 요약",
+                  "index": 6
+                },
+                "bybit": {
+                  "text": "Bybit",
+                  "index": 7
+                }
+              }
+            }
+          ]
         },
         "overrides": []
-      }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "venue": "거래소",
+              "market": "시장",
+              "symbol": "종목",
+              "channel": "데이터 종류",
+              "side": "방향",
+              "Value": "10개 가격대 주문량(USDT)"
+            }
+          }
+        }
+      ]
     },
     {
       "id": 3,
       "type": "table",
-      "title": "호가 얇은 종목 하위 20: 10단 합, 기준 코인",
-      "description": "호가 깊이는 orderbook.50 한 스트림의 책에서 가장 좋은 10단(또는 50단) 안의 수량 합이다. 10단 책을 따로 받지 않는다. 단위는 거래소 수량: linear·spot은 기준 코인(BTCUSDT의 BTC). 기준 코인 수량이라 가격이 다른 종목끼리는 비교되지 않는다(BTC 1개와 DOGE 1개): 비교는 호가 통화 표로 한다.",
+      "title": "주문이 얇은 종목 20개 (코인 수량)",
+      "description": "**무엇**: 가장 가까운 10개 가격대에 쌓인 주문량을 코인 개수로 보여 줘요(BTCUSDT면 BTC 개수).\n\n**정상**: —\n\n**이상할 때**: 코인마다 가격이 달라서 종목끼리 비교하면 안 돼요(BTC 1개와 DOGE 1개). 비교는 위 'USDT 환산' 표로 해요.",
       "gridPos": {
         "h": 8,
         "w": 8,
@@ -192,16 +306,73 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "linear": {
+                  "text": "선물(USDT)",
+                  "index": 0
+                },
+                "inverse": {
+                  "text": "선물(코인)",
+                  "index": 1
+                },
+                "spot": {
+                  "text": "현물",
+                  "index": 2
+                },
+                "option": {
+                  "text": "옵션",
+                  "index": 3
+                },
+                "orderbook.50": {
+                  "text": "호가",
+                  "index": 4
+                },
+                "publicTrade": {
+                  "text": "체결",
+                  "index": 5
+                },
+                "tickers": {
+                  "text": "시세 요약",
+                  "index": 6
+                },
+                "bybit": {
+                  "text": "Bybit",
+                  "index": 7
+                }
+              }
+            }
+          ]
         },
         "overrides": []
-      }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "venue": "거래소",
+              "market": "시장",
+              "symbol": "종목",
+              "channel": "데이터 종류",
+              "side": "방향",
+              "Value": "10개 가격대 주문량(코인)"
+            }
+          }
+        }
+      ]
     },
     {
       "id": 4,
       "type": "timeseries",
-      "title": "스프레드 (bp)",
-      "description": "고른 종목의 매수·매도 최우선 호가 차이(bp).",
+      "title": "고른 종목의 매수·매도 가격 차이",
+      "description": "**무엇**: 위에서 고른 종목의 스프레드(가장 비싼 매수 가격과 가장 싼 매도 가격의 차이)가 시간에 따라 어떻게 변했는지예요. 단위 bp(1 bp = 0.01%).\n\n**정상**: 평소 높이에서 좁게 움직여요.\n\n**이상할 때**: 갑자기 벌어지면 그 순간 주문이 빠졌거나 시장이 급하게 움직인 거예요.",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -220,7 +391,7 @@
             "uid": "vm"
           },
           "expr": "md_spread_bp{venue=~\"$venue\", market=~\"$market\", symbol=~\"$symbol\"}",
-          "legendFormat": "{{market}} {{symbol}} 스프레드"
+          "legendFormat": "{{symbol}}"
         }
       ],
       "fieldConfig": {
@@ -228,13 +399,71 @@
           "unit": "short"
         },
         "overrides": []
-      }
+      },
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\blinear\\b(.*)$",
+            "renamePattern": "$1선물(USDT)$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\binverse\\b(.*)$",
+            "renamePattern": "$1선물(코인)$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bspot\\b(.*)$",
+            "renamePattern": "$1현물$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\boption\\b(.*)$",
+            "renamePattern": "$1옵션$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\borderbook\\.50\\b(.*)$",
+            "renamePattern": "$1호가$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bpublicTrade\\b(.*)$",
+            "renamePattern": "$1체결$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\btickers\\b(.*)$",
+            "renamePattern": "$1시세 요약$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bbybit\\b(.*)$",
+            "renamePattern": "$1Bybit$2"
+          }
+        }
+      ]
     },
     {
       "id": 5,
       "type": "timeseries",
-      "title": "중간 가격",
-      "description": "고른 종목의 (최우선 매수 + 최우선 매도) / 2, 호가 통화.",
+      "title": "고른 종목의 가격 (중간값)",
+      "description": "**무엇**: 가장 비싼 매수 가격과 가장 싼 매도 가격의 가운데 값이에요. 체결 가격 대신 쓰는 '지금 가격'이에요.\n\n**정상**: —\n\n**이상할 때**: 선이 끊기면 그동안 호가가 안 들어온 거예요.",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -253,7 +482,7 @@
             "uid": "vm"
           },
           "expr": "md_mid_px{venue=~\"$venue\", market=~\"$market\", symbol=~\"$symbol\"}",
-          "legendFormat": "{{market}} {{symbol}} 중간 가격"
+          "legendFormat": "{{symbol}}"
         }
       ],
       "fieldConfig": {
@@ -261,13 +490,71 @@
           "unit": "short"
         },
         "overrides": []
-      }
+      },
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\blinear\\b(.*)$",
+            "renamePattern": "$1선물(USDT)$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\binverse\\b(.*)$",
+            "renamePattern": "$1선물(코인)$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bspot\\b(.*)$",
+            "renamePattern": "$1현물$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\boption\\b(.*)$",
+            "renamePattern": "$1옵션$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\borderbook\\.50\\b(.*)$",
+            "renamePattern": "$1호가$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bpublicTrade\\b(.*)$",
+            "renamePattern": "$1체결$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\btickers\\b(.*)$",
+            "renamePattern": "$1시세 요약$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bbybit\\b(.*)$",
+            "renamePattern": "$1Bybit$2"
+          }
+        }
+      ]
     },
     {
       "id": 6,
       "type": "timeseries",
-      "title": "호가 깊이: 상위 10단 합",
-      "description": "호가 깊이는 orderbook.50 한 스트림의 책에서 가장 좋은 10단(또는 50단) 안의 수량 합이다. 10단 책을 따로 받지 않는다. 단위는 거래소 수량: linear·spot은 기준 코인(BTCUSDT의 BTC). 고른 종목, 매수·매도 따로.",
+      "title": "고른 종목 주문 쌓인 양: 가까운 10개 가격대",
+      "description": "**무엇**: 현재가에서 가까운 10개 가격대에 쌓인 매수·매도 주문량이에요. 단위는 코인 개수(BTCUSDT면 BTC)예요.\n\n**정상**: 매수와 매도가 비슷한 높이에서 움직여요.\n\n**이상할 때**: 한쪽이 갑자기 줄면 그쪽 주문이 빠진 거예요. 그 방향으로 가격이 쉽게 움직일 수 있어요.",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -286,7 +573,7 @@
             "uid": "vm"
           },
           "expr": "md_depth_qty{venue=~\"$venue\", market=~\"$market\", symbol=~\"$symbol\", levels=\"10\", side=\"bid\"}",
-          "legendFormat": "{{market}} {{symbol}} 매수 상위 10단 합"
+          "legendFormat": "{{symbol}} 매수"
         },
         {
           "refId": "B",
@@ -295,7 +582,7 @@
             "uid": "vm"
           },
           "expr": "md_depth_qty{venue=~\"$venue\", market=~\"$market\", symbol=~\"$symbol\", levels=\"10\", side=\"ask\"}",
-          "legendFormat": "{{market}} {{symbol}} 매도 상위 10단 합"
+          "legendFormat": "{{symbol}} 매도"
         }
       ],
       "fieldConfig": {
@@ -303,13 +590,71 @@
           "unit": "short"
         },
         "overrides": []
-      }
+      },
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\blinear\\b(.*)$",
+            "renamePattern": "$1선물(USDT)$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\binverse\\b(.*)$",
+            "renamePattern": "$1선물(코인)$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bspot\\b(.*)$",
+            "renamePattern": "$1현물$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\boption\\b(.*)$",
+            "renamePattern": "$1옵션$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\borderbook\\.50\\b(.*)$",
+            "renamePattern": "$1호가$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bpublicTrade\\b(.*)$",
+            "renamePattern": "$1체결$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\btickers\\b(.*)$",
+            "renamePattern": "$1시세 요약$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bbybit\\b(.*)$",
+            "renamePattern": "$1Bybit$2"
+          }
+        }
+      ]
     },
     {
       "id": 7,
       "type": "timeseries",
-      "title": "호가 깊이: 상위 50단 합",
-      "description": "호가 깊이는 orderbook.50 한 스트림의 책에서 가장 좋은 10단(또는 50단) 안의 수량 합이다. 10단 책을 따로 받지 않는다. 단위는 거래소 수량: linear·spot은 기준 코인(BTCUSDT의 BTC). 50단은 그 책 전체다. 고른 종목, 매수·매도 따로.",
+      "title": "고른 종목 주문 쌓인 양: 가까운 50개 가격대",
+      "description": "**무엇**: 현재가에서 가까운 50개 가격대(받는 호가 전체)에 쌓인 매수·매도 주문량이에요. 단위는 코인 개수예요.\n\n**정상**: 10개 가격대 그래프보다 크고, 느리게 움직여요.\n\n**이상할 때**: 10개 가격대는 그대로인데 50개만 줄면 먼 가격대의 주문이 빠진 거예요.",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -328,7 +673,7 @@
             "uid": "vm"
           },
           "expr": "md_depth_qty{venue=~\"$venue\", market=~\"$market\", symbol=~\"$symbol\", levels=\"50\", side=\"bid\"}",
-          "legendFormat": "{{market}} {{symbol}} 매수 상위 50단 합"
+          "legendFormat": "{{symbol}} 매수"
         },
         {
           "refId": "B",
@@ -337,7 +682,7 @@
             "uid": "vm"
           },
           "expr": "md_depth_qty{venue=~\"$venue\", market=~\"$market\", symbol=~\"$symbol\", levels=\"50\", side=\"ask\"}",
-          "legendFormat": "{{market}} {{symbol}} 매도 상위 50단 합"
+          "legendFormat": "{{symbol}} 매도"
         }
       ],
       "fieldConfig": {
@@ -345,7 +690,65 @@
           "unit": "short"
         },
         "overrides": []
-      }
+      },
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\blinear\\b(.*)$",
+            "renamePattern": "$1선물(USDT)$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\binverse\\b(.*)$",
+            "renamePattern": "$1선물(코인)$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bspot\\b(.*)$",
+            "renamePattern": "$1현물$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\boption\\b(.*)$",
+            "renamePattern": "$1옵션$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\borderbook\\.50\\b(.*)$",
+            "renamePattern": "$1호가$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bpublicTrade\\b(.*)$",
+            "renamePattern": "$1체결$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\btickers\\b(.*)$",
+            "renamePattern": "$1시세 요약$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bbybit\\b(.*)$",
+            "renamePattern": "$1Bybit$2"
+          }
+        }
+      ]
     }
   ]
 }
