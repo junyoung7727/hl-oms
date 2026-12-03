@@ -121,7 +121,7 @@ const METRICS_UID: &str = "vm";
 /// exporter of unit state exists).
 const SYSTEM_UID: &str = "d3-system";
 const FAILED_JOBS_TITLE: &str = "매일 확인: 실패한 일일 작업";
-const FAILED_JOBS_COMMAND: &str = "systemctl --failed 'md-*' 'crypto-lake-audit*' 'oms-export*'";
+const FAILED_JOBS_COMMAND: &str = "systemctl list-units --failed 'md-*' 'crypto-lake-audit*' 'oms-export*'";
 /// G8: the dashboards of design §8.4 (uid, title: the one question each
 /// answers).
 const BOARDS: &[(&str, &str)] = &[
@@ -1354,9 +1354,19 @@ fn the_system_dashboard_has_the_failed_jobs_text_panel() {
                 .as_str()
                 .unwrap()
                 .replace(
-                    "systemctl --failed 'md-*' 'crypto-lake-audit*'",
-                    "systemctl --failed",
+                    "systemctl list-units --failed 'md-*' 'crypto-lake-audit*'",
+                    "systemctl list-units --failed",
                 );
+            panel_mut(v, TEXT_TITLE)["options"]["content"] = json!(c);
+        }),
+        // `systemctl --failed <pattern>` reads the pattern as a verb and
+        // stops with "Unknown command verb" (systemd 259): only
+        // `list-units --failed` takes patterns.
+        Box::new(|v| {
+            let c = panel_mut(v, TEXT_TITLE)["options"]["content"]
+                .as_str()
+                .unwrap()
+                .replace("systemctl list-units --failed", "systemctl --failed");
             panel_mut(v, TEXT_TITLE)["options"]["content"] = json!(c);
         }),
         Box::new(|v| panel_mut(v, TEXT_TITLE)["title"] = json!("일일 작업")),
