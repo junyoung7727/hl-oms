@@ -367,6 +367,12 @@ const SCRAPE_INTERVAL: &str = "15s";
 /// R9: the alert that compares each scraped job's memory with its unit's
 /// `MemoryMax`.
 const MEMORY_ALERT: &str = "ObsMemoryNearCap";
+/// R9 (ADR-047): the alert's term for the collector, which pushes its own
+/// cgroup's `memory.current` and `memory.max` (a drop-in may set another
+/// venue's cap, so the cap is read, not written here). No term when the
+/// collector has no limit: the right side is then absent.
+pub const COLLECTOR_MEMORY_TERM: &str =
+    "md_collector_memory_bytes > 0.9 * md_collector_memory_max_bytes";
 
 /// One rule of a rule file.
 pub struct Rule<'a> {
@@ -1003,6 +1009,14 @@ fn r9_scrape(p: &Parsed, rules: &[Rule], out: &mut Vec<Finding>) {
                 format!("{MEMORY_ALERT} must hold {want} (the MemoryMax of {unit})"),
             );
         }
+    }
+    if !terms.remove(COLLECTOR_MEMORY_TERM) {
+        finding(
+            out,
+            r.file,
+            "R9",
+            format!("{MEMORY_ALERT} must hold {COLLECTOR_MEMORY_TERM} (the collector's cgroup limit)"),
+        );
     }
     for t in terms {
         finding(
@@ -2027,25 +2041,40 @@ fn memory_alerts_follow_the_unit_caps() {
     );
     // A cap ten times too large: the right number is a prefix of it.
     for (from, to) in [
-        ("0.9 * 104857600\"", "0.9 * 1048576000\""),
+        ("0.9 * 104857600 or", "0.9 * 1048576000 or"),
         (
             "{job=\\\"victoriametrics\\\"} > 0.9 * 1073741824",
             "{job=\\\"victoriametrics\\\"} > 0.9 * 10737418240",
         ),
-        ("0.9 * 104857600\"", "0.9 * 104857600.5\""),
+        ("0.9 * 104857600 or", "0.9 * 104857600.5 or"),
     ] {
         let mut t = Tree::real();
         t.replace(SYSTEM, from, to);
         assert_rules(&crate::check(&t), &["R9"]);
     }
-    // A sixth term is not one of the caps.
+    // A sixth cap term is not one of the caps.
     let mut t = Tree::real();
     t.replace(
         SYSTEM,
-        "0.9 * 104857600\"",
-        "0.9 * 104857600 or process_resident_memory_bytes{job=\\\"alertmanager\\\"} > 0.99 * 104857600\"",
+        "0.9 * 104857600 or",
+        "0.9 * 104857600 or process_resident_memory_bytes{job=\\\"alertmanager\\\"} > 0.99 * 104857600 or",
     );
     assert_rules(&crate::check(&t), &["R9"]);
+    // The collector's term (ADR-047): its own cgroup limit, at 90 %, and
+    // it must be there.
+    for to in [
+        "\"",
+        " or md_collector_memory_bytes > 0.95 * md_collector_memory_max_bytes\"",
+        " or md_collector_memory_bytes > 0.9 * 1073741824\"",
+    ] {
+        let mut t = Tree::real();
+        t.replace(
+            SYSTEM,
+            " or md_collector_memory_bytes > 0.9 * md_collector_memory_max_bytes\"",
+            to,
+        );
+        assert_rules(&crate::check(&t), &["R9"]);
+    }
 }
 
 #[test]
