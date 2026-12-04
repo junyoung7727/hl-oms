@@ -419,6 +419,18 @@ _Avoid_: unit-state metric (the handler's gauges are the daily-job metrics, belo
 The gauges `daily_job_*` (last result, last end and success time, duration, memory peak and cap, CPU seconds), labelled `job` (the template name) and `venue`, that the daily-job alert's handler pushes to the loopback VictoriaMetrics after its alert, from `systemctl show` of the job unit that just ended. One sample per run; the D6 dashboard draws them (ADR-045).
 _Avoid_: job exporter (nothing is scraped; the handler pushes once per run), unit state (only the ended run's values, not the running unit)
 
+**Lake content metrics** (레이크 내용 지표):
+The gauges the archiver pushes with `--vm` for each date it commits: rows per L1 table, gap rows per kind (every kind of the contract, 0 included), trade rows dropped by de-duplication, unattributed drops, on-disk L0 bytes per channel, trades and price range per market and symbol, and crossed book rows. Each has the sample time at the end of its UTC date (`date + 1 day − 1 ms`) and no date label, so a series is one point per day; at the end of a run the archiver also pushes how far L1 is built and how many dates wait (ADR-046).
+_Avoid_: audit metrics (`lake_audit_*` come from the qdp auditor and say whether files are intact, not whether a day looks normal), date label
+
+**Daily goal** (하루 목표):
+Yesterday's UTC date is in L1 by 03:00 UTC (12:00 KST) and audited after it. D6's stat "어제 데이터 완료" shows both halves; the alert `LakeDailyIncomplete` (P2, per venue) covers the L1 half from `lake_l1_built_through_ts`, and `LakeAuditStale` and `LakeAuditFailed` the audit half (ADR-046).
+_Avoid_: SLA (no one outside is promised anything), freshness (the per-stage ages on D6 are its parts)
+
+**Baseline** (기준선):
+The median of a series over earlier days or hours, drawn beside it to show what a normal value is: 7 days for the L1 rows per table and the bytes per message, 1 day for a symbol's spread. A judgement (판단(모델 아님)), not a rule; only `LakeDailyIncomplete` alerts (ADR-046).
+_Avoid_: threshold (a baseline sets no alert), anomaly model
+
 **Stop permission** (정지 권한):
 The polkit rule `deploy/observability/polkit/50-hl-oms-watcher-stop.rules`: processes of the user `hloms` (the watcher) may run `StopUnit` on `oms-node.service`, nothing else; start, restart, kill and every other unit stay refused. It is what lets the watcher's kill step K3 (`systemctl stop`) work; whether systemd passes the unit and verb to polkit is assumption A-22 (ADR-036).
 _Avoid_: kill permission (the kill itself is the marker, `watcher_kill` and the cancel-all; this is one step of it), sudo rule
