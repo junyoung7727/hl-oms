@@ -126,3 +126,80 @@ fn verify_reports_framing_errors() {
         "others unaffected"
     );
 }
+
+/// The lake as `crypto-lake-audit@.service` sees it: L0 is under
+/// `ReadOnlyPaths=`, so opening a sealed file for writing fails with EROFS;
+/// only `_verify` may be written.
+#[derive(Debug)]
+struct ReadOnlyL0(Arc<dyn Fs>);
+
+fn read_only_l0(path: &str) -> std::io::Result<()> {
+    if path.starts_with("crypto/l0/") && !path.starts_with("crypto/l0/_verify/") {
+        return Err(std::io::Error::from(std::io::ErrorKind::ReadOnlyFilesystem));
+    }
+    Ok(())
+}
+
+impl Fs for ReadOnlyL0 {
+    fn create_new(&self, path: &str) -> std::io::Result<Box<dyn md_lake::fs::LakeFile>> {
+        read_only_l0(path)?;
+        self.0.create_new(path)
+    }
+    fn open(&self, path: &str) -> std::io::Result<Box<dyn md_lake::fs::LakeFile>> {
+        read_only_l0(path)?;
+        self.0.open(path)
+    }
+    fn open_read(&self, path: &str) -> std::io::Result<Box<dyn md_lake::fs::LakeFile>> {
+        self.0.open_read(path)
+    }
+    fn link(&self, from: &str, to: &str) -> std::io::Result<()> {
+        read_only_l0(to)?;
+        self.0.link(from, to)
+    }
+    fn rename(&self, from: &str, to: &str) -> std::io::Result<()> {
+        read_only_l0(from)?;
+        read_only_l0(to)?;
+        self.0.rename(from, to)
+    }
+    fn remove(&self, path: &str) -> std::io::Result<()> {
+        read_only_l0(path)?;
+        self.0.remove(path)
+    }
+    fn exists(&self, path: &str) -> bool {
+        self.0.exists(path)
+    }
+    fn sync_dir(&self, dir: &str) -> std::io::Result<()> {
+        self.0.sync_dir(dir)
+    }
+    fn list(&self, dir: &str) -> std::io::Result<Vec<String>> {
+        self.0.list(dir)
+    }
+    fn open_dir(&self, dir: &str) -> std::io::Result<Box<dyn md_lake::fs::LakeFile>> {
+        read_only_l0(dir)?;
+        self.0.open_dir(dir)
+    }
+}
+
+#[test]
+fn verify_reads_sealed_files_where_l0_is_read_only() {
+    let fs = ReadOnlyL0(golden_lake("verify-read-only-l0"));
+    let clock = FixedClock::at(1);
+    let v = verify(&fs, "bybit", D, "0.1.0", clock.as_ref()).expect("verify");
+    let golden = by_id(&golden_result());
+    assert_eq!(
+        by_id(&v).keys().collect::<Vec<_>>(),
+        golden.keys().collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn real_fs_open_read_gives_a_file_that_cannot_be_written() {
+    let fs = golden_lake("verify-open-read");
+    let p =
+        format!("crypto/l0/venue=bybit/market=linear/channel=tickers/date={D}/BTCUSDT.qraw.zst");
+    let before = kit::read_all(fs.as_ref(), &p);
+    let mut f = fs.open_read(&p).expect("open_read");
+    assert!(f.write_all(b"x").is_err(), "the descriptor is read-only");
+    assert!(f.set_len(0).is_err(), "the descriptor is read-only");
+    assert_eq!(kit::read_all(fs.as_ref(), &p), before);
+}

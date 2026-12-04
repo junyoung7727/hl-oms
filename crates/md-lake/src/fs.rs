@@ -30,6 +30,11 @@ pub trait Fs: Debug + Send + Sync {
     fn create_new(&self, path: &str) -> io::Result<Box<dyn LakeFile>>;
     /// Opens an existing file for reading and appending.
     fn open(&self, path: &str) -> io::Result<Box<dyn LakeFile>>;
+    /// Opens an existing file for reading only, so that it can be read where
+    /// the lake is mounted read-only (systemd `ReadOnlyPaths=`).
+    fn open_read(&self, path: &str) -> io::Result<Box<dyn LakeFile>> {
+        self.open(path)
+    }
     /// Links `from` to the new name `to`; fails if `to` exists (no replace).
     fn link(&self, from: &str, to: &str) -> io::Result<()>;
     /// Renames, replacing `to`.
@@ -154,6 +159,9 @@ impl Fs for RealFs {
             .write(true)
             .open(self.at(path)?)?;
         Ok(Box::new(RealFile(f)))
+    }
+    fn open_read(&self, path: &str) -> io::Result<Box<dyn LakeFile>> {
+        Ok(Box::new(RealFile(File::open(self.at(path)?)?)))
     }
     fn link(&self, from: &str, to: &str) -> io::Result<()> {
         fs::hard_link(self.at(from)?, self.at(to)?)

@@ -50,7 +50,7 @@ fn verify_file(fs: &dyn Fs, path: &str) -> io::Result<Value> {
         .ok()
         .and_then(|x| x.l0_file_id())
         .unwrap_or_default();
-    let mut f = fs.open(path)?;
+    let mut f = fs.open_read(path)?;
     let len = f.len()?;
     // SHA-256 of the file as read, in chunks.
     let mut sha = Sha256::new();
