@@ -204,7 +204,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "topk(20, md_spread_bp{venue=~\"$venue\", market=~\"$market\"} / md_spread_bp:median1d{venue=~\"$venue\", market=~\"$market\"})",
+          "expr": "topk(20, md_spread_bp{venue=~\"$venue\", market=~\"$market\"} / (md_spread_bp:median1d{venue=~\"$venue\", market=~\"$market\"} > 0))",
           "legendFormat": "{{venue}} {{market}} {{symbol}}",
           "instant": true,
           "range": false,
