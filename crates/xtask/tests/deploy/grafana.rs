@@ -231,6 +231,9 @@ const STALE_CAUSE: (&str, (&str, &str)) = (
 /// G8: D3's memory panel divides each scraped component's memory by its
 /// unit's `MemoryMax` (rule U6), one term per scrape job.
 const MEMORY_METRIC: &str = "process_resident_memory_bytes";
+/// G8 (ADR-047): and the collector's cgroup memory by its cgroup limit, the
+/// value `ObsMemoryNearCap`'s collector term compares with 0.9.
+const COLLECTOR_MEMORY: &str = "md_collector_memory_bytes / md_collector_memory_max_bytes";
 
 /// G11 (ADR-044): D2 answers whether collection is healthy and must not grow
 /// with the number of symbols (hundreds planned): no symbol variable, and
@@ -969,6 +972,17 @@ fn g8_boards(
             "G8",
             format!(
                 "one panel target must be exactly the terms {want:?} (each scraped component's memory over its unit's MemoryMax)"
+            ),
+        );
+    }
+    if !exprs.iter().any(|e| *e == COLLECTOR_MEMORY) {
+        finding(
+            out,
+            path,
+            "G8",
+            format!(
+                "one panel target must be exactly {COLLECTOR_MEMORY} (the value of {}'s collector term)",
+                crate::rules::COLLECTOR_MEMORY_TERM
             ),
         );
     }
@@ -1872,6 +1886,28 @@ fn the_market_data_and_system_dashboards_exist() {
         ),
     ] {
         plant_json(D3, f, &["G8"]);
+    }
+    // The collector's memory over its own cgroup limit (ADR-047), the
+    // alert's term without `0.9 *`: gone, over a fixed cap, or the peak.
+    for e in [
+        None,
+        Some("md_collector_memory_bytes / 1073741824"),
+        Some("md_collector_memory_peak_bytes / md_collector_memory_max_bytes"),
+    ] {
+        plant_json(
+            D3,
+            move |v| {
+                let t = panel_mut(v, MEMORY_PANEL)["targets"].as_array_mut().unwrap();
+                assert_eq!(t.len(), 2);
+                match e {
+                    None => {
+                        t.pop();
+                    }
+                    Some(e) => t[1]["expr"] = json!(e),
+                }
+            },
+            &["G8"],
+        );
     }
 }
 

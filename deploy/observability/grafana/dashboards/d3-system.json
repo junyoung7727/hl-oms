@@ -1,7 +1,7 @@
 {
   "uid": "d3-system",
   "title": "D3 시스템: 서비스가 살아 있고 자원이 남았나",
-  "description": "수집기와 모니터링 프로그램이 살아 있는지, 디스크·메모리·시계가 괜찮은지, 매일 도는 감사 결과가 어떤지 봐요.",
+  "description": "수집기와 모니터링 프로그램이 살아 있는지, 메모리·CPU·디스크·시계가 괜찮은지, 이 PC의 메모리와 스왑이 남았는지, 매일 도는 감사 결과가 어떤지 봐요.",
   "tags": [
     "hl-oms"
   ],
@@ -120,7 +120,7 @@
       "id": 3,
       "type": "timeseries",
       "title": "메모리 사용률 (상한 대비)",
-      "description": "**무엇**: 프로그램마다 쓰는 메모리를 그 프로그램에 정한 상한으로 나눈 값이에요. 100%가 상한이에요.\n\n**정상**: 100%보다 한참 아래예요.\n\n**이상할 때**: 90%를 넘는 상태가 10분 이어지면 텔레그램 알림(소리 없음)이 와요. 상한에 닿으면 시스템이 그 프로그램을 강제로 끝내요. 수집기와 Grafana는 이 값을 보내지 않아서 여기에 없어요.\n\n(알림 이름: ObsMemoryNearCap)",
+      "description": "**무엇**: 프로그램마다 쓰는 메모리를 그 프로그램에 정한 상한으로 나눈 값이에요. 100%가 상한이에요. 모니터링 프로그램은 자기가 내는 상주 메모리를, 시세 수집기는 자기 단위(cgroup)의 메모리(memory.current: 파일 캐시 포함)를 그 단위의 상한(memory.max)으로 나눠요. 수집기에 상한이 없으면 선이 없어요. Grafana는 이 값을 보내지 않아서 여기에 없어요.\n\n**정상**: 100%보다 한참 아래예요. 수집기는 파일을 쓰는 동안 캐시가 쌓여 오르내릴 수 있어요.\n\n**이상할 때**: 90%를 넘는 상태가 10분 이어지면 알림이 울려요. 등급 P3이라 텔레그램으로는 오지 않고 아래 '지금 울리는 알림' 표와 주간 검토에서만 보여요. 상한에 닿으면 시스템이 그 프로그램을 강제로 끝내요(수집기는 그동안의 시세를 잃어요).\n\n(알림 이름: ObsMemoryNearCap)",
       "gridPos": {
         "h": 8,
         "w": 24,
@@ -140,6 +140,15 @@
           },
           "expr": "process_resident_memory_bytes{job=\"victoriametrics\"} / 1073741824 or process_resident_memory_bytes{job=\"victorialogs\"} / 1073741824 or process_resident_memory_bytes{job=\"vmalert-metrics\"} / 209715200 or process_resident_memory_bytes{job=\"vmalert-logs\"} / 209715200 or process_resident_memory_bytes{job=\"alertmanager\"} / 104857600",
           "legendFormat": "{{job}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "md_collector_memory_bytes / md_collector_memory_max_bytes",
+          "legendFormat": "수집기 {{venue}}"
         }
       ],
       "fieldConfig": {
@@ -172,6 +181,148 @@
       }
     },
     {
+      "id": 18,
+      "type": "timeseries",
+      "title": "CPU를 얼마나 쓰나 (코어 수)",
+      "description": "**무엇**: 프로그램마다 최근 5분 동안 평균으로 쓴 CPU예요. 1이면 코어 하나를 꽉 쓴 것이에요. 시세 수집기와 모니터링 프로그램(작업별)이 왼쪽 축, 이 PC 전체가 바빴던 비율(user+system 시간 / user+system+idle+iowait 시간)이 오른쪽 축(%)이에요.\n\n**정상**: 수집기와 모니터링 프로그램은 코어 하나보다 한참 아래, 이 PC 전체는 연구 작업이 돌지 않을 때 낮아요.\n\n**이상할 때**: 수집기가 코어 하나 가까이 계속 쓰면 받는 데이터를 제때 처리하지 못할 수 있어요. D2의 '데이터가 늦게 도착한 정도'와 '받았지만 아직 저장 못 한 데이터'를 함께 봐요. 이 PC 전체가 오래 100% 가까이면 무엇이 쓰는지 top으로 봐요.\n\n(알림 없음)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "rate(md_collector_cpu_seconds_total[5m])",
+          "legendFormat": "수집기 {{venue}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "sum by (job) (rate(process_cpu_seconds_total[5m]))",
+          "legendFormat": "{{job}}"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "sum by (host) (rate(host_cpu_seconds_total{mode=~\"user|system\"}[5m])) / sum by (host) (rate(host_cpu_seconds_total[5m]))",
+          "legendFormat": "이 PC 전체 바쁜 비율 {{host}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "C"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "max",
+                "value": 1
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
+      "title": "이 PC 메모리와 스왑이 남았나",
+      "description": "**무엇**: 이 PC 전체에서 지금 쓸 수 있는 메모리 비율(MemAvailable / 전체), 스왑이 찬 비율, 최근 1분 평균 부하(오른쪽 축: 실행하거나 기다리는 작업 수)예요. 시세 수집기가 /proc에서 읽어 10초마다 보내요.\n\n**정상**: 쓸 수 있는 메모리가 10%보다 한참 위, 스왑이 80%보다 아래예요. 부하는 이 PC의 코어 수보다 아래예요.\n\n**이상할 때**: 쓸 수 있는 메모리가 10%보다 적은 상태가 10분 이어지면 텔레그램 알림(소리 없음)이 와요(HostMemoryLow). 스왑이 80%를 넘는 상태가 30분 이어지면 알림이 울려요(HostSwapHigh, 등급 P3이라 텔레그램으로는 오지 않고 '지금 울리는 알림' 표에만 나와요). 할 일은 운영 문서 §4.2예요. 수집기가 죽어 있으면 선이 끊겨요(위 '수집기 마지막 신호' 패널을 봐요).\n\n(알림 이름: HostMemoryLow, HostSwapHigh)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "host_memory_available_bytes / host_memory_total_bytes",
+          "legendFormat": "쓸 수 있는 메모리 {{host}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "(host_swap_total_bytes - host_swap_free_bytes) / (host_swap_total_bytes > 0)",
+          "legendFormat": "스왑 사용 {{host}}"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "host_load1",
+          "legendFormat": "부하 (1분) {{host}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "C"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "id": 4,
       "type": "timeseries",
       "title": "시세 저장 디스크 남은 용량",
@@ -180,7 +331,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 16
+        "y": 24
       },
       "datasource": {
         "type": "prometheus",
@@ -213,7 +364,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 16
+        "y": 24
       },
       "datasource": {
         "type": "prometheus",
@@ -264,7 +415,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 24
+        "y": 32
       },
       "datasource": {
         "type": "prometheus",
@@ -315,7 +466,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 24
+        "y": 32
       },
       "datasource": {
         "type": "prometheus",
@@ -348,7 +499,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 32
+        "y": 40
       },
       "datasource": {
         "type": "prometheus",
@@ -381,7 +532,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 32
+        "y": 40
       },
       "datasource": {
         "type": "prometheus",
@@ -432,7 +583,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 40
+        "y": 48
       },
       "datasource": {
         "type": "prometheus",
@@ -478,7 +629,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 40
+        "y": 48
       },
       "datasource": {
         "type": "prometheus",
@@ -511,7 +662,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 48
+        "y": 56
       },
       "datasource": {
         "type": "prometheus",
@@ -544,7 +695,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 48
+        "y": 56
       },
       "datasource": {
         "type": "prometheus",
@@ -577,7 +728,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 56
+        "y": 64
       },
       "datasource": {
         "type": "prometheus",
@@ -610,7 +761,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 56
+        "y": 64
       },
       "datasource": {
         "type": "prometheus",
@@ -671,7 +822,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 64
+        "y": 72
       },
       "datasource": {
         "type": "prometheus",
@@ -761,7 +912,7 @@
         "h": 9,
         "w": 24,
         "x": 0,
-        "y": 72
+        "y": 80
       },
       "options": {
         "mode": "markdown",
