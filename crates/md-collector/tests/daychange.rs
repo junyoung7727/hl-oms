@@ -78,6 +78,7 @@ async fn day_change_switches_in_order() {
         clock: Arc::new(NearMidnight::new(Duration::from_millis(1500))),
         notifier: None,
         clock_offset: None,
+        proc_files: None,
     };
     let started = std::time::Instant::now();
     let h = Collector::start(cfg, deps).await.expect("start");

@@ -317,6 +317,7 @@ async fn slow_disk_overflow_reconnects() {
         clock: Arc::new(SystemClock),
         notifier: None,
         clock_offset: None,
+        proc_files: None,
     };
     let cfg = s.config(
         &[(

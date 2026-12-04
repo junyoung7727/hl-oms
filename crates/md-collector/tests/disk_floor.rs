@@ -50,6 +50,7 @@ async fn disk_floor_drops_and_restores() {
         clock: Arc::new(SystemClock),
         notifier: None,
         clock_offset: None,
+        proc_files: None,
     };
     let h = Collector::start(cfg, deps).await.expect("start");
     // Traded: BTCUSDT book. Other: BTCUSDT trades; ETHUSDT book and trades

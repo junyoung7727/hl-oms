@@ -19,6 +19,7 @@ use fake::Behaviour;
 use http_fake::{Answer, FakeHttp, dead_addr};
 use md_collector::collector::{Collector, Deps, SystemClock};
 use md_collector::config::Config;
+use md_collector::host::ProcFiles;
 use md_collector::obs::{ClockOffset, parse_chrony};
 use run::*;
 use slowfs::{Gate, SetFree, SlowFs};
@@ -35,6 +36,29 @@ struct Fixed(f64);
 impl ClockOffset for Fixed {
     fn offset_ms(&self) -> Option<f64> {
         Some(self.0)
+    }
+}
+
+/// Fixed `/proc` and cgroup text (ADR-047): no real host read.
+struct FixedProc;
+
+impl ProcFiles for FixedProc {
+    fn read(&self, path: &str) -> Option<String> {
+        let unit = "/sys/fs/cgroup/trading.slice/md-collector@bybit.service";
+        let text = match path {
+            "/proc/self/cgroup" => "0::/trading.slice/md-collector@bybit.service\n",
+            "/proc/self/stat" => "77 (md-collector) S 1 77 77 0 -1 4194560 2405 0 0 0 300 50 0 0 20 0\n",
+            "/proc/meminfo" => "MemTotal: 1000 kB\nMemAvailable: 400 kB\nSwapTotal: 100 kB\nSwapFree: 10 kB\n",
+            "/proc/loadavg" => "1.5 1.0 0.5 1/100 77\n",
+            "/proc/stat" => "cpu  100 0 50 800 50 0 0 0 0 0\n",
+            p if p == format!("{unit}/memory.current") => "1000000\n",
+            p if p == format!("{unit}/memory.max") => "4000000\n",
+            _ => return None,
+        };
+        Some(text.to_string())
+    }
+    fn ticks_per_s(&self) -> u64 {
+        100
     }
 }
 
@@ -171,6 +195,7 @@ async fn collector_pushes_metrics_and_logs() {
     let mut deps = s.deps();
     deps.free_space = SetFree::new(123_456_789);
     deps.clock_offset = Some(Arc::new(Fixed(0.25)));
+    deps.proc_files = Some(Arc::new(FixedProc));
     let h = Collector::start(cfg, deps).await.expect("start");
     let want: BTreeSet<&str> = [
         "md_spread_bp",
@@ -190,6 +215,15 @@ async fn collector_pushes_metrics_and_logs() {
         "lake_disk_free_bytes",
         "md_collector_heartbeat_ts",
         "node_clock_offset_ms",
+        "md_collector_memory_bytes",
+        "md_collector_memory_max_bytes",
+        "md_collector_cpu_seconds_total",
+        "host_memory_total_bytes",
+        "host_memory_available_bytes",
+        "host_swap_total_bytes",
+        "host_swap_free_bytes",
+        "host_load1",
+        "host_cpu_seconds_total",
     ]
     .into_iter()
     .collect();
@@ -218,6 +252,40 @@ async fn collector_pushes_metrics_and_logs() {
             .iter()
             .all(|v| v["values"][0].as_f64() == Some(0.25) && v["metric"]["host"] == "test")
     );
+    // The collector's figures by venue, the host's by host (ADR-047); no
+    // memory.peak in the fixed files, so none is pushed.
+    let one = |name: &str, label: (&str, &str), want: f64| {
+        let v = get(name);
+        assert!(
+            !v.is_empty()
+                && v.iter()
+                    .all(|v| v["values"][0].as_f64() == Some(want) && v["metric"][label.0] == label.1),
+            "{name}: {v:?}"
+        );
+    };
+    one("md_collector_memory_bytes", ("venue", "bybit"), 1_000_000.0);
+    one("md_collector_memory_max_bytes", ("venue", "bybit"), 4_000_000.0);
+    one("md_collector_cpu_seconds_total", ("venue", "bybit"), 3.5);
+    one("host_memory_total_bytes", ("host", "test"), 1_024_000.0);
+    one("host_memory_available_bytes", ("host", "test"), 409_600.0);
+    one("host_swap_total_bytes", ("host", "test"), 102_400.0);
+    one("host_swap_free_bytes", ("host", "test"), 10_240.0);
+    one("host_load1", ("host", "test"), 1.5);
+    assert!(get("md_collector_memory_peak_bytes").is_empty());
+    let cpu = get("host_cpu_seconds_total");
+    for (mode, want) in [("user", 1.0), ("system", 0.5), ("idle", 8.0), ("iowait", 0.5)] {
+        assert!(
+            cpu.iter()
+                .any(|v| v["metric"]["mode"] == mode && v["metric"]["host"] == "test"),
+            "{mode}: {cpu:?}"
+        );
+        assert!(
+            cpu.iter()
+                .filter(|v| v["metric"]["mode"] == mode)
+                .all(|v| v["values"][0].as_f64() == Some(want)),
+            "{mode}: {cpu:?}"
+        );
+    }
     let spread = get("md_spread_bp");
     assert!(
         spread

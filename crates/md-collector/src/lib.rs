@@ -6,6 +6,7 @@ pub mod collector;
 pub mod config;
 pub mod daychange;
 pub mod disk;
+pub mod host;
 pub mod ingest;
 pub mod notes;
 pub mod notify;

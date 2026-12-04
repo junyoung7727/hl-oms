@@ -185,7 +185,7 @@ pub fn parse_chrony(csv: &str) -> Option<f64> {
     v.is_finite().then_some(v * 1000.0)
 }
 
-fn sample(name: &str, labels: &[(&str, &str)], value: f64, ts_ms: i64) -> Sample {
+pub(crate) fn sample(name: &str, labels: &[(&str, &str)], value: f64, ts_ms: i64) -> Sample {
     Sample {
         name: name.into(),
         labels: labels
@@ -247,6 +247,7 @@ pub(crate) async fn run(inner: Arc<Inner>) {
     // and the lake listing touches the disk.
     tokio::spawn(clock_offset_loop(inner.clone(), obs.clone(), t.slow_ms));
     tokio::spawn(seal_lag_loop(inner.clone(), obs.clone()));
+    tokio::spawn(host_loop(inner.clone(), obs.clone(), t.slow_ms));
     let mut fast = tokio::time::interval(Duration::from_millis(t.fast_ms));
     let mut slow = tokio::time::interval(Duration::from_millis(t.slow_ms));
     // After a delay, one summary, not a burst of them (review 6).
@@ -291,6 +292,29 @@ async fn clock_offset_loop(inner: Arc<Inner>, obs: Arc<ObsHandle>, every_ms: u64
             // One series per host (review 10: not per venue).
             let ts = crate::wall_ns() / 1_000_000;
             obs.metric(sample("node_clock_offset_ms", &[("host", &host)], ms, ts));
+        }
+    }
+}
+
+/// The collector's and the host's memory and CPU, every slow period
+/// (ADR-047). The reads touch only `/proc` and the cgroup files, still on a
+/// blocking thread like the other readers.
+async fn host_loop(inner: Arc<Inner>, obs: Arc<ObsHandle>, every_ms: u64) {
+    let Some(files) = inner.proc_files.clone() else {
+        return;
+    };
+    let (venue, host) = (inner.cfg.venue.clone(), inner.cfg.host.clone());
+    let mut t = tokio::time::interval(Duration::from_millis(every_ms));
+    t.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        t.tick().await;
+        let (f, v, h) = (files.clone(), venue.clone(), host.clone());
+        let r = tokio::task::spawn_blocking(move || {
+            crate::host::samples(f.as_ref(), &v, &h, crate::wall_ns() / 1_000_000)
+        })
+        .await;
+        if let Ok(s) = r {
+            obs.metrics(s);
         }
     }
 }
