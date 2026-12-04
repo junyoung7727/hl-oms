@@ -1466,15 +1466,20 @@ fn every_configured_venue_has_a_daily_incomplete_rule() {
     );
     for e in [
         // The absent branch dropped (an archiver that never pushes), the
-        // age branch dropped, a day later (51 h), the raw gauge instead of
-        // its last value in 3 days.
+        // age branch dropped, a day later (51 h).
         "time() - max by (venue) (last_over_time(lake_l1_built_through_ts{venue=\"bybit\"}[3d])) > 97200",
         "absent_over_time(lake_l1_built_through_ts{venue=\"bybit\"}[3d])",
         "time() - max by (venue) (last_over_time(lake_l1_built_through_ts{venue=\"bybit\"}[3d])) > 183600 or absent_over_time(lake_l1_built_through_ts{venue=\"bybit\"}[3d])",
-        "time() - max by (venue) (lake_l1_built_through_ts{venue=\"bybit\"}) > 97200 or absent_over_time(lake_l1_built_through_ts{venue=\"bybit\"}[3d])",
     ] {
         set_expr(LAKE, "LakeDailyIncomplete", e, &["R6"]);
     }
+    // The raw gauge: D6's goal no longer reads what the alert reads (G8).
+    set_expr(
+        LAKE,
+        "LakeDailyIncomplete",
+        "time() - max by (venue) (lake_l1_built_through_ts{venue=\"bybit\"}) > 97200 or absent_over_time(lake_l1_built_through_ts{venue=\"bybit\"}[3d])",
+        &["R6", "G8"],
+    );
     plant_rule(
         LAKE,
         "LakeDailyIncomplete",

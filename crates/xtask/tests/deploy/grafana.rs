@@ -5,7 +5,8 @@
 //! metric catalogue, G8 the six dashboards and the panels pinned to an
 //! alert or a design question, G9 Grafana's data on the lake disk, G10 the
 //! event timeline's kinds against the journal's event names, G11 the scale
-//! rule of the market-data dashboards (ADR-044).
+//! rule of the market-data dashboards (ADR-044) and of D6's content rows
+//! (ADR-046).
 
 use std::collections::BTreeSet;
 
@@ -207,6 +208,15 @@ const PINNED: &[(&str, &str, &str, &str)] = &[
     (HEALTH_UID, "MdGapsHigh", " > 20", VENUE_FILTER),
 ];
 const VENUE_FILTER: &str = "venue=~\"$venue\"";
+/// G8 (ADR-046): D6's goal stat reads `LakeDailyIncomplete`'s age term
+/// (its expression before ` > `, the venue matcher replaced by the
+/// dashboard's filter), and the built-through date its series and window
+/// (that term without `time() - `).
+const DAILY_GOAL: (&str, &str, &str) = (
+    "LakeDailyIncomplete",
+    "어제 데이터 완료",
+    "L1이 만들어진 마지막 날짜",
+);
 /// G8: D2's table of the oldest topics among those `MdTopicsStale` counts,
 /// so it names the alert's cause: the selector takes the venue filter and
 /// the alert's channel matcher. Over every channel, quiet trade channels
@@ -226,7 +236,7 @@ const MEMORY_METRIC: &str = "process_resident_memory_bytes";
 /// with the number of symbols (hundreds planned): no symbol variable, and
 /// every selector of a metric with a symbol label (in the catalogue) is
 /// inside an aggregation that drops it, or the expression is a bounded
-/// table. D5
+/// table. D6's content rows (ADR-046) follow the same rule. D5
 /// shows market data: its time series draw only the chosen symbols (the
 /// symbol variable has no "All"), its tables over all symbols are bounded.
 const HEALTH_UID: &str = "d2-market-data";
@@ -856,6 +866,31 @@ fn g8_boards(
             .find(|(_, d)| uid(d).as_deref() == Some(want_uid))
             .copied()
     };
+    // An alert without its age term is rule R6's finding.
+    let goal_alert = alert(DAILY_GOAL.0).and_then(|a| Some(a.split_once(" > ")?.0.to_string()));
+    if let (Some((path, d)), Some(head)) = (board(PIPELINE_UID), goal_alert) {
+        let (name, goal, through) = DAILY_GOAL;
+        let age = venue_filtered(&head);
+        let series = age.strip_prefix("time() - ").unwrap_or(&age).to_string();
+        for (title, term) in [(goal, &age), (through, &series)] {
+            let found: Vec<&Value> = panels(d)
+                .into_iter()
+                .filter(|x| x.get("title").and_then(Value::as_str) == Some(title))
+                .collect();
+            let ok = matches!(found[..], [x] if targets(x).iter().any(|t| {
+                crate::rules::norm(t.get("expr").and_then(Value::as_str).unwrap_or(""))
+                    .contains(term.as_str())
+            }));
+            if !ok {
+                finding(
+                    out,
+                    path,
+                    "G8",
+                    format!("one panel {title:?} must read {term} (as {name})"),
+                );
+            }
+        }
+    }
     if let Some((path, d)) = board(TRADING_UID) {
         let found: Vec<&Value> = panels(d)
             .into_iter()
@@ -938,6 +973,29 @@ fn g8_boards(
         );
     }
     lists
+}
+
+/// An alert's per-venue term with its `venue="<v>"` matchers replaced by
+/// the dashboard's venue filter.
+fn venue_filtered(term: &str) -> String {
+    let mut out = String::new();
+    let mut rest = term;
+    while let Some(i) = rest.find("venue=\"") {
+        out.push_str(&rest[..i]);
+        let after = &rest[i + "venue=\"".len()..];
+        match after.find('"') {
+            Some(j) => {
+                out.push_str(VENUE_FILTER);
+                rest = &after[j + 1..];
+            }
+            None => {
+                out.push_str(&rest[i..]);
+                rest = "";
+            }
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 /// The event kinds of a D4 query in `EVENT_QUERY`'s frame; `None` when the
@@ -1060,7 +1118,7 @@ fn g11_scale(boards: &[(&str, &Value)], cat: &Catalogue, out: &mut Vec<Finding>)
     for &(path, d) in boards {
         let uid = d.get("uid").and_then(Value::as_str).unwrap_or("");
         let chosen = match uid {
-            HEALTH_UID => false,
+            HEALTH_UID | PIPELINE_UID => false,
             MARKET_UID => true,
             _ => continue,
         };
@@ -1089,7 +1147,7 @@ fn g11_scale(boards: &[(&str, &Value)], cat: &Catalogue, out: &mut Vec<Finding>)
                 out,
                 path,
                 "G11",
-                format!("{HEALTH_UID} must have no variable over the symbols (found {})", symbol_vars.len()),
+                format!("{uid} must have no variable over the symbols (found {})", symbol_vars.len()),
             );
         }
         let ok = matches!(symbol_vars[..], [v] if v.get("name").and_then(Value::as_str) == Some(SYMBOL)
@@ -2153,5 +2211,91 @@ fn the_pipeline_dashboard_exists_and_follows_the_not_audited_alert() {
                 json!("max by (job, venue) (last_over_time(daily_job_ok{venue=~\"$venue|\"}[30d]))")
         },
         &["G7"],
+    );
+}
+
+const GOAL: &str = "어제 데이터 완료";
+const BUILT_THROUGH: &str = "L1이 만들어진 마지막 날짜";
+const PX_TABLE: &str = "하루 가격 폭이 큰 종목 20개 (최근 날짜)";
+
+#[test]
+fn the_pipeline_goal_reads_what_the_daily_alert_reads() {
+    // The goal and the built-through date read `LakeDailyIncomplete`'s
+    // series and window: not another window, not the raw gauge.
+    for (title, from, to) in [
+        (GOAL, "[3d])) < bool 86400", "[1d])) < bool 86400"),
+        (GOAL, "time() - max by", "time() - min by"),
+        (
+            BUILT_THROUGH,
+            "last_over_time(lake_l1_built_through_ts{venue=~\"$venue\"}[3d])",
+            "lake_l1_built_through_ts{venue=~\"$venue\"}",
+        ),
+    ] {
+        plant_json(
+            D6,
+            move |v| {
+                let t = &mut panel_mut(v, title)["targets"][0]["expr"];
+                let e = t.as_str().unwrap().replacen(from, to, 1);
+                *t = json!(e);
+            },
+            &["G8"],
+        );
+    }
+    // The panel gone.
+    plant_json(
+        D6,
+        |v| {
+            v["panels"]
+                .as_array_mut()
+                .unwrap()
+                .retain(|p| p["title"] != GOAL);
+        },
+        &["G8"],
+    );
+}
+
+#[test]
+fn the_pipeline_content_rows_do_not_grow_with_the_symbols() {
+    // A per-symbol series drawn over time, a table over every symbol, a
+    // bigger table, a range query (G11, ADR-044, ADR-046).
+    for e in [
+        "lake_l1_trade_px_range_bp{venue=~\"$venue\"}",
+        "max by (venue, market, symbol) (last_over_time(lake_l1_trade_px_range_bp{venue=~\"$venue\"}[2d]))",
+        "topk(50, max by (venue, market, symbol) (last_over_time(lake_l1_trade_px_range_bp{venue=~\"$venue\"}[2d])))",
+    ] {
+        plant_json(
+            D6,
+            move |v| panel_mut(v, PX_TABLE)["targets"][0]["expr"] = json!(e),
+            &["G11"],
+        );
+    }
+    plant_json(
+        D6,
+        |v| panel_mut(v, PX_TABLE)["targets"][1]["range"] = json!(true),
+        &["G11"],
+    );
+    // A variable over the symbols.
+    plant_json(
+        D6,
+        |v| {
+            v["templating"]["list"].as_array_mut().unwrap().push(json!({
+                "name": "symbol", "label": "종목", "type": "query",
+                "datasource": {"type": "prometheus", "uid": "vm"},
+                "query": {"query": "label_values(lake_l1_trades{venue=~\"$venue\"}, symbol)", "refId": "s"},
+                "definition": "label_values(lake_l1_trades{venue=~\"$venue\"}, symbol)",
+                "refresh": 2, "multi": true, "includeAll": true
+            }))
+        },
+        &["G11"],
+    );
+    // Aggregated over the symbols: no finding.
+    plant_json(
+        D6,
+        |v| {
+            panel_mut(v, PX_TABLE)["targets"][0]["expr"] = json!(
+                "max by (venue, market) (last_over_time(lake_l1_trade_px_range_bp{venue=~\"$venue\"}[2d]))"
+            )
+        },
+        &[],
     );
 }

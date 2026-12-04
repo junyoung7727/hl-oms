@@ -1146,6 +1146,126 @@
           }
         }
       ]
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "메시지 하나의 평균 크기 (시장·채널별)",
+      "description": "**무엇**: 받은 데이터 양 ÷ 받은 메시지 수(5분 평균)예요. 실선이 지금, 점선이 지난 7일의 중앙값이에요(5분마다 계산하는 기록 규칙 md_bytes_per_msg:median7d).\n\n**정상**: 실선이 점선 근처에 있어요. 장이 바쁘면 호가 메시지가 조금 커져요. 7일 중앙값은 '보통'을 가늠하는 판단(모델 아님)의 기준이지 규칙이 아니에요.\n\n**이상할 때**: 메시지 수(위 '1초에 받는 데이터 건수')는 그대로인데 이 값이 갑자기 뛰거나 떨어지면 거래소가 메시지 형식을 바꿨을 수 있어요. 다음 날 D6 '빈 구간 기록'의 parse_error를 봐요. 처음 7일은 중앙값이 모자라요.\n\n(알림 없음)",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 40
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "sum by (venue, market, channel) (rate(md_bytes{venue=~\"$venue\"}[5m])) / sum by (venue, market, channel) (rate(md_msgs{venue=~\"$venue\"}[5m]))",
+          "legendFormat": "{{venue}} {{market}} {{channel}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max by (venue, market, channel) (md_bytes_per_msg:median7d{venue=~\"$venue\"})",
+          "legendFormat": "{{venue}} {{market}} {{channel}} 7일 중앙값"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "decbytes",
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    10,
+                    10
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\blinear\\b(.*)$",
+            "renamePattern": "$1선물(USDT)$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\binverse\\b(.*)$",
+            "renamePattern": "$1선물(코인)$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bspot\\b(.*)$",
+            "renamePattern": "$1현물$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\boption\\b(.*)$",
+            "renamePattern": "$1옵션$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\borderbook\\.50\\b(.*)$",
+            "renamePattern": "$1호가$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bpublicTrade\\b(.*)$",
+            "renamePattern": "$1체결$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\btickers\\b(.*)$",
+            "renamePattern": "$1시세 요약$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bbybit\\b(.*)$",
+            "renamePattern": "$1Bybit$2"
+          }
+        }
+      ]
     }
   ]
 }
