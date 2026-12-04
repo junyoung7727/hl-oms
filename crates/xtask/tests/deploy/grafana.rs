@@ -1,5 +1,5 @@
-//! Grafana rules (ADR-035 D9): G1 the listener, G2 alerting and anonymous
-//! access off, G3 the admin password from a file, G4 the two datasources,
+//! Grafana rules (ADR-035 D9): G1 the listener, G2 alerting, anonymous
+//! access and Grafana's /metrics off, G3 the admin password from a file, G4 the two datasources,
 //! G5 the dashboard provider and the provisioning path, G6 the panels'
 //! datasources and targets, G7 the dashboards' expressions against the
 //! metric catalogue, G8 the six dashboards and the panels pinned to an
@@ -36,9 +36,10 @@ const EXEC: &str = "/opt/grafana/bin/grafana server --homepath /opt/grafana --co
 const PLACEHOLDER: &str = "192.0.2.1";
 
 /// G2: sections whose `enabled` must be `false`: Grafana's own alerting
-/// (alerts are vmalert's and Alertmanager's, design table 8-5) and access
-/// without a login.
-const OFF: &[&str] = &["unified_alerting", "auth.anonymous"];
+/// (alerts are vmalert's and Alertmanager's, design table 8-5), access
+/// without a login, and Grafana's own `/metrics`, which needs no login on a
+/// listener reachable through Tailscale and is on by default (ADR-047).
+const OFF: &[&str] = &["unified_alerting", "auth.anonymous", "metrics"];
 /// G2: the only keys `grafana.ini` may set. Grafana has more login paths
 /// than `[auth.anonymous]` (`[auth.proxy]` logs in anyone who sends a
 /// header, OAuth sections, embedding) and the check reads only what it
@@ -52,6 +53,7 @@ const INI_KEYS: &[(&str, &str)] = &[
     ("security", "admin_password"),
     ("security", "disable_gravatar"),
     ("auth.anonymous", "enabled"),
+    ("metrics", "enabled"),
     ("unified_alerting", "enabled"),
     ("alerting", "enabled"),
     ("analytics", "reporting_enabled"),
@@ -1310,6 +1312,7 @@ fn grafana_data_stays_on_the_lake_disk() {
 fn grafana_alerting_and_anonymous_access_are_off() {
     let alerting = "[unified_alerting]\nenabled = false\n";
     let anonymous = "[auth.anonymous]\nenabled = false\n";
+    let metrics = "[metrics]\nenabled = false\n";
     for (from, to) in [
         (alerting, "[unified_alerting]\nenabled = true\n"),
         (alerting, "[unified_alerting]\n"),
@@ -1338,6 +1341,15 @@ fn grafana_alerting_and_anonymous_access_are_off() {
         (
             "disable_gravatar = true\n",
             "disable_gravatar = true\nallow_embedding = true\n",
+        ),
+        // Grafana's /metrics without a login on the Tailscale (and Funnel)
+        // listener (ADR-047): off, not enabled and not left to the default
+        // (`enabled = true`); basic auth for it is not a listed key either.
+        (metrics, "[metrics]\nenabled = true\n"),
+        (metrics, ""),
+        (
+            metrics,
+            "[metrics]\nenabled = false\nbasic_auth_username = m\n",
         ),
     ] {
         plant(INI, from, to, &["G2"]);
