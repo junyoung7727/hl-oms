@@ -4,6 +4,8 @@
 Description=md-archiver L0 to L1 build for %i
 After=md-lake-seal@%i.service
 # On failure DailyJobFailed (P2), on the next success its resolve (ADR-043).
+# Each built date's content metrics go to the loopback VictoriaMetrics; a
+# push not taken fails the run after its commits (ADR-046).
 OnFailure=daily-job-alert@%n.service
 OnSuccess=daily-job-resolve@%n.service
 
@@ -23,4 +25,7 @@ Environment=RETAIN_ARGS=
 MemoryMax=4G
 TimeoutStartSec=6h
 Nice=10
-ExecStart=/usr/bin/flock /run/lock/hl-oms-daily.lock /usr/local/bin/md-archiver run --venue %i --lake ${LAKE} --threads ${THREADS} $RETAIN_ARGS
+# The metrics push is its only network (U26).
+IPAddressDeny=any
+IPAddressAllow=localhost
+ExecStart=/usr/bin/flock /run/lock/hl-oms-daily.lock /usr/local/bin/md-archiver run --venue %i --lake ${LAKE} --threads ${THREADS} --vm 127.0.0.1:8428 $RETAIN_ARGS

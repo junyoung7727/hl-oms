@@ -6,7 +6,8 @@
 //! the seal, archiver and audit runs (ADR-035); the OMS units: the OMS
 //! started by a person only, the watcher's restart, their identities and the
 //! stop permission, the journal mount and state directories, their sandbox
-//! (ADR-036); the handlers of a daily job's end (ADR-043).
+//! (ADR-036); the handlers of a daily job's end (ADR-043); the archiver's
+//! content metrics (ADR-046).
 
 use std::collections::BTreeSet;
 
@@ -313,6 +314,15 @@ const HANDLER_SANDBOX: &[(&str, &str, Want)] = &[
     ("Unit", "PartOf", Absent),
 ];
 
+/// U26 (ADR-046): the archiver pushes its content metrics to the loopback
+/// VictoriaMetrics, and that is its only network.
+const ARCHIVER: &str = "md-archiver@.service";
+const ARCHIVER_VM: &str = "127.0.0.1:8428";
+const ARCHIVER_NET: &[(&str, &str, Want)] = &[
+    ("Service", "IPAddressDeny", Is("any")),
+    ("Service", "IPAddressAllow", Is("localhost")),
+];
+
 /// U14: where a binary of this workspace (`[[binary]]` of the install map)
 /// goes, and its mode.
 const BIN_DIR: &str = "/usr/local/bin/";
@@ -384,6 +394,7 @@ pub fn check(t: &Tree, p: &Parsed, out: &mut Vec<Finding>) {
     u23_journal_and_state(p, out);
     u24_sandbox(p, out);
     u25_job_handlers(p, out);
+    u26_archiver_metrics(p, out);
 }
 
 /// A systemd size: bytes, or a number with `K`, `M` or `G` (base 1024).
@@ -1808,6 +1819,22 @@ fn u25_job_handlers(p: &Parsed, out: &mut Vec<Finding>) {
     }
 }
 
+fn u26_archiver_metrics(p: &Parsed, out: &mut Vec<Finding>) {
+    for u in required(p, ARCHIVER, "U26", out) {
+        if flag_values(u, "vm") != [ARCHIVER_VM] {
+            finding(
+                out,
+                &u.path,
+                "U26",
+                format!("--vm must be given once as {ARCHIVER_VM}"),
+            );
+        }
+        for &row in ARCHIVER_NET {
+            expect(u, "U26", row, out);
+        }
+    }
+}
+
 // Tests.
 
 use crate::assert_rules;
@@ -2349,8 +2376,8 @@ fn a_daily_job_without_the_lock_fails() {
         .map(|l| format!("{l}\n"))
         .collect();
     t.set(&path, &text);
-    // With the command go its --lake (U9) and --threads (U19).
-    assert_rules(&crate::check(&t), &["U7", "U9", "U19"]);
+    // With the command go its --lake (U9), --threads (U19) and --vm (U26).
+    assert_rules(&crate::check(&t), &["U7", "U9", "U19", "U26"]);
 }
 
 #[test]
@@ -4146,4 +4173,30 @@ fn the_handler_binary_and_units_are_in_the_install_map() {
         "ExecStart=/usr/local/bin/daily-job-alert-old ",
         &["U14", "U25"],
     );
+}
+
+#[test]
+fn the_archiver_pushes_its_metrics_to_the_loopback_vm_only() {
+    let a = "md-archiver@.service";
+    let line = " --vm 127.0.0.1:8428 $RETAIN_ARGS";
+    for to in [
+        // Missing (the run pushes nothing), another host or port, twice,
+        // empty.
+        " $RETAIN_ARGS",
+        " --vm 10.0.0.1:8428 $RETAIN_ARGS",
+        " --vm 127.0.0.1:8429 $RETAIN_ARGS",
+        " --vm 127.0.0.1:8428 --vm 192.0.2.1:8428 $RETAIN_ARGS",
+        " --vm= $RETAIN_ARGS",
+    ] {
+        plant(a, line, to, &["U26"]);
+    }
+    // Its only network is the loopback.
+    for (from, to) in [
+        ("IPAddressDeny=any\n", ""),
+        ("IPAddressDeny=any\n", "IPAddressDeny=10.0.0.0/8\n"),
+        ("IPAddressAllow=localhost\n", ""),
+        ("IPAddressAllow=localhost\n", "IPAddressAllow=any\n"),
+    ] {
+        plant(a, from, to, &["U26"]);
+    }
 }
