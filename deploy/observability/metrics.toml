@@ -356,6 +356,44 @@ name = "watcher_oms_silence_s"
 labels = ["venue", "host", "watcher"]
 source = "crates/watcher/src/runtime.rs"
 
+# The daily-job handler's gauges (ADR-045): one sample per run of a daily
+# job, pushed when the job ends. venue is absent for oms-export.
+
+[[metric]]
+name = "daily_job_last_end_ts"
+labels = ["job", "venue"]
+source = "crates/daily-job-alert/src/lib.rs"
+
+[[metric]]
+name = "daily_job_last_ok"
+labels = ["job", "venue"]
+source = "crates/daily-job-alert/src/lib.rs"
+
+[[metric]]
+name = "daily_job_last_success_ts"
+labels = ["job", "venue"]
+source = "crates/daily-job-alert/src/lib.rs"
+
+[[metric]]
+name = "daily_job_duration_seconds"
+labels = ["job", "venue"]
+source = "crates/daily-job-alert/src/lib.rs"
+
+[[metric]]
+name = "daily_job_memory_peak_bytes"
+labels = ["job", "venue"]
+source = "crates/daily-job-alert/src/lib.rs"
+
+[[metric]]
+name = "daily_job_memory_max_bytes"
+labels = ["job", "venue"]
+source = "crates/daily-job-alert/src/lib.rs"
+
+[[metric]]
+name = "daily_job_cpu_seconds"
+labels = ["job", "venue"]
+source = "crates/daily-job-alert/src/lib.rs"
+
 [[stack]]
 name = "up"
 labels = ["job", "instance"]

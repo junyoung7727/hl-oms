@@ -2,7 +2,7 @@
 //! access off, G3 the admin password from a file, G4 the two datasources,
 //! G5 the dashboard provider and the provisioning path, G6 the panels'
 //! datasources and targets, G7 the dashboards' expressions against the
-//! metric catalogue, G8 the five dashboards and the panels pinned to an
+//! metric catalogue, G8 the six dashboards and the panels pinned to an
 //! alert or a design question, G9 Grafana's data on the lake disk, G10 the
 //! event timeline's kinds against the journal's event names, G11 the scale
 //! rule of the market-data dashboards (ADR-044).
@@ -139,7 +139,13 @@ const BOARDS: &[(&str, &str)] = &[
         MARKET_UID,
         "D5 시세 데이터: 종목의 스프레드와 호가는 어떤가",
     ),
+    (
+        PIPELINE_UID,
+        "D6 하루 데이터 파이프라인: 어제 데이터가 다 저장되고 검증됐나",
+    ),
 ];
+/// D6: the daily pipeline (ADR-045).
+const PIPELINE_UID: &str = "d6-pipeline";
 /// G8: D1's answer to its question (design §8.4 "각 값 옆에 한도와 거리"):
 /// one table with exactly these targets, every limit beside its distance by
 /// `kind` and `symbol`.
@@ -191,9 +197,11 @@ const EVENT_RS: &str = "crates/oms-core/src/event.rs";
 /// D3: `LakeAuditFailed`, new failures in 26 h. D2: `MdTopicsStale`, the
 /// share of stale order-book topics per market and channel;
 /// `MdReconnectsHigh` and `MdGapsHigh`, the 10-minute sums per market over
-/// every channel (ADR-044).
+/// every channel (ADR-044). D6: `LakeNotAudited`, the sealed files without
+/// a verify result (ADR-045).
 const PINNED: &[(&str, &str, &str, &str)] = &[
     (SYSTEM_UID, "LakeAuditFailed", " > 0", ""),
+    (PIPELINE_UID, "LakeNotAudited", " > 0", VENUE_FILTER),
     (HEALTH_UID, "MdTopicsStale", " > 0.1", VENUE_FILTER),
     (HEALTH_UID, "MdReconnectsHigh", " > 10", VENUE_FILTER),
     (HEALTH_UID, "MdGapsHigh", " > 20", VENUE_FILTER),
@@ -2096,6 +2104,54 @@ fn the_market_data_dashboard_exists() {
     plant_json(
         D5,
         |v| var_mut(v, "market")["query"]["query"] = json!("label_values(md_spread_bp{venue=~\"$venue\"}, side)"),
+        &["G7"],
+    );
+}
+
+const D6: &str = "deploy/observability/grafana/dashboards/d6-pipeline.json";
+const NOT_AUDITED: &str = "아직 검증 안 된 파일 수";
+const JOBS_TABLE: &str = "일일 작업마다 마지막 결과";
+
+#[test]
+fn the_pipeline_dashboard_exists_and_follows_the_not_audited_alert() {
+    let mut t = Tree::real();
+    t.remove(D6);
+    assert_rules(&crate::check(&t), &["U14", "G8"]);
+    plant_json(D6, |v| v["uid"] = json!("d6"), &["G8"]);
+    plant_json(D6, |v| v["title"] = json!("D6 파이프라인"), &["G8"]);
+    // The not-audited panel shows `LakeNotAudited`'s value with the venue
+    // filter: not the raw gauge (it drops out between audits), not another
+    // window.
+    for e in [
+        "max by (venue) (lake_audit_not_audited_files{venue=~\"$venue\"})",
+        "max by (venue) (last_over_time(lake_audit_not_audited_files{venue=~\"$venue\"}[1d]))",
+        "max by (venue) (last_over_time(lake_audit_not_audited_files[3d]))",
+    ] {
+        plant_json(
+            D6,
+            move |v| panel_mut(v, NOT_AUDITED)["targets"][0]["expr"] = json!(e),
+            &["G8"],
+        );
+    }
+    // `LakeNotAudited` changed without its panel.
+    plant(
+        "deploy/observability/vmalert/metrics/lake.rules.json",
+        "last_over_time(lake_audit_not_audited_files[3d])) > 0",
+        "last_over_time(lake_audit_not_audited_files[2d])) > 0",
+        &["G8"],
+    );
+    // G6 and G7 read D6 as every dashboard: the job metrics are catalogued.
+    plant_json(
+        D6,
+        |v| panel_mut(v, JOBS_TABLE)["datasource"]["uid"] = json!("x"),
+        &["G6"],
+    );
+    plant_json(
+        D6,
+        |v| {
+            panel_mut(v, JOBS_TABLE)["targets"][0]["expr"] =
+                json!("max by (job, venue) (last_over_time(daily_job_ok{venue=~\"$venue|\"}[30d]))")
+        },
         &["G7"],
     );
 }

@@ -53,6 +53,11 @@ dst = "/etc/hl-oms-obs/grafana/dashboards/d5-market-data.json"
 mode = "0644"
 
 [[file]]
+src = "grafana/dashboards/d6-pipeline.json"
+dst = "/etc/hl-oms-obs/grafana/dashboards/d6-pipeline.json"
+mode = "0644"
+
+[[file]]
 src = "grafana/grafana.ini"
 dst = "/etc/hl-oms-obs/grafana/grafana.ini"
 mode = "0644"
