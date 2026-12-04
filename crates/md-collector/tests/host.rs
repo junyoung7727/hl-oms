@@ -29,6 +29,9 @@ fn cgroup_v2_path_is_the_0_line() {
         cgroup_path("12:cpuset:/\n1:name=systemd:/x\n0::/system.slice/a.service\n"),
         Some("/system.slice/a.service")
     );
+    // A `0::` line without an absolute path names no directory.
+    assert_eq!(cgroup_path("0::\n"), None);
+    assert_eq!(cgroup_path("0::system.slice/a.service\n"), None);
     // cgroup v1 only: no `0::` line.
     assert_eq!(cgroup_path("1:name=systemd:/x\n"), None);
     assert_eq!(cgroup_path(""), None);
@@ -76,6 +79,8 @@ fn meminfo_fields_in_bytes_and_a_missing_one() {
         }
     );
     assert_eq!(meminfo(""), MemInfo::default());
+    // A value without its `kB` unit is not read as bytes or KiB.
+    assert_eq!(meminfo("MemTotal:       1000\n"), MemInfo::default());
 }
 
 #[test]
