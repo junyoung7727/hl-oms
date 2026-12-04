@@ -1,14 +1,17 @@
-//! daily-job-alert (ADR-043). Alertmanager is a loopback `http-fake`; the
-//! unit state that `systemctl show` would print is given to `run`. No test
-//! opens a non-loopback socket or runs systemctl.
+//! daily-job-alert (ADR-043, ADR-045). Alertmanager and VictoriaMetrics are
+//! loopback `http-fake`s; the unit state that `systemctl show` would print
+//! is given to `run`. No test opens a non-loopback socket. The binary tests
+//! run the binary, which reads `/usr/bin/systemctl show` for the unit (read
+//! only; its output is not checked).
 
 #![allow(clippy::unwrap_used)]
 
 use std::cell::RefCell;
+use std::collections::BTreeSet;
 use std::process::Command;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use daily_job_alert::{ALERTS_PATH, Failure, Retry, run};
+use daily_job_alert::{ALERTS_PATH, Failure, METRICS_PATH, Retry, run};
 use http_fake::{Answer, FakeHttp, Request, dead_addr};
 use serde_json::{Value, json};
 
@@ -31,14 +34,15 @@ fn quick() -> Retry {
     }
 }
 
-fn args(am: &str, mode: &str, unit: &str) -> Vec<String> {
-    ["--alertmanager", am, mode, unit]
+fn args(am: &str, vm: &str, mode: &str, unit: &str) -> Vec<String> {
+    ["--alertmanager", am, "--vm", vm, mode, unit]
         .iter()
         .map(ToString::to_string)
         .collect()
 }
 
-/// Runs the handler against `fake`; returns its result and the units that
+/// Runs the handler against `fake` (Alertmanager) and a VictoriaMetrics
+/// that takes everything; returns its result and the units that
 /// `systemctl show` was asked about.
 fn handle(
     fake: &FakeHttp,
@@ -46,9 +50,20 @@ fn handle(
     unit: &str,
     show: Option<&str>,
 ) -> (Result<(), Failure>, Vec<String>) {
+    handle_both(fake, &ok_fake(), mode, unit, show)
+}
+
+/// Runs the handler against `am` and `vm`.
+fn handle_both(
+    am: &FakeHttp,
+    vm: &FakeHttp,
+    mode: &str,
+    unit: &str,
+    show: Option<&str>,
+) -> (Result<(), Failure>, Vec<String>) {
     let asked = RefCell::new(Vec::new());
     let r = run(
-        &args(&fake.addr().to_string(), mode, unit),
+        &args(&am.addr().to_string(), &vm.addr().to_string(), mode, unit),
         |u: &str| {
             asked.borrow_mut().push(u.to_string());
             show.map(str::to_string)
@@ -236,8 +251,8 @@ fn a_resolve_posts_the_same_labels_ending_now() {
     let fake = ok_fake();
     let (r, asked) = handle(&fake, "resolve", "crypto-lake-audit@bybit.service", None);
     assert_eq!(r, Ok(()));
-    // The resolve reads no unit state.
-    assert!(asked.is_empty(), "{asked:?}");
+    // The resolve reads the unit state too (for the job metrics, ADR-045).
+    assert_eq!(asked, ["crypto-lake-audit@bybit.service"]);
     let a = alert(&fake.requests());
     assert_eq!(a["labels"], fired["labels"]);
     // endsAt ≤ now: Alertmanager reads the alert as resolved.
@@ -278,89 +293,78 @@ fn a_bad_unit_name_posts_nothing_and_is_refused() {
         "xmd-archiver@bybit.service",
     ] {
         for mode in ["fire", "resolve"] {
-            let fake = ok_fake();
-            let (r, asked) = handle(&fake, mode, unit, Some(FAILED));
+            let (am, vm) = (ok_fake(), ok_fake());
+            let (r, asked) = handle_both(&am, &vm, mode, unit, Some(FAILED));
             assert!(
                 matches!(r, Err(Failure::Refused(_))),
                 "{unit:?} {mode}: {r:?}"
             );
             assert!(asked.is_empty(), "{unit:?}");
             std::thread::sleep(Duration::from_millis(20));
-            assert!(fake.requests().is_empty(), "{unit:?} {mode}");
+            // Neither the alert nor the metrics.
+            assert!(am.requests().is_empty(), "{unit:?} {mode}");
+            assert!(vm.requests().is_empty(), "{unit:?} {mode}");
         }
     }
 }
 
+/// The command line with `[flag, value]` pairs and the rest as given.
+fn line(parts: &[&str]) -> Vec<String> {
+    parts.iter().map(ToString::to_string).collect()
+}
+
 #[test]
 fn only_a_loopback_alertmanager_and_known_modes_are_accepted() {
-    let fake = ok_fake();
+    // And a loopback VictoriaMetrics (ADR-045).
+    let (am, vm) = (ok_fake(), ok_fake());
     let unit = "md-archiver@bybit.service";
-    let port = fake.addr().port();
-    for a in [
-        vec![
-            "--alertmanager".to_string(),
-            format!("10.0.0.1:{port}"),
-            "fire".into(),
-            unit.into(),
-        ],
-        vec![
-            "--alertmanager".to_string(),
-            format!("0.0.0.0:{port}"),
-            "fire".into(),
-            unit.into(),
-        ],
-        vec![
-            "--alertmanager".to_string(),
-            format!("localhost:{port}"),
-            "fire".into(),
-            unit.into(),
-        ],
-        vec![
-            "--alertmanager".to_string(),
-            format!("http://127.0.0.1:{port}"),
-            "fire".into(),
-            unit.into(),
-        ],
-        vec![
-            "--alertmanager".to_string(),
-            "127.0.0.1".into(),
-            "fire".into(),
-            unit.into(),
-        ],
-        args(&fake.addr().to_string(), "fail", unit),
-        args(&fake.addr().to_string(), "", unit),
-        vec![
-            "--alertmanager".to_string(),
-            fake.addr().to_string(),
-            "fire".into(),
-        ],
-        vec![
-            "--alertmanager".to_string(),
-            fake.addr().to_string(),
-            "fire".into(),
-            unit.into(),
-            unit.into(),
-        ],
-        vec![
-            "--am".to_string(),
-            fake.addr().to_string(),
-            "fire".into(),
-            unit.into(),
-        ],
+    let port = am.addr().port();
+    let a = am.addr().to_string();
+    let v = vm.addr().to_string();
+    let vport = vm.addr().port();
+    let not_loopback = |p: u16| {
+        [
+            format!("10.0.0.1:{p}"),
+            format!("0.0.0.0:{p}"),
+            format!("localhost:{p}"),
+            format!("http://127.0.0.1:{p}"),
+            "127.0.0.1".to_string(),
+        ]
+    };
+    let mut refused = Vec::new();
+    for bad in not_loopback(port) {
+        refused.push(args(&bad, &v, "fire", unit));
+    }
+    for bad in not_loopback(vport) {
+        refused.push(args(&a, &bad, "fire", unit));
+    }
+    refused.extend([
+        args(&a, &v, "fail", unit),
+        args(&a, &v, "", unit),
+        // Without --vm (the command line of ADR-043): --vm is required.
+        line(&["--alertmanager", &a, "fire", unit]),
+        line(&["--alertmanager", &a, "--vm", &v, "fire"]),
+        line(&["--alertmanager", &a, "--vm", &v, "fire", unit, unit]),
+        line(&["--am", &a, "--vm", &v, "fire", unit]),
+        line(&["--alertmanager", &a, "--victoriametrics", &v, "fire", unit]),
+        // The flags in the other order.
+        line(&["--vm", &v, "--alertmanager", &a, "fire", unit]),
         vec![],
-    ] {
-        let r = run(&a, |_: &str| Some(FAILED.to_string()), now(), &quick());
-        assert!(matches!(r, Err(Failure::Refused(_))), "{a:?}: {r:?}");
+    ]);
+    for args in refused {
+        let r = run(&args, |_: &str| Some(FAILED.to_string()), now(), &quick());
+        assert!(matches!(r, Err(Failure::Refused(_))), "{args:?}: {r:?}");
     }
     std::thread::sleep(Duration::from_millis(20));
-    assert!(fake.requests().is_empty());
+    assert!(am.requests().is_empty());
+    assert!(vm.requests().is_empty());
     // Other spellings of loopback pass.
     for addr in [format!("127.0.0.1:{port}"), format!("[::1]:{port}")] {
         if addr.starts_with('[') && std::net::TcpListener::bind("[::1]:0").is_err() {
             continue;
         }
         let r = run(
-            &args(&addr, "resolve", unit),
+            &args(&addr, &v, "resolve", unit),
             |_: &str| None,
             now(),
             &quick(),
@@ -407,11 +411,13 @@ fn a_down_or_hung_alertmanager_ends_within_the_total_bound() {
         per_try: Duration::from_secs(5),
         total: Duration::from_millis(400),
     };
+    let vm = ok_fake();
+    let v = vm.addr().to_string();
     // Refused: nothing listens.
     let dead = dead_addr().to_string();
     let t = Instant::now();
     let r = run(
-        &args(&dead, "resolve", "oms-export.service"),
+        &args(&dead, &v, "resolve", "oms-export.service"),
         |_: &str| None,
         now(),
         &slow,
@@ -426,7 +432,12 @@ fn a_down_or_hung_alertmanager_ends_within_the_total_bound() {
     let fake = FakeHttp::start(Answer::Hang);
     let t = Instant::now();
     let r = run(
-        &args(&fake.addr().to_string(), "resolve", "oms-export.service"),
+        &args(
+            &fake.addr().to_string(),
+            &v,
+            "resolve",
+            "oms-export.service",
+        ),
         |_: &str| None,
         now(),
         &slow,
@@ -442,13 +453,256 @@ fn a_down_or_hung_alertmanager_ends_within_the_total_bound() {
 }
 
 #[test]
+fn a_down_or_hung_vm_ends_within_the_total_bound() {
+    let slow = Retry {
+        attempts: 3,
+        pause: Duration::from_millis(20),
+        per_try: Duration::from_secs(5),
+        total: Duration::from_millis(400),
+    };
+    let am = ok_fake();
+    let a = am.addr().to_string();
+    let hung = FakeHttp::start(Answer::Hang);
+    for vm in [dead_addr().to_string(), hung.addr().to_string()] {
+        let t = Instant::now();
+        let r = run(
+            &args(&a, &vm, "resolve", "oms-export.service"),
+            |_: &str| None,
+            now(),
+            &slow,
+        );
+        assert!(matches!(r, Err(Failure::NotPushed(_))), "{vm}: {r:?}");
+        assert!(
+            t.elapsed() < Duration::from_millis(1500),
+            "{vm}: {:?}",
+            t.elapsed()
+        );
+    }
+    assert_eq!(am.requests().len(), 2);
+}
+
+#[test]
 fn the_default_retry_fits_the_handler_units_start_timeout() {
     let d = Retry::DEFAULT;
     assert!(d.attempts >= 2);
     assert!(d.per_try <= d.total);
     // daily-job-alert@.service: TimeoutStartSec=90 covers systemctl show
-    // (D-Bus's 25 s) and the posts.
-    assert!(d.total + Duration::from_secs(25) < Duration::from_secs(90));
+    // (D-Bus's 25 s), the alert's posts and the metrics' posts.
+    assert!(d.total * 2 + Duration::from_secs(25) < Duration::from_secs(90));
+}
+
+// ------------------------------------------------------------ job metrics
+
+/// `now()` in milliseconds and whole seconds.
+const NOW_MS: &str = "1796260205250";
+const NOW_S: &str = "1796260205";
+
+/// An archiver killed at its cap: 754.5 s, 4 GiB peak of a 4 GiB cap,
+/// 812.345678901 s of CPU.
+const ARCHIVER_OOM: &str = "Result=oom-kill\nExecMainStatus=9\nExecMainStartTimestampMonotonic=1000000000\nExecMainExitTimestampMonotonic=1754500000\nMemoryPeak=4294967296\nMemoryMax=4294967296\nCPUUsageNSec=812345678901\n";
+
+/// The lines of the one metrics push.
+fn pushed(reqs: &[Request]) -> BTreeSet<String> {
+    assert_eq!(reqs.len(), 1, "{reqs:?}");
+    let r = &reqs[0];
+    assert_eq!(r.method, "POST");
+    assert_eq!(r.target, METRICS_PATH);
+    assert_eq!(r.header("content-type"), Some("text/plain"));
+    r.body_str().lines().map(str::to_string).collect()
+}
+
+/// `name{labels} value <now in ms>` for each `(name, value)`.
+fn want(labels: &str, rows: &[(&str, &str)]) -> BTreeSet<String> {
+    rows.iter()
+        .map(|(name, value)| format!("{name}{{{labels}}} {value} {NOW_MS}"))
+        .collect()
+}
+
+#[test]
+fn a_failed_job_pushes_its_result_duration_memory_and_cpu() {
+    let (am, vm) = (ok_fake(), ok_fake());
+    let (r, asked) = handle_both(
+        &am,
+        &vm,
+        "fire",
+        "md-archiver@bybit.service",
+        Some(ARCHIVER_OOM),
+    );
+    assert_eq!(r, Ok(()));
+    assert_eq!(asked, ["md-archiver@bybit.service"]);
+    // The alert as before, from the same unit state.
+    let s = summary(&alert(&am.requests()));
+    assert!(s.contains("Result=oom-kill, ExecMainStatus=9"), "{s}");
+    assert_eq!(
+        pushed(&vm.requests()),
+        want(
+            "job=\"md-archiver\",venue=\"bybit\"",
+            &[
+                ("daily_job_last_end_ts", NOW_S),
+                ("daily_job_last_ok", "0"),
+                ("daily_job_duration_seconds", "754.5"),
+                ("daily_job_memory_peak_bytes", "4294967296"),
+                ("daily_job_memory_max_bytes", "4294967296"),
+                ("daily_job_cpu_seconds", "812.345678901"),
+            ]
+        )
+    );
+}
+
+#[test]
+fn a_succeeded_job_pushes_ok_and_its_success_time() {
+    let show = "Result=success\nExecMainStatus=0\nExecMainStartTimestampMonotonic=5000000\nExecMainExitTimestampMonotonic=5250000\nMemoryPeak=12582912\nMemoryMax=1073741824\nCPUUsageNSec=125000000\n";
+    for (unit, labels) in [
+        (
+            "md-lake-seal@bybit.service",
+            "job=\"md-lake-seal\",venue=\"bybit\"",
+        ),
+        (
+            "crypto-lake-audit@hyper_liquid-2.service",
+            "job=\"crypto-lake-audit\",venue=\"hyper_liquid-2\"",
+        ),
+        // The export has no venue label.
+        ("oms-export.service", "job=\"oms-export\""),
+    ] {
+        let (am, vm) = (ok_fake(), ok_fake());
+        let (r, asked) = handle_both(&am, &vm, "resolve", unit, Some(show));
+        assert_eq!(r, Ok(()), "{unit}");
+        assert_eq!(asked, [unit]);
+        assert_eq!(alert(&am.requests())["endsAt"], NOW);
+        assert_eq!(
+            pushed(&vm.requests()),
+            want(
+                labels,
+                &[
+                    ("daily_job_last_end_ts", NOW_S),
+                    ("daily_job_last_ok", "1"),
+                    ("daily_job_last_success_ts", NOW_S),
+                    ("daily_job_duration_seconds", "0.25"),
+                    ("daily_job_memory_peak_bytes", "12582912"),
+                    ("daily_job_memory_max_bytes", "1073741824"),
+                    ("daily_job_cpu_seconds", "0.125"),
+                ]
+            ),
+            "{unit}"
+        );
+    }
+}
+
+#[test]
+fn values_systemd_does_not_set_are_left_out() {
+    for show in [
+        // As systemctl prints them: no accounting, no cap, never started.
+        Some(
+            "Result=success\nExecMainStatus=0\nExecMainStartTimestampMonotonic=0\nExecMainExitTimestampMonotonic=0\nMemoryPeak=[not set]\nMemoryMax=infinity\nCPUUsageNSec=[not set]\n",
+        ),
+        // Empty values, values that do not parse.
+        Some(
+            "ExecMainStartTimestampMonotonic=\nExecMainExitTimestampMonotonic=7\nMemoryPeak=\nMemoryMax=4G\nCPUUsageNSec=-1\n",
+        ),
+        Some(
+            "ExecMainStartTimestampMonotonic=5\nExecMainExitTimestampMonotonic=\nMemoryPeak=12x\nMemoryMax= 4\nCPUUsageNSec=1.5\n",
+        ),
+        // An exit before the start: the job is running again.
+        Some("ExecMainStartTimestampMonotonic=9000000\nExecMainExitTimestampMonotonic=5000000\n"),
+        // Missing, or systemctl failed.
+        Some(""),
+        None,
+    ] {
+        let (am, vm) = (ok_fake(), ok_fake());
+        let (r, _) = handle_both(&am, &vm, "fire", "md-archiver@bybit.service", show);
+        assert_eq!(r, Ok(()), "{show:?}");
+        assert_eq!(
+            pushed(&vm.requests()),
+            want(
+                "job=\"md-archiver\",venue=\"bybit\"",
+                &[("daily_job_last_end_ts", NOW_S), ("daily_job_last_ok", "0")]
+            ),
+            "{show:?}"
+        );
+        let (am, vm) = (ok_fake(), ok_fake());
+        let (r, _) = handle_both(&am, &vm, "resolve", "oms-export.service", show);
+        assert_eq!(r, Ok(()), "{show:?}");
+        assert_eq!(
+            pushed(&vm.requests()),
+            want(
+                "job=\"oms-export\"",
+                &[
+                    ("daily_job_last_end_ts", NOW_S),
+                    ("daily_job_last_ok", "1"),
+                    ("daily_job_last_success_ts", NOW_S),
+                ]
+            ),
+            "{show:?}"
+        );
+    }
+}
+
+#[test]
+fn a_vm_that_refuses_fails_the_handler_after_the_alert_was_posted() {
+    for status in [500, 400, 503] {
+        let am = ok_fake();
+        let vm = FakeHttp::start(Answer::Reply(status, String::new()));
+        let (r, _) = handle_both(
+            &am,
+            &vm,
+            "fire",
+            "md-archiver@bybit.service",
+            Some(ARCHIVER_OOM),
+        );
+        let Err(Failure::NotPushed(why)) = r else {
+            panic!("{status}: {r:?}");
+        };
+        assert!(why.contains(&format!("HTTP {status}")), "{why}");
+        // The alert went first and once; the push was retried.
+        assert_eq!(
+            alert(&am.requests())["labels"]["alertname"],
+            "DailyJobFailed"
+        );
+        assert_eq!(vm.requests().len(), 3, "{status}");
+    }
+    // A later 2xx ends the retries.
+    let am = ok_fake();
+    let vm = FakeHttp::start(Answer::Reply(204, String::new()));
+    vm.script([Answer::Reply(500, String::new())]);
+    let (r, _) = handle_both(&am, &vm, "resolve", "oms-export.service", None);
+    assert_eq!(r, Ok(()));
+    assert_eq!(vm.requests().len(), 2);
+}
+
+#[test]
+fn a_failed_alert_still_pushes_the_metrics_and_fails() {
+    // The dashboard shows the failed job while Alertmanager is down.
+    let am = FakeHttp::start(Answer::Reply(500, String::new()));
+    let vm = ok_fake();
+    let (r, _) = handle_both(
+        &am,
+        &vm,
+        "fire",
+        "md-archiver@bybit.service",
+        Some(ARCHIVER_OOM),
+    );
+    assert!(matches!(r, Err(Failure::NotPosted(_))), "{r:?}");
+    assert_eq!(am.requests().len(), 3);
+    assert!(pushed(&vm.requests()).contains(&format!(
+        "daily_job_last_ok{{job=\"md-archiver\",venue=\"bybit\"}} 0 {NOW_MS}"
+    )));
+    // Both down: one failure that names both.
+    let am = FakeHttp::start(Answer::Reply(500, String::new()));
+    let vm = FakeHttp::start(Answer::Reply(500, String::new()));
+    let (r, _) = handle_both(
+        &am,
+        &vm,
+        "fire",
+        "md-archiver@bybit.service",
+        Some(ARCHIVER_OOM),
+    );
+    let Err(Failure::NotPosted(why)) = r else {
+        panic!("{r:?}");
+    };
+    assert!(
+        why.contains("Alertmanager") && why.contains("VictoriaMetrics"),
+        "{why}"
+    );
 }
 
 // ------------------------------------------------------------------ binary
@@ -459,17 +713,18 @@ fn bin() -> Command {
 
 #[test]
 fn the_binary_resolves_against_a_loopback_alertmanager() {
-    let fake = ok_fake();
+    let (am, vm) = (ok_fake(), ok_fake());
     let out = bin()
         .args(args(
-            &fake.addr().to_string(),
+            &am.addr().to_string(),
+            &vm.addr().to_string(),
             "resolve",
             "md-lake-seal@bybit.service",
         ))
         .output()
         .unwrap();
     assert_eq!(out.status.code(), Some(0), "{out:?}");
-    let a = alert(&fake.requests());
+    let a = alert(&am.requests());
     assert_eq!(a["labels"]["unit"], "md-lake-seal@bybit.service");
     assert_eq!(a["labels"]["venue"], "bybit");
     // endsAt ≤ now on the wall clock (RFC 3339 UTC with milliseconds sorts
@@ -477,33 +732,47 @@ fn the_binary_resolves_against_a_loopback_alertmanager() {
     let ends = a["endsAt"].as_str().unwrap().to_string();
     let after = daily_job_alert::rfc3339_ms(SystemTime::now()).unwrap();
     assert!(ends <= after, "{ends} > {after}");
+    // The metrics went too (what systemctl printed is not checked).
+    let lines = pushed(&vm.requests());
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.starts_with("daily_job_last_ok{job=\"md-lake-seal\",venue=\"bybit\"} 1 ")),
+        "{lines:?}"
+    );
 }
 
 #[test]
 fn the_binary_refuses_a_bad_unit_or_address_with_exit_2_and_posts_nothing() {
-    let fake = ok_fake();
-    let am = fake.addr().to_string();
-    for a in [
-        args(&am, "fire", "md-collector@bybit.service"),
-        args(&am, "fire", "md-archiver@by\"bit.service"),
-        args(&am, "resolve", "oms-node.service"),
-        args("192.0.2.1:9093", "fire", "oms-export.service"),
-        args(&am, "notify", "oms-export.service"),
+    let (am, vm) = (ok_fake(), ok_fake());
+    let a = am.addr().to_string();
+    let v = vm.addr().to_string();
+    for args in [
+        args(&a, &v, "fire", "md-collector@bybit.service"),
+        args(&a, &v, "fire", "md-archiver@by\"bit.service"),
+        args(&a, &v, "resolve", "oms-node.service"),
+        args("192.0.2.1:9093", &v, "fire", "oms-export.service"),
+        args(&a, "192.0.2.1:8428", "fire", "oms-export.service"),
+        args(&a, &v, "notify", "oms-export.service"),
+        line(&["--alertmanager", &a, "resolve", "oms-export.service"]),
         vec![],
     ] {
-        let out = bin().args(&a).output().unwrap();
-        assert_eq!(out.status.code(), Some(2), "{a:?}");
-        assert!(!out.stderr.is_empty(), "{a:?}");
+        let out = bin().args(&args).output().unwrap();
+        assert_eq!(out.status.code(), Some(2), "{args:?}");
+        assert!(!out.stderr.is_empty(), "{args:?}");
     }
-    assert!(fake.requests().is_empty());
+    assert!(am.requests().is_empty());
+    assert!(vm.requests().is_empty());
 }
 
 #[test]
 fn the_binary_gives_up_on_a_dead_alertmanager_with_exit_1() {
+    let vm = ok_fake();
     let t = Instant::now();
     let out = bin()
         .args(args(
             &dead_addr().to_string(),
+            &vm.addr().to_string(),
             "resolve",
             "oms-export.service",
         ))
@@ -511,9 +780,39 @@ fn the_binary_gives_up_on_a_dead_alertmanager_with_exit_1() {
         .unwrap();
     assert_eq!(out.status.code(), Some(1), "{out:?}");
     assert!(!out.stderr.is_empty());
-    // The default retries: bounded by Retry::DEFAULT.total.
+    // The default retries: bounded by Retry::DEFAULT.total for the alert,
+    // then the metrics.
     assert!(
-        t.elapsed() <= Retry::DEFAULT.total + Duration::from_secs(5),
+        t.elapsed() <= Retry::DEFAULT.total * 2 + Duration::from_secs(5),
+        "{:?}",
+        t.elapsed()
+    );
+}
+
+#[test]
+fn the_binary_exits_1_when_vm_refuses_after_the_alert_was_posted() {
+    let am = ok_fake();
+    let vm = FakeHttp::start(Answer::Reply(500, String::new()));
+    let t = Instant::now();
+    let out = bin()
+        .args(args(
+            &am.addr().to_string(),
+            &vm.addr().to_string(),
+            "fire",
+            "oms-export.service",
+        ))
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1), "{out:?}");
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("VictoriaMetrics"), "{err}");
+    assert_eq!(
+        alert(&am.requests())["labels"]["unit"],
+        "oms-export.service"
+    );
+    assert_eq!(vm.requests().len() as u32, Retry::DEFAULT.attempts);
+    assert!(
+        t.elapsed() <= Retry::DEFAULT.total * 2 + Duration::from_secs(5),
         "{:?}",
         t.elapsed()
     );

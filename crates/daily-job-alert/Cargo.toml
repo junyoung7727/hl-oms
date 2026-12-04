@@ -1,6 +1,6 @@
 [package]
 name = "daily-job-alert"
-description = "OnFailure=/OnSuccess= handler of the daily jobs: posts DailyJobFailed (P2) to the loopback Alertmanager, or resolves it (ADR-043)."
+description = "OnFailure=/OnSuccess= handler of the daily jobs: posts DailyJobFailed (P2) to the loopback Alertmanager, or resolves it (ADR-043), and pushes the job metrics to the loopback VictoriaMetrics (ADR-045)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

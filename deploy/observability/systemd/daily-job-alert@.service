@@ -1,9 +1,11 @@
 # Not installed or enabled by this repository: docs/operations/observability.md.
 # Instance = the failed job unit's full name: the OnFailure= handler of the
 # four daily jobs (seal, archiver, audit, export; ADR-043). Posts
-# DailyJobFailed (P2) to Alertmanager. No OnFailure=/OnSuccess= here: a
-# failed handler starts nothing (no loop); the job unit stays failed and
-# `systemctl list-units --failed` still shows it (§4).
+# DailyJobFailed (P2) to Alertmanager, then pushes the job's metrics
+# (result, duration, memory, CPU) to VictoriaMetrics for D6 (ADR-045). No
+# OnFailure=/OnSuccess= here: a failed handler starts nothing (no loop); the
+# job unit stays failed and `systemctl list-units --failed` still shows it
+# (§4).
 [Unit]
 Description=Posts DailyJobFailed (P2) for the failed job %i
 
@@ -11,8 +13,9 @@ Description=Posts DailyJobFailed (P2) for the failed job %i
 Type=oneshot
 User=hlobs
 Group=hlobs
-ExecStart=/usr/local/bin/daily-job-alert --alertmanager 127.0.0.1:9093 fire %i
-# systemctl show (D-Bus gives up after 25 s), then at most 30 s of posts.
+ExecStart=/usr/local/bin/daily-job-alert --alertmanager 127.0.0.1:9093 --vm 127.0.0.1:8428 fire %i
+# systemctl show (D-Bus gives up after 25 s), then at most 30 s of posts to
+# Alertmanager and 30 s to VictoriaMetrics.
 TimeoutStartSec=90
 # Measured on this PC: 2.3 MB peak for the handler, 7.9 MB for its
 # systemctl show.
