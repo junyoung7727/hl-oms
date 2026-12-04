@@ -919,6 +919,70 @@
      "exp_alerts": []
     }
    ]
+  },
+  {
+   "interval": "10s",
+   "input_series": [
+    {
+     "series": "md_spread_bp{venue=\"bybit\",market=\"linear\",channel=\"orderbook.50\",symbol=\"BTCUSDT\"}",
+     "values": "1 2 3 4 100 100"
+    }
+   ],
+   "metricsql_expr_test": [
+    {
+     "expr": "md_spread_bp:median1d",
+     "eval_time": "1m",
+     "exp_samples": [
+      {
+       "labels": "md_spread_bp:median1d{venue=\"bybit\",market=\"linear\",channel=\"orderbook.50\",symbol=\"BTCUSDT\"}",
+       "value": 3.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "interval": "10s",
+   "input_series": [
+    {
+     "series": "md_bytes{venue=\"bybit\",market=\"linear\",channel=\"orderbook.50\",conn=\"1\"}",
+     "values": "0+1000x60"
+    },
+    {
+     "series": "md_msgs{venue=\"bybit\",market=\"linear\",channel=\"orderbook.50\",conn=\"1\"}",
+     "values": "0+10x60"
+    },
+    {
+     "series": "md_bytes{venue=\"bybit\",market=\"linear\",channel=\"orderbook.50\",conn=\"2\"}",
+     "values": "0+3000x60"
+    },
+    {
+     "series": "md_msgs{venue=\"bybit\",market=\"linear\",channel=\"orderbook.50\",conn=\"2\"}",
+     "values": "0+30x60"
+    }
+   ],
+   "metricsql_expr_test": [
+    {
+     "expr": "md_bytes_per_msg",
+     "eval_time": "9m",
+     "exp_samples": [
+      {
+       "labels": "md_bytes_per_msg{venue=\"bybit\",market=\"linear\",channel=\"orderbook.50\"}",
+       "value": 100
+      }
+     ]
+    },
+    {
+     "expr": "md_bytes_per_msg:median7d",
+     "eval_time": "9m",
+     "exp_samples": [
+      {
+       "labels": "md_bytes_per_msg:median7d{venue=\"bybit\",market=\"linear\",channel=\"orderbook.50\"}",
+       "value": 100
+      }
+     ]
+    }
+   ]
   }
  ]
 }
