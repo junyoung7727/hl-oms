@@ -1,7 +1,7 @@
 # 사용자 결정이 필요한 항목
 
 > 자동 생성 문서다. 고치려면 `registry/*.toml`을 고치고 `cargo run -p xtask -- docs`를 실행한다.
-> 소스 다이제스트 `c70f030a3b6d9892`, 검증 결과의 다이제스트 `7f76e9bbc5ac8483`.
+> 소스 다이제스트 `2042706a99a3fcbe`, 검증 결과의 다이제스트 `7f76e9bbc5ac8483`.
 
 ## U-01 Bybit 테스트넷 실주문 검증
 
@@ -202,4 +202,20 @@
 - 대안: victoriametrics.service에 -dedup.minScrapeInterval=1ms(같은 시각의 표본을 하나로; 모든 지표에 적용, U10 검사와 설치 X1 변경) / 다시 보내기 전에 /api/v1/admin/tsdb/delete_series로 계열을 지움(날짜가 아니라 계열 전체를 지움)
 - 영향: 결정 전까지 --rebuild한 날짜는 그 뒤 7일의 중앙값에 두 번 들어간다. 패널의 막대와 최근 값은 그대로였다
 - 미룰 수 있는 시점: 파서를 바꿔 여러 날짜를 --rebuild하기 전
+
+## U-26 이 PC의 메모리·스왑·CPU를 누가 내보내나
+
+- 결정이 필요한 이유: D3의 이 PC 패널과 HostMemoryLow·HostSwapHigh는 값이 필요하다. node_exporter는 표준이지만 설치하고 지킬 바이너리가 하나 더 생기고, 수집기는 이미 이 PC의 시계(node_clock_offset_ms)를 올린다(ADR-047)
+- 추천안: 기본값: 수집기가 /proc을 읽어 host_* 지표로 올린다. node_exporter는 들이지 않는다
+- 대안: node_exporter를 설치하고 긁기 작업·생존 알림·MemoryMax를 더함(host_*는 node_* 이름으로 바꾸고 D3·규칙을 고침)
+- 영향: 결정 전까지 수집기가 죽거나 다시 뜨는 동안 이 PC의 값이 없고 HostMemoryLow·HostSwapHigh가 풀린다(그때 MdCollectorDown P1이 울림). 디스크 입출력·네트워크 값은 없다
+- 미룰 수 있는 시점: 언제든
+
+## U-27 Grafana의 메모리를 볼 길
+
+- 결정이 필요한 이유: Grafana는 이 PC의 Tailscale 주소에서만 듣는다(루프백 리스너 없음). 그 /metrics는 기본으로 켜져 로그인을 묻지 않고, 긁기 대상은 127.0.0.1만 받는다(U8). 2026-12-05 Grafana의 cgroup 메모리 최대치는 상한 512M의 97.8%였다(ADR-047)
+- 추천안: 기본값: grafana.ini [metrics] enabled = false(G2), Grafana는 긁지 않는다. D3에 Grafana의 메모리는 없다
+- 대안: /metrics에 basic auth(암호 파일)를 두고 Tailscale 주소를 설치본에서만 바꾸는 긁기 작업(U8 예외) / 수집기가 grafana.service의 cgroup memory.current도 읽어 올림(수집기가 다른 단위를 읽음) / Grafana의 MemoryMax를 올림(범위 밖)
+- 영향: 결정 전까지 Grafana가 상한에 닿아 강제 종료되면 화면만 끊기고(알림은 vmalert·Alertmanager가 그대로) 미리 보이지 않는다
+- 미룰 수 있는 시점: Grafana가 상한에 걸려 끝나는 일이 생기기 전
 

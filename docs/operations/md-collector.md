@@ -1,7 +1,7 @@
 # 시세 수집기 운영 (md-collector, md-lake)
 
 주인: 준영
-검토일: 2026-11-21
+검토일: 2026-12-05
 
 수집기는 거래소마다 한 프로세스다. 받은 프레임을 모두 레이크의 1단계 파일(열린 파일·세션 파일)에 쓰고, `md-lake seal`이 매시 닫힌 시간을 봉인한다. 계약은 quant-data-platform `docs/crypto/lake-contract.md` §2, 설계는 `.scratch/md-collector/spec.md`(U5b)와 `.scratch/obs-push/spec.md`(U6: 관측·직접 알림, §5)다. 시장을 `conn_id`로 정하는 규칙은 [ADR-019](../adr/ADR-019-market-conn-slots.md)에 있다.
 
@@ -123,10 +123,15 @@ channel = "orderbook.1000"
 | `md_queue_bytes` | venue, conn | `slow_ms` |
 | `md_collector_heartbeat_ts` | venue | `slow_ms`(우선 큐). 값은 쓰기 루프가 1초마다 정한다(아래) |
 | `node_clock_offset_ms` | host | `slow_ms`. `chronyc -c tracking` 5번째 칸 × 1000. 양수 = 시스템 시계가 NTP보다 늦음 |
+| `md_collector_memory_bytes`, `md_collector_memory_max_bytes`, `md_collector_memory_peak_bytes` | venue | `slow_ms`. 자기 단위의 cgroup v2 `memory.current`(파일 캐시 포함), `memory.max`(`max`면 보내지 않음), `memory.peak`(없는 커널이면 보내지 않음). 경로는 `/proc/self/cgroup`의 `0::` 줄(ADR-047) |
+| `md_collector_cpu_seconds_total` | venue | `slow_ms`. `/proc/self/stat`의 utime + stime / USER_HZ(`sysconf(_SC_CLK_TCK)`) |
+| `host_memory_total_bytes`, `host_memory_available_bytes`, `host_swap_total_bytes`, `host_swap_free_bytes` | host | `slow_ms`. `/proc/meminfo`의 `MemTotal`, `MemAvailable`, `SwapTotal`, `SwapFree`(kB × 1024) |
+| `host_load1` | host | `slow_ms`. `/proc/loadavg`의 첫 칸 |
+| `host_cpu_seconds_total` | host, mode | `slow_ms`. `/proc/stat` 첫 줄의 user·system·idle·iowait / USER_HZ(nice·irq·softirq·steal은 보내지 않음) |
 | `lake_seal_lag_hours` | venue | 60 s. 열린 파일이 남은 가장 오래된 닫힌 시간(7일 안)부터 지금 시간까지 |
 | `obs_push_dropped_total`, `obs_push_queue_lines` | service, venue, endpoint | 10 s. 전송 큐가 버린 줄과 남은 줄 |
 
-디스크 하한으로 멈춘 토픽과 연결은 다시 구독할 때까지 요약에서 빠진다. 수집기는 디스크가 며칠 남았는지 계산하지 않는다(vmalert, U20a).
+디스크 하한으로 멈춘 토픽과 연결은 다시 구독할 때까지 요약에서 빠진다. 수집기는 디스크가 며칠 남았는지 계산하지 않는다(vmalert, U20a). 메모리·CPU 값 중 읽지 못한 것은 그 주기에 빠질 뿐이고 수집은 멈추지 않는다. 같은 PC에 수집기가 둘이면 `host` 지표를 둘 다 올린다(같은 값).
 
 ### 5.2 심장박동과 systemd 감시
 
