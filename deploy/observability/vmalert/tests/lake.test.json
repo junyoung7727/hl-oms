@@ -614,6 +614,105 @@
      "exp_alerts": []
     }
    ]
+  },
+  {
+   "interval": "1h",
+   "input_series": [
+    {
+     "series": "lake_l1_built_through_ts{venue=\"bybit\"}",
+     "values": "946684800x40"
+    }
+   ],
+   "alert_rule_test": [
+    {
+     "eval_time": "26h59m",
+     "groupname": "lake-audit",
+     "alertname": "LakeDailyIncomplete",
+     "exp_alerts": []
+    },
+    {
+     "eval_time": "27h1m",
+     "groupname": "lake-audit",
+     "alertname": "LakeDailyIncomplete",
+     "exp_alerts": [
+      {
+       "exp_labels": {
+        "severity": "P2",
+        "venue": "bybit"
+       },
+       "exp_annotations": {
+        "summary": "bybit의 어제(UTC 날짜) 정리본(L1)이 12:00 KST까지 만들어지지 않았다(또는 아카이버가 3일 동안 값을 보내지 않았다). D6 '흐름' 행에서 어느 단계에서 멈췄는지 보고, systemctl status md-archiver@bybit와 journalctl -u md-archiver@bybit로 대기(waiting) 이유나 실패를 찾는다."
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "interval": "1h",
+   "input_series": [
+    {
+     "series": "lake_l1_built_through_ts{venue=\"bybit\"}",
+     "values": "946771200x60"
+    }
+   ],
+   "alert_rule_test": [
+    {
+     "eval_time": "27h1m",
+     "groupname": "lake-audit",
+     "alertname": "LakeDailyIncomplete",
+     "exp_alerts": []
+    },
+    {
+     "eval_time": "50h59m",
+     "groupname": "lake-audit",
+     "alertname": "LakeDailyIncomplete",
+     "exp_alerts": []
+    },
+    {
+     "eval_time": "51h1m",
+     "groupname": "lake-audit",
+     "alertname": "LakeDailyIncomplete",
+     "exp_alerts": [
+      {
+       "exp_labels": {
+        "severity": "P2",
+        "venue": "bybit"
+       },
+       "exp_annotations": {
+        "summary": "bybit의 어제(UTC 날짜) 정리본(L1)이 12:00 KST까지 만들어지지 않았다(또는 아카이버가 3일 동안 값을 보내지 않았다). D6 '흐름' 행에서 어느 단계에서 멈췄는지 보고, systemctl status md-archiver@bybit와 journalctl -u md-archiver@bybit로 대기(waiting) 이유나 실패를 찾는다."
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "interval": "1h",
+   "input_series": [
+    {
+     "series": "lake_disk_free_bytes{venue=\"bybit\"}",
+     "values": "1x10"
+    }
+   ],
+   "alert_rule_test": [
+    {
+     "eval_time": "1h",
+     "groupname": "lake-audit",
+     "alertname": "LakeDailyIncomplete",
+     "exp_alerts": [
+      {
+       "exp_labels": {
+        "severity": "P2",
+        "venue": "bybit"
+       },
+       "exp_annotations": {
+        "summary": "bybit의 어제(UTC 날짜) 정리본(L1)이 12:00 KST까지 만들어지지 않았다(또는 아카이버가 3일 동안 값을 보내지 않았다). D6 '흐름' 행에서 어느 단계에서 멈췄는지 보고, systemctl status md-archiver@bybit와 journalctl -u md-archiver@bybit로 대기(waiting) 이유나 실패를 찾는다."
+       }
+      }
+     ]
+    }
+   ]
   }
  ]
 }

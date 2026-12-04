@@ -35,6 +35,7 @@ pub const ANCHORS: &[&str] = &[
     "crates/watcher/src/runtime.rs",
     "crates/oms-core/src/event.rs",
     "crates/daily-job-alert/src/lib.rs",
+    "crates/md-archiver/src/metrics.rs",
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
