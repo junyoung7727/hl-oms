@@ -13,6 +13,7 @@ use serde_json::json;
 use crate::build::{BuildError, Built, DiskCheck, Settings, build_date, tmp_path};
 use crate::commit::{commit, unmark};
 use crate::input::{DateState, date_state, has_l1, l0_dates};
+use crate::metrics::{Vm, date_lines, push, run_lines};
 use crate::registry;
 use crate::retain::{Retained, retain};
 use crate::table::Table;
@@ -38,6 +39,9 @@ pub struct RunArgs {
     pub disk_floor_bytes: u64,
     pub now_ns: i64,
     pub free: FreeBytes,
+    /// `--vm`: push the content metrics there (ADR-046); `None` pushes
+    /// nothing.
+    pub vm: Option<Vm>,
 }
 
 /// A run that did not finish: the exit code (1 retry later, 2 refused) and why.
@@ -151,6 +155,9 @@ pub fn run(args: &RunArgs) -> Result<RunReport, RunError> {
     }
     remove_tmp(&args.lake, venue.name()).map_err(|e| err(1, e.to_string()))?;
     let mut report = RunReport::default();
+    // A push that is not taken keeps the commit; the run fails at its end
+    // (ADR-046).
+    let mut not_pushed: Vec<String> = Vec::new();
     for d in todo {
         let sealed_bytes = match date_state(fs.as_ref(), venue.name(), &d) {
             Ok(DateState::Sealed(f)) => f.iter().map(|f| f.bytes).sum::<u64>(),
@@ -235,6 +242,15 @@ pub fn run(args: &RunArgs) -> Result<RunReport, RunError> {
                        "rows": built.unattributed_trade_drops}),
             );
         }
+        if let Some(vm) = &args.vm {
+            let pushed = date_lines(venue.name(), &built)
+                .ok_or_else(|| format!("{d} is not a date"))
+                .and_then(|body| push(vm, &body));
+            if let Err(e) = pushed {
+                log(json!({"date": d, "metrics_not_pushed": e}));
+                not_pushed.push(format!("{d}: {e}"));
+            }
+        }
         report.built.push(built);
     }
     if let Some(n) = args.retain_l1_days {
@@ -244,11 +260,37 @@ pub fn run(args: &RunArgs) -> Result<RunReport, RunError> {
             log(json!({"date": r.date, "retained": r.removed, "kept": r.kept_reason}));
         }
     }
+    if let Some(vm) = &args.vm {
+        // Also when nothing was built: the newest date keeps a fresh sample.
+        let newest = dates
+            .iter()
+            .rev()
+            .find(|d| has_l1(fs.as_ref(), venue.name(), d));
+        let body = run_lines(
+            venue.name(),
+            newest.map(String::as_str),
+            report.waiting.len(),
+            args.now_ns,
+        );
+        if let Err(e) = push(vm, &body) {
+            log(json!({"run": "metrics_not_pushed", "error": e}));
+            not_pushed.push(format!("the run's samples: {e}"));
+        }
+    }
     log(
         json!({"run": "done", "built": report.built.len(), "waiting": report.waiting.len(),
-               "peak_rss_kb": peak_rss_kb()}),
+               "metrics_not_pushed": not_pushed.len(), "peak_rss_kb": peak_rss_kb()}),
     );
     drop(lock);
+    if !not_pushed.is_empty() {
+        return Err(err(
+            1,
+            format!(
+                "the dates are committed, but VictoriaMetrics did not take their metrics; --rebuild of those dates pushes them again: {}",
+                not_pushed.join("; ")
+            ),
+        ));
+    }
     Ok(report)
 }
 

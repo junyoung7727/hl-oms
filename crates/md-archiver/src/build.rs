@@ -17,6 +17,7 @@ use crate::input::{
     ConnInfo, ConnKey, DateState, FileKind, InputError, InstrumentsInEffect, L0File, NoteRec,
     Pass1, RecRef, Refusal, Response, Topic, date_state, for_each_record,
 };
+use crate::metrics::TradePx;
 use crate::parquet_out::{FileWriter, WriteError, WriteSettings};
 use crate::registry::{ChannelKind, Venue};
 use crate::rows::{
@@ -121,8 +122,9 @@ pub struct BuiltFile {
     pub rows: u64,
 }
 
-/// What a build wrote: the files in path order, the gap file last.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+/// What a build wrote: the files in path order, the gap file last, and
+/// the facts of the date's content (ADR-046).
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Built {
     pub date: String,
     pub files: Vec<BuiltFile>,
@@ -131,7 +133,21 @@ pub struct Built {
     pub unattributed_trade_drops: u64,
     /// The L0 bytes of the date (for the disk check of spec R7).
     pub l0_bytes: u64,
+    /// The on-disk bytes of the date's L0 files by channel (session files
+    /// under `_session`).
+    pub l0_bytes_by_channel: BTreeMap<String, u64>,
+    /// Trade rows of the date dropped by de-duplication (the only table
+    /// with one).
+    pub trade_dup_rows: u64,
+    /// Book rows of the date after which the replayed book had best bid
+    /// ≥ best ask.
+    pub crossed_book_rows: u64,
+    /// The date's trade prices per (market, symbol) of a trade channel.
+    pub trade_px: BTreeMap<(String, String), TradePx>,
 }
+
+/// The `channel` of a session file in [`Built::l0_bytes_by_channel`].
+pub const SESSION_CHANNEL: &str = "_session";
 
 pub fn tmp_path(path: &str) -> String {
     format!("{path}.tmp")
@@ -597,6 +613,10 @@ struct TopicOut {
     ticker: Vec<TickerRow>,
     gaps: Vec<GapRow>,
     unattributed_drops: u64,
+    /// Trade rows of the date dropped by de-duplication.
+    dup_rows: u64,
+    /// Book rows of the date after which the book was crossed.
+    crossed: u64,
 }
 
 /// Per connection: sequence tracking (spec D4, R8).
@@ -815,6 +835,7 @@ impl<'c, 'a> BookReplay<'c, 'a> {
         }
         s.had_snapshot = true;
         s.run = u.update_id.map(|id| (id, t)).or(Some((i64::MIN, t)));
+        let mut applied = true;
         match self.followed.clone() {
             None => self.start_book(c, u, &row),
             Some(f) if &f == c => self.start_book(c, u, &row),
@@ -835,12 +856,28 @@ impl<'c, 'a> BookReplay<'c, 'a> {
                     self.start_book(c, u, &row);
                 } else if fi.last_ns < t {
                     self.start_book(c, u, &row);
+                } else {
+                    applied = false;
                 }
             }
         }
         if emit {
+            if applied {
+                self.count_crossed();
+            }
             let k = self.bucket(t);
             self.out.book.entry(k).or_default().push(row);
+        }
+    }
+
+    /// Counts a row of the date after which the book has best bid ≥ best
+    /// ask (one exponent per book, R9).
+    fn count_crossed(&mut self) {
+        let Some(b) = &self.book else { return };
+        if let (Some(bid), Some(ask)) = (b.ob.best_bid(), b.ob.best_ask()) {
+            if bid.px >= ask.px {
+                self.out.crossed += 1;
+            }
         }
     }
 
@@ -887,6 +924,7 @@ impl<'c, 'a> BookReplay<'c, 'a> {
                 self.book = None;
             }
         }
+        let mut applied = false;
         if !broke && run.is_some() && self.followed.as_ref() == Some(c) {
             if let Some(b) = &mut self.book {
                 if (b.last.px_exp, b.last.qty_exp) != (row.px_exp, row.qty_exp) {
@@ -895,8 +933,12 @@ impl<'c, 'a> BookReplay<'c, 'a> {
                 } else {
                     b.ob.apply_delta(u);
                     b.last = row.clone();
+                    applied = true;
                 }
             }
+        }
+        if emit && applied {
+            self.count_crossed();
         }
         if emit {
             let k = self.bucket(t);
@@ -1169,6 +1211,7 @@ fn replay_trades(
             "to_conn_id": to.conn_id,
         }));
     }
+    out.dup_rows = drop_rows.len() as u64;
     let rows = std::mem::take(&mut out.trade);
     out.trade = rows
         .into_iter()
@@ -1281,6 +1324,15 @@ impl Out<'_> {
     }
 }
 
+/// The content facts of a date, summed over its topics (ADR-046).
+#[derive(Default)]
+struct Facts {
+    unattributed: u64,
+    dup_rows: u64,
+    crossed: u64,
+    trade_px: BTreeMap<(String, String), TradePx>,
+}
+
 /// Writes the rows of one topic to the open files of its channel.
 fn write_topic(
     out: &mut Out,
@@ -1289,9 +1341,22 @@ fn write_topic(
     topic: &Topic,
     t: &mut TopicOut,
     gaps: &mut Vec<GapRow>,
-    unattributed: &mut u64,
+    facts: &mut Facts,
 ) -> Result<(), BuildError> {
-    *unattributed += t.unattributed_drops;
+    facts.unattributed += t.unattributed_drops;
+    facts.dup_rows += t.dup_rows;
+    facts.crossed += t.crossed;
+    if ctx.venue.channel_kind(&topic.channel) == Some(ChannelKind::Trade) {
+        let px = t
+            .trade
+            .iter()
+            .map(|r| r.px as f64 * 10f64.powi(r.px_exp as i32))
+            .collect();
+        facts.trade_px.insert(
+            (topic.market.clone(), topic.symbol.clone()),
+            TradePx::of(px),
+        );
+    }
     gaps.append(&mut t.gaps);
     let small = settings.small_channels.contains(&topic.channel);
     let name = |h: usize| {
@@ -1409,7 +1474,7 @@ pub fn build_date(
         open: BTreeMap::new(),
         done: Vec::new(),
     };
-    let mut unattributed = 0;
+    let mut facts = Facts::default();
     let mut group: Option<(String, String)> = None;
     let order: Vec<&Topic> = topics
         .iter()
@@ -1455,7 +1520,7 @@ pub fn build_date(
                 topic,
                 &mut t,
                 &mut gaps,
-                &mut unattributed,
+                &mut facts,
             )?;
         }
     }
@@ -1535,6 +1600,13 @@ pub fn build_date(
     out.open.insert(path.clone(), (w, 0, None, None));
     out.push(Table::Gap, path, "", "", &gaps, |_| None)?;
     out.close_all()?;
+    let mut l0_bytes_by_channel: BTreeMap<String, u64> = BTreeMap::new();
+    for f in &cur {
+        let c = f
+            .topic()
+            .map_or_else(|| SESSION_CHANNEL.to_string(), |t| t.channel);
+        *l0_bytes_by_channel.entry(c).or_default() += f.bytes;
+    }
     let mut done = out.done;
     let gap_at = done.iter().position(|f| f.table == Table::Gap);
     let gap_file = gap_at.map(|i| done.remove(i));
@@ -1544,7 +1616,11 @@ pub fn build_date(
         date: d.to_string(),
         files: done,
         gap_rows_by_kind: by_kind,
-        unattributed_trade_drops: unattributed,
+        unattributed_trade_drops: facts.unattributed,
         l0_bytes: cur.iter().map(|f| f.bytes).sum(),
+        l0_bytes_by_channel,
+        trade_dup_rows: facts.dup_rows,
+        crossed_book_rows: facts.crossed,
+        trade_px: facts.trade_px,
     })
 }

@@ -5,6 +5,7 @@
 //! md-archiver run --lake DIR --venue V [--small-channels publicTrade,tickers]
 //!     [--rebuild YYYY-MM-DD..YYYY-MM-DD] [--retain-l1-days N]
 //!     [--disk-floor-bytes B] [--threads N] [--now-ns N]
+//!     [--vm 127.0.0.1:<port>]
 //! md-archiver version
 //! ```
 //!
@@ -13,12 +14,19 @@
 //! day-sealed), 2 a refusal (unknown venue, bad arguments, a newer contract,
 //! layout `by_connection`); a refused run writes nothing.
 //!
-//! `--now-ns` replaces the wall clock for retention; a value in the future is
-//! refused unless `MD_ARCHIVER_TEST_ALLOW_FUTURE_NOW=1`.
+//! `--now-ns` replaces the wall clock for retention and the end-of-run
+//! metrics; a value in the future is refused unless
+//! `MD_ARCHIVER_TEST_ALLOW_FUTURE_NOW=1`.
+//!
+//! `--vm` pushes the content metrics of each committed date and of the run
+//! to that loopback VictoriaMetrics (ADR-046); another address is refused.
+//! A push that is not taken leaves the commit and ends the run with exit
+//! code 1 after all dates.
 
 use std::path::PathBuf;
 
 use md_archiver::build::Settings;
+use md_archiver::metrics::Vm;
 use md_archiver::run::{RunArgs, run, statvfs_free};
 
 /// Design 9.4: below 20 GB free, the lake is in trouble.
@@ -33,7 +41,7 @@ fn arg(args: &[String], name: &str) -> Option<String> {
 
 fn usage() -> i32 {
     eprintln!(
-        "usage:\n  md-archiver run --lake DIR --venue V [--small-channels a,b] [--rebuild FROM..TO] [--retain-l1-days N] [--disk-floor-bytes B] [--threads N] [--now-ns N]\n  md-archiver version"
+        "usage:\n  md-archiver run --lake DIR --venue V [--small-channels a,b] [--rebuild FROM..TO] [--retain-l1-days N] [--disk-floor-bytes B] [--threads N] [--now-ns N] [--vm 127.0.0.1:<port>]\n  md-archiver version"
     );
     2
 }
@@ -45,7 +53,7 @@ fn wall_ns() -> i64 {
         .unwrap_or(0)
 }
 
-const KNOWN: [&str; 8] = [
+const KNOWN: [&str; 9] = [
     "--lake",
     "--venue",
     "--small-channels",
@@ -54,6 +62,7 @@ const KNOWN: [&str; 8] = [
     "--disk-floor-bytes",
     "--threads",
     "--now-ns",
+    "--vm",
 ];
 
 fn main_run(args: &[String]) -> i32 {
@@ -106,6 +115,14 @@ fn main_run(args: &[String]) -> i32 {
             }
         },
     };
+    let vm = match arg(args, "--vm").map(|v| Vm::parse(&v)) {
+        None => None,
+        Some(Ok(vm)) => Some(vm),
+        Some(Err(e)) => {
+            eprintln!("{e}");
+            return usage();
+        }
+    };
     let mut settings = Settings::default();
     if let Some(c) = arg(args, "--small-channels") {
         settings.small_channels = c
@@ -126,6 +143,7 @@ fn main_run(args: &[String]) -> i32 {
         disk_floor_bytes: floor.map_or(DEFAULT_DISK_FLOOR, |f| f as u64),
         now_ns: now.unwrap_or_else(wall_ns),
         free: statvfs_free(),
+        vm,
     };
     match run(&args) {
         Ok(_) => 0,

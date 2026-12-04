@@ -24,5 +24,6 @@ workspace = true
 
 [dev-dependencies]
 hex = "0.4.3"
+http-fake = { path = "../http-fake" }
 sha2 = "0.11.0"
 zstd = "0.13.5"

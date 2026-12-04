@@ -1,0 +1,453 @@
+//! The content metrics of each built date and of the run (ADR-046), pushed
+//! to a loopback fake VictoriaMetrics.
+
+mod common;
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::Arc;
+use std::time::Duration;
+
+use common::lake::golden_lake;
+use common::synth::{SEC_NS, Synth, book_frame, ws};
+use http_fake::{Answer, FakeHttp, dead_addr};
+use md_archiver::build::Settings;
+use md_archiver::commit::{gap_path, l1_files};
+use md_archiver::metrics::{IMPORT_PATH, Retry, Vm};
+use md_archiver::run::{RunArgs, run};
+use md_lake::time::date_start;
+use serde_json::json;
+
+const NOW: i64 = 1_767_999_000_000_000_000;
+const NOW_MS: i64 = 1_767_999_000_000;
+
+/// Two attempts close together: the failure tests stay short.
+const QUICK: Retry = Retry {
+    attempts: 2,
+    pause: Duration::from_millis(10),
+    per_try: Duration::from_secs(2),
+    total: Duration::from_secs(5),
+};
+
+fn args(lake: &Path, vm: Option<SocketAddr>) -> RunArgs {
+    RunArgs {
+        lake: lake.to_path_buf(),
+        venue: "bybit".into(),
+        settings: Settings::default(),
+        rebuild: None,
+        retain_l1_days: None,
+        disk_floor_bytes: 1,
+        now_ns: NOW,
+        free: Arc::new(|_: &Path| Ok(u64::MAX / 2)),
+        vm: vm.map(|addr| Vm { addr, retry: QUICK }),
+    }
+}
+
+fn vm_ok() -> FakeHttp {
+    FakeHttp::start(Answer::Reply(204, String::new()))
+}
+
+/// One sample line: name, labels, value, timestamp (ms).
+#[derive(Debug, Clone, PartialEq)]
+struct Sample {
+    name: String,
+    labels: BTreeMap<String, String>,
+    value: f64,
+    ms: i64,
+}
+
+/// The text-format lines of a body (label values without escapes).
+fn parse(body: &str) -> Vec<Sample> {
+    body.lines()
+        .map(|l| {
+            let (name, rest) = l.split_once('{').expect("labels");
+            let (labels, rest) = rest.split_once("} ").expect("end of labels");
+            let (v, ms) = rest.split_once(' ').expect("value and time");
+            Sample {
+                name: name.to_string(),
+                labels: labels
+                    .split(',')
+                    .map(|kv| {
+                        let (k, v) = kv.split_once('=').expect("k=v");
+                        (k.to_string(), v.trim_matches('"').to_string())
+                    })
+                    .collect(),
+                value: v.parse().expect("value"),
+                ms: ms.parse().expect("ms"),
+            }
+        })
+        .collect()
+}
+
+/// The batches the fake took, each request checked as an import.
+fn batches(vm: &FakeHttp) -> Vec<Vec<Sample>> {
+    vm.requests()
+        .iter()
+        .map(|r| {
+            assert_eq!(r.method, "POST");
+            assert_eq!(r.path(), IMPORT_PATH);
+            assert_eq!(r.header("content-type"), Some("text/plain"));
+            parse(&r.body_str())
+        })
+        .collect()
+}
+
+/// The value of the one sample `name` with `labels` (besides `venue`).
+fn value(s: &[Sample], name: &str, labels: &[(&str, &str)]) -> f64 {
+    let want: BTreeMap<String, String> = std::iter::once(("venue", "bybit"))
+        .chain(labels.iter().copied())
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect();
+    let found: Vec<&Sample> = s
+        .iter()
+        .filter(|x| x.name == name && x.labels == want)
+        .collect();
+    assert_eq!(found.len(), 1, "{name} {labels:?} in {s:#?}");
+    found[0].value
+}
+
+fn names(s: &[Sample]) -> Vec<&str> {
+    let mut n: Vec<&str> = s.iter().map(|x| x.name.as_str()).collect();
+    n.sort_unstable();
+    n.dedup();
+    n
+}
+
+const D: &str = "2026-02-02";
+/// 2026-02-03T00:00:00Z − 1 ms.
+const D_END_MS: i64 = 1_770_076_799_999;
+const S: i64 = 1_770_000_000_000_000_000;
+
+fn t0() -> i64 {
+    date_start(D).expect("date")
+}
+
+/// A trade frame of BTCUSDT with one price per id (tick 0.10).
+fn trades(t: i64, ids: &[(&str, &str)]) -> Vec<u8> {
+    let data: Vec<_> = ids
+        .iter()
+        .map(|(id, p)| {
+            json!({"T": t / 1_000_000 - 2, "s": "BTCUSDT", "S": "Buy", "v": "0.001", "p": p,
+                   "L": "PlusTick", "i": id, "BT": false, "seq": 7})
+        })
+        .collect();
+    json!({"topic": "publicTrade.BTCUSDT", "type": "snapshot", "ts": t / 1_000_000, "data": data})
+        .to_string()
+        .into_bytes()
+}
+
+/// One date: trades on two connections (two repeated, dropped), and a book
+/// that is crossed after two of the four rows of its followed connection.
+fn fixture(lake: &Path) {
+    let mut s = Synth::default();
+    s.instruments(S, t0() + 100_000_000);
+    let at = |k: i64| t0() + k * SEC_NS;
+    let mut recs = vec![
+        ws(at(1), 1, 1, trades(at(1), &[("t1", "41900.0")])),
+        ws(at(2), 1, 2, trades(at(2), &[("t2", "42000.0")])),
+        ws(at(3), 1, 3, trades(at(3), &[("t3", "42100.0")])),
+        ws(at(4), 1, 4, trades(at(4), &[("t4", "42000.0")])),
+        ws(at(5), 1, 5, trades(at(5), &[("t5", "42050.0")])),
+    ];
+    // Connection 2 opens at 00:00:03.5 and repeats t3 and t4 (later).
+    recs.push(ws(
+        at(3) + 500_000_000,
+        2,
+        1,
+        trades(at(3), &[("t3", "42100.0")]),
+    ));
+    recs.push(ws(
+        at(4) + 500_000_000,
+        2,
+        2,
+        trades(at(4), &[("t4", "42000.0"), ("t6", "42200.0")]),
+    ));
+    recs.sort_by_key(|r| (r.recv_ns, r.conn_id));
+    s.topic("publicTrade", S, recs);
+    let book = vec![
+        ws(
+            at(10),
+            1,
+            1,
+            book_frame("snapshot", at(10), 1, &[(4200, 1000)], &[(4201, 1000)]),
+        ),
+        // Bid 420.2 over ask 420.1: crossed.
+        ws(
+            at(20),
+            1,
+            2,
+            book_frame("delta", at(20), 2, &[(4202, 1000)], &[]),
+        ),
+        // Connection 2 has no snapshot: its row does not change the book,
+        // which stays crossed, and is not counted again.
+        ws(
+            at(25),
+            2,
+            3,
+            book_frame("delta", at(25), 9, &[(4100, 1000)], &[]),
+        ),
+        // Ask 420.1 gone, 420.3 best: not crossed.
+        ws(
+            at(30),
+            1,
+            3,
+            book_frame("delta", at(30), 3, &[], &[(4201, 0), (4203, 1000)]),
+        ),
+        // Ask 420.2 = bid 420.2: crossed.
+        ws(
+            at(40),
+            1,
+            4,
+            book_frame("delta", at(40), 4, &[], &[(4202, 500)]),
+        ),
+    ];
+    s.topic("orderbook.50", S, book);
+    s.write(lake);
+}
+
+/// On-disk bytes of the L0 files of `d`, by channel (`_session` for
+/// session files).
+fn l0_bytes(lake: &Path, d: &str) -> BTreeMap<String, f64> {
+    fn walk(p: &Path, out: &mut Vec<PathBuf>) {
+        for e in fs::read_dir(p).expect("read_dir") {
+            let p = e.expect("entry").path();
+            if p.is_dir() {
+                walk(&p, out);
+            } else if p.to_string_lossy().ends_with(".qraw.zst") {
+                out.push(p);
+            }
+        }
+    }
+    let mut files = Vec::new();
+    walk(&lake.join("crypto/l0/venue=bybit"), &mut files);
+    let mut out = BTreeMap::new();
+    for f in files {
+        let s = f.to_string_lossy().to_string();
+        if !s.contains(&format!("/date={d}/")) {
+            continue;
+        }
+        let channel = s
+            .split('/')
+            .find_map(|p| p.strip_prefix("channel="))
+            .unwrap_or("_session")
+            .to_string();
+        *out.entry(channel).or_insert(0.0) += fs::metadata(&f).expect("meta").len() as f64;
+    }
+    out
+}
+
+#[test]
+fn a_built_date_is_pushed_at_its_end_with_its_content() {
+    let dir = common::test_dir("metrics_fixture");
+    fixture(&dir);
+    let vm = vm_ok();
+    let r = run(&args(&dir, Some(vm.addr()))).expect("run");
+    assert_eq!(r.built.len(), 1);
+    let b = batches(&vm);
+    assert_eq!(b.len(), 2, "the date, then the run");
+    let day = &b[0];
+    assert!(day.iter().all(|s| s.ms == D_END_MS), "end of the date");
+    assert_eq!(
+        names(day),
+        [
+            "lake_l0_date_bytes",
+            "lake_l1_crossed_book_rows",
+            "lake_l1_dup_rows",
+            "lake_l1_gap_rows",
+            "lake_l1_rows",
+            "lake_l1_trade_px_range_bp",
+            "lake_l1_trades",
+            "lake_l1_unattributed_trade_drops",
+        ]
+    );
+    // Rows per table, as read back from the committed files.
+    let mut rows: BTreeMap<String, f64> = BTreeMap::new();
+    let mut kinds: BTreeMap<String, f64> = BTreeMap::new();
+    for p in l1_files(&dir, "bybit", D).expect("files") {
+        let table = p.split('/').nth(2).expect("table").to_string();
+        let read = common::read_rows(&dir.join(&p));
+        *rows.entry(table.clone()).or_default() += read.len() as f64;
+        if table == "gap" {
+            for g in read {
+                *kinds
+                    .entry(g["kind"].as_str().expect("kind").to_string())
+                    .or_default() += 1.0;
+            }
+        }
+    }
+    for t in ["book_msg", "trade", "ticker", "gap", "instrument"] {
+        let want = rows.get(t).copied().unwrap_or(0.0);
+        assert_eq!(value(day, "lake_l1_rows", &[("table", t)]), want, "{t}");
+    }
+    assert_eq!(rows["trade"], 6.0);
+    assert_eq!(rows["book_msg"], 5.0);
+    // Every kind of the contract, 0 included.
+    let gap_kinds: Vec<&Sample> = day
+        .iter()
+        .filter(|s| s.name == "lake_l1_gap_rows")
+        .collect();
+    assert_eq!(gap_kinds.len(), 11);
+    for s in gap_kinds {
+        let k = &s.labels["kind"];
+        assert_eq!(s.value, kinds.get(k).copied().unwrap_or(0.0), "{k}");
+    }
+    assert_eq!(value(day, "lake_l1_gap_rows", &[("kind", "handover")]), 1.0);
+    assert_eq!(
+        value(day, "lake_l1_gap_rows", &[("kind", "parse_error")]),
+        0.0
+    );
+    // Two trade rows repeated by connection 2, dropped.
+    assert_eq!(value(day, "lake_l1_dup_rows", &[("table", "trade")]), 2.0);
+    for t in ["book_msg", "ticker", "gap", "instrument"] {
+        assert_eq!(value(day, "lake_l1_dup_rows", &[("table", t)]), 0.0, "{t}");
+    }
+    assert_eq!(value(day, "lake_l1_unattributed_trade_drops", &[]), 0.0);
+    let bytes = l0_bytes(&dir, D);
+    assert_eq!(
+        bytes.keys().collect::<Vec<_>>(),
+        ["instruments", "orderbook.50", "publicTrade"]
+    );
+    for (c, n) in &bytes {
+        assert_eq!(
+            value(day, "lake_l0_date_bytes", &[("channel", c)]),
+            *n,
+            "{c}"
+        );
+    }
+    assert_eq!(
+        day.iter()
+            .filter(|s| s.name == "lake_l0_date_bytes")
+            .count(),
+        bytes.len()
+    );
+    // 41900 42000 42000 42050 42100 42200: median 42025, range 300.
+    let sym = [("market", "linear"), ("symbol", "BTCUSDT")];
+    assert_eq!(value(day, "lake_l1_trades", &sym), 6.0);
+    let range = value(day, "lake_l1_trade_px_range_bp", &sym);
+    assert!((range - 300.0 / 42025.0 * 10_000.0).abs() < 1e-9, "{range}");
+    assert_eq!(value(day, "lake_l1_crossed_book_rows", &[]), 2.0);
+    // The run: built through the end of D, nothing waiting, at its time.
+    let end = &b[1];
+    assert!(end.iter().all(|s| s.ms == NOW_MS));
+    assert_eq!(
+        names(end),
+        ["lake_archiver_waiting_dates", "lake_l1_built_through_ts"]
+    );
+    assert_eq!(
+        value(end, "lake_l1_built_through_ts", &[]),
+        (D_END_MS + 1) as f64 / 1000.0
+    );
+    assert_eq!(value(end, "lake_archiver_waiting_dates", &[]), 0.0);
+}
+
+/// 2026-01-01, 2026-01-02 and 2026-01-05 end at these ms.
+const GOLDEN_ENDS: [i64; 3] = [1_767_311_999_999, 1_767_398_399_999, 1_767_657_599_999];
+
+#[test]
+fn each_golden_date_then_the_run_and_a_rebuild_pushes_the_same() {
+    let dir = common::test_dir("metrics_golden");
+    golden_lake(&dir);
+    let vm = vm_ok();
+    let r = run(&args(&dir, Some(vm.addr()))).expect("run");
+    let first = batches(&vm);
+    assert_eq!(first.len(), 4, "three dates, then the run");
+    for ((batch, end), built) in first.iter().zip(GOLDEN_ENDS).zip(&r.built) {
+        assert!(batch.iter().all(|s| s.ms == end), "{}", built.date);
+        let mut rows: BTreeMap<&str, u64> = BTreeMap::new();
+        for f in &built.files {
+            *rows.entry(f.table.name()).or_default() += f.rows;
+        }
+        for (t, n) in rows {
+            assert_eq!(value(batch, "lake_l1_rows", &[("table", t)]), n as f64);
+        }
+    }
+    assert_eq!(
+        value(&first[3], "lake_l1_built_through_ts", &[]),
+        1_767_657_600.0,
+        "2026-01-06T00:00:00Z"
+    );
+    // A rebuild pushes the same samples (the same timestamps).
+    let again = vm_ok();
+    let mut a = args(&dir, Some(again.addr()));
+    a.rebuild = Some(("2026-01-01".into(), "2026-01-05".into()));
+    run(&a).expect("rebuild");
+    assert_eq!(batches(&again), first);
+    // A run with nothing to build still pushes the run's samples.
+    let idle = vm_ok();
+    let r = run(&args(&dir, Some(idle.addr()))).expect("idle run");
+    assert!(r.built.is_empty());
+    assert_eq!(batches(&idle), [first[3].clone()]);
+}
+
+#[test]
+fn a_push_not_taken_keeps_the_commits_and_fails_the_run() {
+    let dir = common::test_dir("metrics_refused");
+    golden_lake(&dir);
+    let refusing = FakeHttp::start(Answer::Reply(500, "{}".into()));
+    let e = run(&args(&dir, Some(refusing.addr()))).expect_err("not taken");
+    assert_eq!(e.code, 1);
+    assert!(e.message.contains("VictoriaMetrics"), "{}", e.message);
+    assert!(e.message.contains("2026-01-05"), "{}", e.message);
+    // Every date was still built and committed, and each batch tried twice.
+    for d in ["2026-01-01", "2026-01-02", "2026-01-05"] {
+        assert!(dir.join(gap_path("bybit", d)).exists(), "{d}");
+    }
+    assert_eq!(refusing.requests().len(), 2 * 4);
+    // Nothing listening: the same.
+    let idle = run(&args(&dir, Some(dead_addr()))).expect_err("down");
+    assert_eq!(idle.code, 1);
+    // A rebuild pushes what a run that was taken pushes.
+    let clean = common::test_dir("metrics_clean");
+    golden_lake(&clean);
+    let vm = vm_ok();
+    run(&args(&clean, Some(vm.addr()))).expect("clean run");
+    let again = vm_ok();
+    let mut a = args(&dir, Some(again.addr()));
+    a.rebuild = Some(("2026-01-01".into(), "2026-01-05".into()));
+    run(&a).expect("rebuild");
+    assert_eq!(batches(&again), batches(&vm));
+}
+
+#[test]
+fn without_vm_nothing_is_pushed() {
+    let dir = common::test_dir("metrics_none");
+    golden_lake(&dir);
+    let vm = vm_ok();
+    let r = run(&args(&dir, None)).expect("run");
+    assert_eq!(r.built.len(), 3);
+    assert!(vm.requests().is_empty());
+}
+
+fn cli(lake: &Path, extra: &[&str]) -> i32 {
+    let mut c = Command::new(env!("CARGO_BIN_EXE_md-archiver"));
+    c.arg("run")
+        .arg("--lake")
+        .arg(lake)
+        .args(["--venue", "bybit", "--disk-floor-bytes", "1"])
+        .args(extra);
+    c.output().expect("run").status.code().expect("code")
+}
+
+#[test]
+fn the_cli_pushes_to_a_loopback_vm_only() {
+    let dir = common::test_dir("metrics_cli");
+    golden_lake(&dir);
+    for bad in ["10.0.0.1:8428", "localhost:8428", "127.0.0.1"] {
+        assert_eq!(cli(&dir, &["--vm", bad]), 2, "{bad}");
+    }
+    assert!(
+        !dir.join("crypto/l1").exists(),
+        "a refused run writes nothing"
+    );
+    let vm = vm_ok();
+    let addr = vm.addr().to_string();
+    assert_eq!(cli(&dir, &["--vm", &addr, "--now-ns", &NOW.to_string()]), 0);
+    let b = batches(&vm);
+    assert_eq!(b.len(), 4);
+    assert!(b[3].iter().all(|s| s.ms == NOW_MS));
+    assert_eq!(cli(&dir, &[]), 0, "no --vm: nothing to push");
+    assert_eq!(vm.requests().len(), 4);
+}

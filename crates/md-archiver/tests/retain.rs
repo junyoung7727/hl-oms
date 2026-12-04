@@ -25,6 +25,7 @@ fn args(lake: &Path, retain: Option<i64>) -> RunArgs {
         disk_floor_bytes: 1,
         now_ns: date_start("2026-01-20").expect("date") + 3_600_000_000_000,
         free: Arc::new(|_: &Path| Ok(u64::MAX / 2)),
+        vm: None,
     }
 }
 
