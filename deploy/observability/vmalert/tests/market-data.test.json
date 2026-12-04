@@ -946,19 +946,19 @@
    "input_series": [
     {
      "series": "md_bytes{venue=\"bybit\",market=\"linear\",channel=\"orderbook.50\",conn=\"1\"}",
-     "values": "0+1000x60"
+     "values": "_ 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000"
     },
     {
      "series": "md_msgs{venue=\"bybit\",market=\"linear\",channel=\"orderbook.50\",conn=\"1\"}",
-     "values": "0+10x60"
+     "values": "_ 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30"
     },
     {
      "series": "md_bytes{venue=\"bybit\",market=\"linear\",channel=\"orderbook.50\",conn=\"2\"}",
-     "values": "0+6000x60"
+     "values": "_ 30000x59"
     },
     {
      "series": "md_msgs{venue=\"bybit\",market=\"linear\",channel=\"orderbook.50\",conn=\"2\"}",
-     "values": "0+30x60"
+     "values": "_ 60x59"
     }
    ],
    "metricsql_expr_test": [
@@ -968,7 +968,7 @@
      "exp_samples": [
       {
        "labels": "md_bytes_per_msg{venue=\"bybit\",market=\"linear\",channel=\"orderbook.50\"}",
-       "value": 175
+       "value": 437.5
       }
      ]
     },
@@ -978,7 +978,7 @@
      "exp_samples": [
       {
        "labels": "md_bytes_per_msg:median7d{venue=\"bybit\",market=\"linear\",channel=\"orderbook.50\"}",
-       "value": 175
+       "value": 437.5
       }
      ]
     }

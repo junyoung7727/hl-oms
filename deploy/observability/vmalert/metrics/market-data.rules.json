@@ -129,7 +129,7 @@
       "rules": [
         {
           "record": "md_bytes_per_msg",
-          "expr": "sum by (venue, market, channel) (rate(md_bytes[5m])) / sum by (venue, market, channel) (rate(md_msgs[5m]))"
+          "expr": "sum by (venue, market, channel) (sum_over_time(md_bytes[5m])) / sum by (venue, market, channel) (sum_over_time(md_msgs[5m]))"
         },
         {
           "record": "md_bytes_per_msg:median7d",

@@ -312,7 +312,7 @@ chrony가 시작한 뒤 첫 세 번의 갱신에서만 1초가 넘는 차이를 
 | `MdObsPushDropping` | P2 | 10분에 수집기의 `obs_push_dropped_total{service="md-collector"}`이 늘었음(프로젝터의 것은 `ProjectorObsPushDropping`) | 수집기가 VM·VL로 보내지 못한 줄을 버리고 있다(설계 §8.3 "VM/VL 쓰기 실패") | 두 저장소가 살아 있는지 본다 |
 | `ClockOffsetHigh` | P2 | 시계 오프셋 절댓값 > 5 ms, 5분 지속 | 그 구간의 수신 지연과 선후 분석을 믿을 수 없다 | `chronyc tracking`(§6) |
 
-같은 파일의 그룹 `market-data-baseline`(5분, 판단(모델 아님))은 알림이 아니라 기준선 기록 규칙 셋이다(ADR-046): `md_bytes_per_msg` = `sum by (venue, market, channel) (rate(md_bytes[5m])) / sum by (venue, market, channel) (rate(md_msgs[5m]))`(메시지 하나의 평균 바이트), `md_bytes_per_msg:median7d` = `quantile_over_time(0.5, md_bytes_per_msg[7d])`, `md_spread_bp:median1d` = `quantile_over_time(0.5, md_spread_bp[1d])`(종목마다 하루 스프레드 중앙값). D2·D5가 그린다(§12.4, §12.10). 기록 규칙도 `vmalert-tool` 시험이 있다(`metricsql_expr_test`).
+같은 파일의 그룹 `market-data-baseline`(5분, 판단(모델 아님))은 알림이 아니라 기준선 기록 규칙 셋이다(ADR-046): `md_bytes_per_msg` = `sum by (venue, market, channel) (sum_over_time(md_bytes[5m])) / sum by (venue, market, channel) (sum_over_time(md_msgs[5m]))`(메시지 하나의 평균 바이트; `md_msgs`·`md_bytes`는 내보낼 때마다 0으로 되돌리는 주기별 값이라 `rate()`를 쓰면 틀린다), `md_bytes_per_msg:median7d` = `quantile_over_time(0.5, md_bytes_per_msg[7d])`, `md_spread_bp:median1d` = `quantile_over_time(0.5, md_spread_bp[1d])`(종목마다 하루 스프레드 중앙값). D2·D5가 그린다(§12.4, §12.10). 기록 규칙도 `vmalert-tool` 시험이 있다(`metricsql_expr_test`).
 
 **레이크** (`lake.rules.json`)
 
@@ -535,7 +535,7 @@ sudo -u hlobs /opt/grafana/bin/grafana cli --homepath /opt/grafana --pluginsDir 
 | 호가가 가장 오래 안 들어온 종목 20개 | 표: `topk(20, max by (venue, market, symbol, channel) (md_last_msg_age_s{channel=~"orderbook.*"}))`(초). 60초를 넘은 행이 멈춘 주제다. 채널은 `MdTopicsStale`의 것만(G8이 같음을 확인): 모든 채널을 넣으면 조용한 종목의 거래 채널(늘 60초를 넘김)이 20행을 채워 멈춘 호가가 밀려날 수 있다(리뷰 2, 종목이 수백 개일 때, 판단(모델 아님)) | `MdTopicsStale`의 원인 종목 |
 | 가장 늦게 도착하는 종목 20개 | 표: `topk(20, max by (venue, market, symbol, channel) (md_recv_lag_ms{quantile="0.99"}))` | `MdRecvLagHigh`의 원인 종목 |
 | 10분 동안 데이터가 빠진 종목 | 표: `topk(20, increase(md_gaps_total[10m]) > 0)`. 공백이 없으면 비어 있다 | `MdGapsHigh`의 원인 종목 |
-| 메시지 하나의 평균 크기 (시장·채널별) | 실선 `sum by (venue, market, channel) (rate(md_bytes[5m])) / sum by (…) (rate(md_msgs[5m]))`, 점선 기록 규칙 `md_bytes_per_msg:median7d`(지난 7일 중앙값, §9). 메시지 수가 그대로인데 실선이 뛰거나 떨어지면 거래소가 형식을 바꿨을 수 있다(다음 날 D6의 `parse_error`). 7일은 판단(모델 아님)이고 처음 7일은 중앙값이 모자란다(ADR-046) | 없음 |
+| 메시지 하나의 평균 크기 (시장·채널별) | 실선 `sum by (venue, market, channel) (sum_over_time(md_bytes[5m])) / sum by (…) (sum_over_time(md_msgs[5m]))`, 점선 기록 규칙 `md_bytes_per_msg:median7d`(지난 7일 중앙값, §9). 메시지 수가 그대로인데 실선이 뛰거나 떨어지면 거래소가 형식을 바꿨을 수 있다(다음 날 D6의 `parse_error`). 7일은 판단(모델 아님)이고 처음 7일은 중앙값이 모자란다(ADR-046) | 없음 |
 
 - 표는 지금 값만 보인다(순간 질의). 몇 분 전에 나빴던 종목은 사라질 수 있다. 범위 질의의 `topk`는 단계마다 상위 20이라 시간 범위 전체로는 더 많은 종목을 그리므로 쓰지 않는다. 순간과 범위를 함께 켜도 Grafana는 둘 다 돌리므로 실패다(G11).
 - D2의 공백·재연결·멈춘 주제 패널은 그 알림의 식을, 호가 주제 경과 표는 `MdTopicsStale`의 채널을 따라간다. 그 알림을 고치면 패널도 고친다(G8).
