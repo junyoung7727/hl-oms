@@ -16,7 +16,7 @@ use common::synth::{SEC_NS, Synth, book_frame, ws};
 use http_fake::{Answer, FakeHttp, dead_addr};
 use md_archiver::build::Settings;
 use md_archiver::commit::{gap_path, l1_files};
-use md_archiver::metrics::{IMPORT_PATH, Retry, Vm};
+use md_archiver::metrics::{IMPORT_PATH, Retry, Vm, pending_path, read_pending, write_pending};
 use md_archiver::run::{RunArgs, run};
 use md_lake::time::date_start;
 use serde_json::json;
@@ -140,7 +140,8 @@ fn trades(t: i64, ids: &[(&str, &str)]) -> Vec<u8> {
 }
 
 /// One date: trades on two connections (two repeated, dropped), and a book
-/// that is crossed after two of the four rows of its followed connection.
+/// that is crossed after three of the five rows of its followed connection
+/// (one of them a snapshot).
 fn fixture(lake: &Path) {
     let mut s = Synth::default();
     s.instruments(S, t0() + 100_000_000);
@@ -202,6 +203,13 @@ fn fixture(lake: &Path) {
             1,
             4,
             book_frame("delta", at(40), 4, &[], &[(4202, 500)]),
+        ),
+        // A new snapshot, bid 420.6 over ask 420.5: crossed.
+        ws(
+            at(50),
+            1,
+            5,
+            book_frame("snapshot", at(50), 5, &[(4206, 1000)], &[(4205, 1000)]),
         ),
     ];
     s.topic("orderbook.50", S, book);
@@ -283,7 +291,7 @@ fn a_built_date_is_pushed_at_its_end_with_its_content() {
         assert_eq!(value(day, "lake_l1_rows", &[("table", t)]), want, "{t}");
     }
     assert_eq!(rows["trade"], 6.0);
-    assert_eq!(rows["book_msg"], 5.0);
+    assert_eq!(rows["book_msg"], 6.0);
     // Every kind of the contract, 0 included.
     let gap_kinds: Vec<&Sample> = day
         .iter()
@@ -328,7 +336,7 @@ fn a_built_date_is_pushed_at_its_end_with_its_content() {
     assert_eq!(value(day, "lake_l1_trades", &sym), 6.0);
     let range = value(day, "lake_l1_trade_px_range_bp", &sym);
     assert!((range - 300.0 / 42025.0 * 10_000.0).abs() < 1e-9, "{range}");
-    assert_eq!(value(day, "lake_l1_crossed_book_rows", &[]), 2.0);
+    assert_eq!(value(day, "lake_l1_crossed_book_rows", &[]), 3.0);
     // The run: built through the end of D, nothing waiting, at its time.
     let end = &b[1];
     assert!(end.iter().all(|s| s.ms == NOW_MS));
@@ -382,6 +390,15 @@ fn each_golden_date_then_the_run_and_a_rebuild_pushes_the_same() {
     assert_eq!(batches(&idle), [first[3].clone()]);
 }
 
+/// The batches of a clean run of the golden lake: three dates, then the run.
+fn clean_golden_batches(name: &str) -> Vec<Vec<Sample>> {
+    let clean = common::test_dir(name);
+    golden_lake(&clean);
+    let vm = vm_ok();
+    run(&args(&clean, Some(vm.addr()))).expect("clean run");
+    batches(&vm)
+}
+
 #[test]
 fn a_push_not_taken_keeps_the_commits_and_fails_the_run() {
     let dir = common::test_dir("metrics_refused");
@@ -396,19 +413,128 @@ fn a_push_not_taken_keeps_the_commits_and_fails_the_run() {
         assert!(dir.join(gap_path("bybit", d)).exists(), "{d}");
     }
     assert_eq!(refusing.requests().len(), 2 * 4);
-    // Nothing listening: the same.
+    let pending = pending_path(&dir, "bybit");
+    assert!(pending.exists(), "the date batches wait in {pending:?}");
+    // Nothing listening: the same, and the batches still wait.
     let idle = run(&args(&dir, Some(dead_addr()))).expect_err("down");
     assert_eq!(idle.code, 1);
-    // A rebuild pushes what a run that was taken pushes.
-    let clean = common::test_dir("metrics_clean");
-    golden_lake(&clean);
-    let vm = vm_ok();
-    run(&args(&clean, Some(vm.addr()))).expect("clean run");
+    assert!(idle.message.contains("2026-01-01"), "{}", idle.message);
+    assert!(pending.exists());
+    // A plain re-run pushes the waiting batches, byte for byte, before its
+    // own: what a run that was taken pushed.
     let again = vm_ok();
-    let mut a = args(&dir, Some(again.addr()));
-    a.rebuild = Some(("2026-01-01".into(), "2026-01-05".into()));
-    run(&a).expect("rebuild");
-    assert_eq!(batches(&again), batches(&vm));
+    let r = run(&args(&dir, Some(again.addr()))).expect("re-run");
+    assert!(r.built.is_empty());
+    let clean = clean_golden_batches("metrics_refused_clean");
+    assert_eq!(batches(&again), clean);
+    assert!(!pending.exists(), "nothing waits any more");
+    // A third run pushes no date batch.
+    let third = vm_ok();
+    run(&args(&dir, Some(third.addr()))).expect("third run");
+    assert_eq!(batches(&third), [clean[3].clone()]);
+}
+
+#[test]
+fn an_early_error_names_the_dates_not_pushed() {
+    let dir = common::test_dir("metrics_early_error");
+    golden_lake(&dir);
+    let refusing = FakeHttp::start(Answer::Reply(500, "{}".into()));
+    let mut a = args(&dir, Some(refusing.addr()));
+    // Below the floor once 2026-01-01 is committed.
+    let first = dir.join(gap_path("bybit", "2026-01-01"));
+    a.free = Arc::new(move |_: &Path| Ok(if first.exists() { 0 } else { u64::MAX / 2 }));
+    let e = run(&a).expect_err("disk floor");
+    assert_eq!(e.code, 1);
+    assert!(e.message.contains("below the floor"), "{}", e.message);
+    assert!(e.message.contains("VictoriaMetrics"), "{}", e.message);
+    assert!(e.message.contains("2026-01-01"), "{}", e.message);
+    // The next run pushes 2026-01-01 first, then builds the rest.
+    let vm = vm_ok();
+    run(&args(&dir, Some(vm.addr()))).expect("re-run");
+    assert_eq!(
+        batches(&vm),
+        clean_golden_batches("metrics_early_error_clean")
+    );
+}
+
+#[test]
+fn a_pending_file_that_cannot_be_read_is_left_and_fails_the_run() {
+    let dir = common::test_dir("metrics_pending_bad");
+    golden_lake(&dir);
+    let pending = pending_path(&dir, "bybit");
+    fs::create_dir_all(pending.parent().expect("parent")).expect("mkdir");
+    fs::write(&pending, "not a batch 1\n").expect("write");
+    let vm = vm_ok();
+    let e = run(&args(&dir, Some(vm.addr()))).expect_err("bad pending file");
+    assert_eq!(e.code, 1);
+    assert!(e.message.contains("metrics-pending"), "{}", e.message);
+    assert_eq!(
+        fs::read_to_string(&pending).expect("read"),
+        "not a batch 1\n"
+    );
+    // The dates were built and pushed all the same.
+    assert_eq!(
+        batches(&vm),
+        clean_golden_batches("metrics_pending_bad_clean")
+    );
+}
+
+#[test]
+fn the_pending_file_holds_the_batches_as_written() {
+    let dir = common::test_dir("metrics_pending_file");
+    let p = dir.join("pending");
+    assert!(read_pending(&p).expect("no file").is_empty());
+    let batches: BTreeMap<String, String> = [
+        ("2026-01-01", "a{venue=\"bybit\"} 1 1767311999999\n"),
+        (
+            "2026-01-02",
+            "a{venue=\"bybit\"} 2 1767398399999\nb{venue=\"bybit\"} 3 1767398399999\n",
+        ),
+    ]
+    .into_iter()
+    .map(|(d, b)| (d.to_string(), b.to_string()))
+    .collect();
+    write_pending(&p, &batches).expect("write");
+    assert_eq!(read_pending(&p).expect("read"), batches);
+    write_pending(&p, &BTreeMap::new()).expect("empty");
+    assert!(!p.exists(), "no batch left: no file");
+    for bad in [
+        "a 1 2\n",
+        "# md-archiver date 2026-13-01\na 1 2\n",
+        "# md-archiver date 2026-01-01\n# md-archiver date 2026-01-01\n",
+        "# md-archiver date 2026-01-01\na 1 2",
+    ] {
+        fs::write(&p, bad).expect("write");
+        assert!(read_pending(&p).is_err(), "{bad:?}");
+    }
+}
+
+#[test]
+fn the_waiting_dates_are_those_sealed_and_not_built() {
+    // Today open: not sealed, not counted.
+    let dir = common::test_dir("metrics_waiting_open");
+    golden_lake(&dir);
+    let open = dir.join("crypto/l0/_open/venue=bybit/date=2026-01-06/hour=00");
+    fs::create_dir_all(&open).expect("mkdir");
+    fs::write(open.join("md1-1-c1.qraw.zst.partial"), b"x").expect("w");
+    let vm = vm_ok();
+    let r = run(&args(&dir, Some(vm.addr()))).expect("run");
+    assert_eq!(r.waiting.len(), 1, "2026-01-06 waits for its seal");
+    let b = batches(&vm);
+    assert_eq!(value(&b[3], "lake_archiver_waiting_dates", &[]), 0.0);
+    // 2026-01-01 not sealed: 2026-01-02 is sealed and waits for it.
+    let dir = common::test_dir("metrics_waiting_prev");
+    golden_lake(&dir);
+    fs::write(
+        dir.join("crypto/l0/venue=bybit/market=linear/channel=orderbook.50/date=2026-01-01/ETHUSDT.qraw.zst.partial"),
+        b"x",
+    )
+    .expect("partial");
+    let vm = vm_ok();
+    let r = run(&args(&dir, Some(vm.addr()))).expect("run");
+    assert_eq!(r.built.len(), 1);
+    let b = batches(&vm);
+    assert_eq!(value(&b[1], "lake_archiver_waiting_dates", &[]), 1.0);
 }
 
 #[test]

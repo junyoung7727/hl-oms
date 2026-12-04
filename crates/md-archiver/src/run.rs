@@ -2,6 +2,7 @@
 //! the dates to build oldest first, each built and committed, then
 //! retention.
 
+use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -13,7 +14,7 @@ use serde_json::json;
 use crate::build::{BuildError, Built, DiskCheck, Settings, build_date, tmp_path};
 use crate::commit::{commit, unmark};
 use crate::input::{DateState, date_state, has_l1, l0_dates};
-use crate::metrics::{Vm, date_lines, push, run_lines};
+use crate::metrics::{Vm, date_lines, pending_path, push, read_pending, run_lines, write_pending};
 use crate::registry;
 use crate::retain::{Retained, retain};
 use crate::table::Table;
@@ -154,16 +155,157 @@ pub fn run(args: &RunArgs) -> Result<RunReport, RunError> {
         Err(fs::TryLockError::Error(e)) => return Err(err(1, e.to_string())),
     }
     remove_tmp(&args.lake, venue.name()).map_err(|e| err(1, e.to_string()))?;
+    // A date batch that is not taken keeps the commit and waits in the
+    // pending file; the run fails at its end, or names those dates in the
+    // error that ends it earlier (ADR-046).
+    let mut metrics = Metrics {
+        vm: args.vm.as_ref(),
+        file: pending_path(&args.lake, venue.name()),
+        pending: None,
+        not_pushed: Vec::new(),
+    };
+    metrics.push_pending();
+    let result = build_dates(
+        args,
+        venue,
+        fs.as_ref(),
+        &dates,
+        todo,
+        rebuild.is_some(),
+        &mut metrics,
+    );
+    drop(lock);
+    let not_pushed = metrics.not_pushed.join("; ");
+    let hint = format!(
+        "the next run with --vm pushes the date batches waiting in {}",
+        metrics.file.display()
+    );
+    match result {
+        Err(mut e) if !metrics.not_pushed.is_empty() => {
+            e.message = format!(
+                "{}; also, VictoriaMetrics did not take metrics ({hint}): {not_pushed}",
+                e.message
+            );
+            Err(e)
+        }
+        Err(e) => Err(e),
+        Ok(_) if !metrics.not_pushed.is_empty() => Err(err(
+            1,
+            format!(
+                "the dates are committed, but VictoriaMetrics did not take their metrics; {hint}: {not_pushed}"
+            ),
+        )),
+        Ok(report) => Ok(report),
+    }
+}
+
+/// The pushes of one run with `--vm`, and what was not taken.
+struct Metrics<'a> {
+    vm: Option<&'a Vm>,
+    /// The pending file (`metrics::pending_path`).
+    file: PathBuf,
+    /// Its batches by date; `None` without `--vm` or when the file cannot
+    /// be read (it is then left as it is).
+    pending: Option<BTreeMap<String, String>>,
+    not_pushed: Vec<String>,
+}
+
+impl Metrics<'_> {
+    /// First of all: the date batches an earlier run left, oldest first.
+    /// After one is not taken the rest wait too (VictoriaMetrics is down),
+    /// so a backlog costs one retry bound per run, not one per date.
+    fn push_pending(&mut self) {
+        let Some(vm) = self.vm else { return };
+        let mut pending = match read_pending(&self.file) {
+            Ok(p) => p,
+            Err(e) => {
+                log(json!({"metrics_pending": e}));
+                self.not_pushed.push(format!("{e}; left as it is"));
+                return;
+            }
+        };
+        let before = pending.len();
+        let dates: Vec<String> = pending.keys().cloned().collect();
+        for d in dates {
+            if let Err(e) = push(vm, &pending[&d]) {
+                log(json!({"date": d, "metrics_not_pushed": e}));
+                self.not_pushed
+                    .extend(pending.keys().map(|d| format!("{d}: {e}")));
+                break;
+            }
+            pending.remove(&d);
+        }
+        let changed = pending.len() != before;
+        self.pending = Some(pending);
+        if changed {
+            self.save();
+        }
+    }
+
+    /// After date `d` is committed.
+    fn push_date(&mut self, d: &str, built: &Built, venue: &str) {
+        let Some(vm) = self.vm else { return };
+        let Some(body) = date_lines(venue, built) else {
+            self.not_pushed.push(format!("{d} is not a date"));
+            return;
+        };
+        match push(vm, &body) {
+            Ok(()) => {
+                // A rebuild pushed what was waiting.
+                if let Some(p) = &mut self.pending
+                    && p.remove(d).is_some()
+                {
+                    self.save();
+                }
+            }
+            Err(e) => {
+                log(json!({"date": d, "metrics_not_pushed": e}));
+                match &mut self.pending {
+                    Some(p) => {
+                        p.insert(d.to_string(), body);
+                        self.not_pushed.push(format!("{d}: {e}"));
+                        self.save();
+                    }
+                    None => self.not_pushed.push(format!(
+                        "{d}: {e} (not kept: --rebuild {d}..{d} pushes it again)"
+                    )),
+                }
+            }
+        }
+    }
+
+    fn save(&mut self) {
+        let Some(p) = &self.pending else { return };
+        if let Err(e) = write_pending(&self.file, p) {
+            log(
+                json!({"metrics_pending": self.file.display().to_string(), "error": e.to_string()}),
+            );
+            self.not_pushed.push(format!(
+                "could not write {}: {e}; a date of this message that is not in it needs --rebuild D..D --vm, and a date taken in this run may be pushed again (A-29)",
+                self.file.display()
+            ));
+        }
+    }
+}
+
+/// The dates of `todo`, built and committed oldest first, then retention
+/// and the end-of-run metrics.
+fn build_dates(
+    args: &RunArgs,
+    venue: &'static dyn registry::Venue,
+    fs: &dyn md_lake::fs::Fs,
+    dates: &[String],
+    todo: Vec<String>,
+    rebuild: bool,
+    metrics: &mut Metrics,
+) -> Result<RunReport, RunError> {
     let mut report = RunReport::default();
-    // A push that is not taken keeps the commit; the run fails at its end
-    // (ADR-046).
-    let mut not_pushed: Vec<String> = Vec::new();
     for d in todo {
-        let sealed_bytes = match date_state(fs.as_ref(), venue.name(), &d) {
+        let sealed_bytes = match date_state(fs, venue.name(), &d) {
             Ok(DateState::Sealed(f)) => f.iter().map(|f| f.bytes).sum::<u64>(),
             Ok(DateState::NotSealed(why)) => {
                 log(json!({"date": d, "waiting": why}));
-                if rebuild.is_some() {
+                if rebuild {
                     return Err(err(1, format!("{d} is not day-sealed: {why}")));
                 }
                 report.waiting.push((d.clone(), why));
@@ -193,18 +335,18 @@ pub fn run(args: &RunArgs) -> Result<RunReport, RunError> {
                 Ok(())
             }
         })));
-        if rebuild.is_some() {
+        if rebuild {
             unmark(&args.lake, venue.name(), &d).map_err(|e| err(1, e.to_string()))?;
         }
         let started = std::time::Instant::now();
-        let built = match build_date(&args.lake, fs.as_ref(), venue, &d, &settings) {
+        let built = match build_date(&args.lake, fs, venue, &d, &settings) {
             Ok(b) => b,
             Err(e) => {
                 remove_built_tmp(&args.lake, venue.name());
                 match e {
                     BuildError::Wait(why) => {
                         log(json!({"date": d, "waiting": why}));
-                        if rebuild.is_some() {
+                        if rebuild {
                             return Err(err(1, format!("{d}: {why}")));
                         }
                         report.waiting.push((d.clone(), why));
@@ -242,55 +384,43 @@ pub fn run(args: &RunArgs) -> Result<RunReport, RunError> {
                        "rows": built.unattributed_trade_drops}),
             );
         }
-        if let Some(vm) = &args.vm {
-            let pushed = date_lines(venue.name(), &built)
-                .ok_or_else(|| format!("{d} is not a date"))
-                .and_then(|body| push(vm, &body));
-            if let Err(e) = pushed {
-                log(json!({"date": d, "metrics_not_pushed": e}));
-                not_pushed.push(format!("{d}: {e}"));
-            }
-        }
+        metrics.push_date(&d, &built, venue.name());
         report.built.push(built);
     }
     if let Some(n) = args.retain_l1_days {
-        report.retained = retain(&args.lake, fs.as_ref(), venue.name(), n, args.now_ns)
+        report.retained = retain(&args.lake, fs, venue.name(), n, args.now_ns)
             .map_err(|e| err(1, format!("retention: {e}")))?;
         for r in &report.retained {
             log(json!({"date": r.date, "retained": r.removed, "kept": r.kept_reason}));
         }
     }
-    if let Some(vm) = &args.vm {
+    if let Some(vm) = metrics.vm {
         // Also when nothing was built: the newest date keeps a fresh sample.
-        let newest = dates
+        let newest = dates.iter().rev().find(|d| has_l1(fs, venue.name(), d));
+        // Day-sealed dates still without L1 (not those waiting for their
+        // own seal): the backlog the archiver left.
+        let sealed_unbuilt = dates
             .iter()
-            .rev()
-            .find(|d| has_l1(fs.as_ref(), venue.name(), d));
+            .filter(|d| {
+                !has_l1(fs, venue.name(), d)
+                    && matches!(date_state(fs, venue.name(), d), Ok(DateState::Sealed(_)))
+            })
+            .count();
         let body = run_lines(
             venue.name(),
             newest.map(String::as_str),
-            report.waiting.len(),
+            sealed_unbuilt,
             args.now_ns,
         );
         if let Err(e) = push(vm, &body) {
             log(json!({"run": "metrics_not_pushed", "error": e}));
-            not_pushed.push(format!("the run's samples: {e}"));
+            metrics.not_pushed.push(format!("the run's samples: {e}"));
         }
     }
     log(
         json!({"run": "done", "built": report.built.len(), "waiting": report.waiting.len(),
-               "metrics_not_pushed": not_pushed.len(), "peak_rss_kb": peak_rss_kb()}),
+               "metrics_not_pushed": metrics.not_pushed.len(), "peak_rss_kb": peak_rss_kb()}),
     );
-    drop(lock);
-    if !not_pushed.is_empty() {
-        return Err(err(
-            1,
-            format!(
-                "the dates are committed, but VictoriaMetrics did not take their metrics; --rebuild of those dates pushes them again: {}",
-                not_pushed.join("; ")
-            ),
-        ));
-    }
     Ok(report)
 }
 

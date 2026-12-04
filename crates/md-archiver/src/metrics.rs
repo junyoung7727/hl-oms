@@ -5,13 +5,18 @@
 //! range per symbol, crossed book states) are pushed with the sample
 //! timestamp at the end of that UTC date (`date + 1 day − 1 ms`) and no
 //! date label, so each series is one line over the days. At the end of the
-//! run, at the run's time: how far L1 is built and how many dates wait.
+//! run, at the run's time: how far L1 is built and how many day-sealed
+//! dates have no L1.
+//!
+//! A date batch VictoriaMetrics does not take waits in a file beside the
+//! run's lock (`pending_path`); every run with `--vm` pushes those first,
+//! byte for byte, and keeps the ones still not taken.
 //!
 //! Time: the per-date timestamps come from the date, not from a clock, so a
-//! re-run (`--rebuild`) pushes the same samples. The end-of-run samples
-//! take the run's `now_ns` (the wall clock unless `--now-ns`); a step back
-//! of the wall clock moves them back by as much. The retry bound uses the
-//! steady clock.
+//! re-run (a waiting batch, `--rebuild`) pushes the same samples. The
+//! end-of-run samples take the run's `now_ns` (the wall clock unless
+//! `--now-ns`); a step back of the wall clock moves them back by as much.
+//! The retry bound uses the steady clock.
 //!
 //! obs-push's `vm_line` writes the JSON lines of `/api/v1/import` and runs
 //! a tokio sender thread; a one-shot batch run posts the text format with
@@ -19,8 +24,10 @@
 
 use std::collections::BTreeMap;
 use std::fmt::Display;
-use std::io::{Read, Write};
+use std::fs;
+use std::io::{self, Read, Write};
 use std::net::{SocketAddr, TcpStream};
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use md_lake::time::{DAY_NS, date, date_start};
@@ -218,8 +225,13 @@ pub fn date_lines(venue: &str, b: &Built) -> Option<String> {
 
 /// The end-of-run metrics at `now_ns`: the end of the newest date with L1
 /// (unix s, 00:00 UTC of the day after; left out when no date has L1) and
-/// the dates day-sealed but not built.
-pub fn run_lines(venue: &str, newest_l1: Option<&str>, waiting: usize, now_ns: i64) -> String {
+/// the dates day-sealed but without L1 (`sealed_unbuilt`).
+pub fn run_lines(
+    venue: &str,
+    newest_l1: Option<&str>,
+    sealed_unbuilt: usize,
+    now_ns: i64,
+) -> String {
     let mut l = Lines::new(venue, now_ns.div_euclid(1_000_000));
     if let Some(s) = newest_l1.and_then(start_ns) {
         l.add(
@@ -228,7 +240,7 @@ pub fn run_lines(venue: &str, newest_l1: Option<&str>, waiting: usize, now_ns: i
             (s + DAY_NS) / 1_000_000_000,
         );
     }
-    l.add("lake_archiver_waiting_dates", &[], waiting);
+    l.add("lake_archiver_waiting_dates", &[], sealed_unbuilt);
     l.out
 }
 
@@ -274,6 +286,72 @@ fn post_once(addr: SocketAddr, body: &str, limit: Duration) -> Result<u16, Strin
     ) {
         (Some(v), Some(code)) if v.starts_with("HTTP/1.") => Ok(code),
         _ => Err("not an HTTP status line".into()),
+    }
+}
+
+/// The date batches VictoriaMetrics did not take, beside the run's lock
+/// (not part of the lake contract); the next run with `--vm` pushes them
+/// first.
+pub fn pending_path(lake: &Path, venue: &str) -> PathBuf {
+    lake.join(format!("crypto/l1/.md-archiver-{venue}.metrics-pending"))
+}
+
+/// The line before each batch of the pending file, then the date.
+const PENDING_HEAD: &str = "# md-archiver date ";
+
+/// The batches of the pending file by date; none without the file. A file
+/// that is not such batches is an error, and is left as it is.
+pub fn read_pending(path: &Path) -> Result<BTreeMap<String, String>, String> {
+    let text = match fs::read_to_string(path) {
+        Ok(t) => t,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(BTreeMap::new()),
+        Err(e) => return Err(format!("{}: {e}", path.display())),
+    };
+    let bad = || format!("{} is not md-archiver's date batches", path.display());
+    let mut out: BTreeMap<String, String> = BTreeMap::new();
+    let mut at: Option<String> = None;
+    for line in text.split_inclusive('\n') {
+        if !line.ends_with('\n') {
+            return Err(bad());
+        }
+        if let Some(d) = line.strip_prefix(PENDING_HEAD) {
+            let d = d.trim_end_matches('\n');
+            if date_end_ms(d).is_none() || out.contains_key(d) {
+                return Err(bad());
+            }
+            out.insert(d.to_string(), String::new());
+            at = Some(d.to_string());
+        } else {
+            let body = at.as_ref().and_then(|d| out.get_mut(d)).ok_or_else(bad)?;
+            body.push_str(line);
+        }
+    }
+    Ok(out)
+}
+
+/// Replaces the pending file with `pending` (a `.tmp` file, fsynced, then
+/// renamed, as a commit); no batch left removes the file.
+pub fn write_pending(path: &Path, pending: &BTreeMap<String, String>) -> io::Result<()> {
+    if pending.is_empty() {
+        return match fs::remove_file(path) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        };
+    }
+    let mut text = String::new();
+    for (d, body) in pending {
+        text.push_str(&format!("{PENDING_HEAD}{d}\n{body}"));
+    }
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(".tmp");
+    let tmp = PathBuf::from(tmp);
+    let mut f = fs::File::create(&tmp)?;
+    f.write_all(text.as_bytes())?;
+    f.sync_all()?;
+    fs::rename(&tmp, path)?;
+    match path.parent() {
+        Some(dir) => fs::File::open(dir)?.sync_all(),
+        None => Ok(()),
     }
 }
 
