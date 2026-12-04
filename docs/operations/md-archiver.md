@@ -30,7 +30,7 @@ md-archiver version     # crate 버전과 parser_ver
 | 종료 코드 | 뜻 | systemd |
 |---|---|---|
 | 0 | 끝남(만들 날짜가 없어도). 봉인 전이라 기다리는 날짜는 로그에만 남긴다 | — |
-| 1 | 나중 실행이 고칠 수 있는 실패: 입출력, 읽기 무결성(프레이밍 오류, 레코드 수 불일치), 디스크 하한, 다른 실행이 잠금을 쥠, `--rebuild` 안의 날짜가 봉인 전, VictoriaMetrics가 지표를 받지 않음(날짜는 모두 확정한 뒤, 6절) | 다음 타이머가 다시 한다(받지 못한 지표는 `--rebuild`만 다시 보냄) |
+| 1 | 나중 실행이 고칠 수 있는 실패: 입출력, 읽기 무결성(프레이밍 오류, 레코드 수 불일치), 디스크 하한, 다른 실행이 잠금을 쥠, `--rebuild` 안의 날짜가 봉인 전, VictoriaMetrics가 지표를 받지 않음(날짜는 모두 확정한 뒤, 6절) | 다음 타이머가 다시 한다(받지 못한 날짜의 지표는 다음 `--vm` 실행이 대기 파일에서 먼저 보냄, 6절) |
 | 2 | 거절(아무것도 쓰지 않음): 모르는 거래소, 잘못된 인자(루프백이 아닌 `--vm` 포함), 더 새 계약(`contract_ver` > 1), `by_connection` 배치, 미래 `--now-ns` | 사람이 고친다 |
 
 ## 2. 무엇을 만드나
@@ -54,7 +54,7 @@ md-archiver version     # crate 버전과 parser_ver
 | 종료 2, `by_connection` | 그 날짜가 연결별 배치로 봉인됨 | U7은 읽지 않는다. 그 날짜는 L1 없이 둔다 |
 | 종료 2, `contract_ver` | 더 새 계약의 파일 | 계약을 다시 반입하고 아카이버를 올린다 |
 | 파서를 고쳤다 | `parser_ver`를 올렸다 | `--rebuild FROM..TO` |
-| 종료 1, `VictoriaMetrics did not take their metrics` | 날짜는 모두 확정했고 지표만 빠졌다(문장에 날짜) | VictoriaMetrics를 살린 뒤 잠금을 잡고 그 날짜를 `--rebuild D..D --vm 127.0.0.1:8428`로 다시 만든다(같은 바이트, 같은 표본; 6절) |
+| 종료 1, `VictoriaMetrics did not take their metrics` | 날짜는 모두 확정했고 지표만 빠졌다(문장에 날짜) | 할 일은 VictoriaMetrics를 살리는 것뿐이다. 다음 실행(타이머나 손)이 `crypto/l1/.md-archiver-<거래소>.metrics-pending`의 묶음을 먼저 같은 시각·같은 값으로 보내고 받은 것을 지운다(6절). 문장에 "not kept"나 "could not write"가 있으면 그 날짜만 `--rebuild D..D --vm 127.0.0.1:8428` |
 | `unattributed_trade_drops` > 0 | 같은 체결 ID가 핸드오버가 아닌 곳(같은 연결, 재연결)에서 또 왔다 | 행은 한 번만 남았다. 잦으면 수집기 쪽을 본다 |
 
 ## 4. 보존 정리 (`--retain-l1-days N`)
@@ -88,10 +88,11 @@ md-archiver version     # crate 버전과 parser_ver
 | `lake_l1_trade_px_range_bp` | `market`, `symbol` | (최고 − 최저) / 중앙값 × 10 000, 가격 = `px × 10^px_exp`; 행이 없으면 보내지 않음 | 같음 |
 | `lake_l1_crossed_book_rows` | — | 그 날짜 호가 행 중 따르는 책에 적용한 뒤 최우선 매수 ≥ 최우선 매도인 행 수 | 같음 |
 | `lake_l1_built_through_ts` | — | L1(gap 파일)이 있는 가장 최근 날짜의 다음 날 00:00 UTC(유닉스 초). L1이 없으면 보내지 않음 | 실행 끝(`--now-ns`) |
-| `lake_archiver_waiting_dates` | — | 일별 봉인을 기다려 만들지 않은 날짜 수 | 실행 끝 |
+| `lake_archiver_waiting_dates` | — | 일별 봉인이 끝났는데 L1(gap 파일)이 없는 날짜 수. 자기 봉인을 기다리는 날짜(오늘)는 세지 않아 보통 0 | 실행 끝 |
 
 - 날짜 라벨은 없다: 계열마다 하루 한 점이라 `offset`과 `*_over_time`으로 앞 날과 견준다(D6 "내용 (날짜별)", [observability.md](observability.md) §12.11). 종목 지표는 시장마다 같은 종목 이름이 있을 수 있어 `market`을 단다.
 - 실행 끝의 두 값은 만든 날짜가 없어도 보낸다. `LakeDailyIncomplete`(P2)가 `lake_l1_built_through_ts`로 어제가 12:00 KST까지 L1에 있는지 본다(observability.md §9).
-- 보내기는 2xx만 성공, 2초 간격으로 네 번, 시도마다 5초, 모두 30초(판단(모델 아님)). 받지 않으면 그 날짜의 확정은 그대로이고 다음 날짜로 간다. 모든 날짜와 보존 정리 뒤 종료 코드 1(`DailyJobFailed`). 다음 보통 실행은 그 날짜를 다시 만들지 않으므로 지표도 다시 보내지 않는다: `--rebuild D..D --vm …`가 같은 시각·같은 값으로 다시 보낸다(시험 `a_push_not_taken_keeps_the_commits_and_fails_the_run`). VictoriaMetrics는 같은 시각의 표본을 하나 더 둔다(가정 A-29, 사용자 결정 U-25).
+- 보내기는 2xx만 성공, 2초 간격으로 네 번, 시도마다 5초, 모두 30초(판단(모델 아님)). 받지 않으면 그 날짜의 확정은 그대로이고, 그 날짜의 묶음을 `crypto/l1/.md-archiver-<거래소>.metrics-pending`(잠금 파일 옆, 계약 밖)에 두고 다음 날짜로 간다. 모든 날짜와 보존 정리 뒤 종료 코드 1(`DailyJobFailed`). 그 전에 다른 오류로 끝나면 그 문장 뒤에 받지 않은 날짜가 붙는다.
+- 다시 보내기: `--vm`이 있는 모든 실행은 잠금을 잡은 뒤 가장 먼저 대기 파일의 묶음을 오래된 날짜부터 같은 바이트(같은 시각·같은 값)로 보내고, 받은 것은 지우고 남은 것은 둔다(하나를 받지 않으면 나머지는 이번에 시도하지 않음). 남은 것이 있으면 종료 코드 1. 받은 날짜가 다음 날 `OnSuccess`로 알림이 풀려도 빠지는 날짜가 없다(시험 `a_push_not_taken_keeps_the_commits_and_fails_the_run`, `an_early_error_names_the_dates_not_pushed`). 대기 파일이 이 모양이 아니면 그대로 두고 종료 코드 1: 내용을 보고 지운다(빠진 날짜는 `--rebuild D..D --vm`). VictoriaMetrics가 저장하고 답만 잃은 묶음은 다시 보내져 같은 시각의 표본이 하나 더 남는다(가정 A-29, 사용자 결정 U-25).
 - 메모리: 체결 토픽마다 그 날짜 행 수만큼의 가격(행당 8바이트)을 잠깐 더 쓴다. 나머지는 합계뿐이다.
 - 시험: `crates/md-archiver/tests/metrics.rs`(loopback 가짜 VictoriaMetrics).
