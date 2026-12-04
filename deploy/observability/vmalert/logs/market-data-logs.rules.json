@@ -16,6 +16,17 @@
           }
         }
       ]
+    },
+    {
+      "name": "md-logs-recording",
+      "type": "vlogs",
+      "interval": "30s",
+      "rules": [
+        {
+          "record": "md_collector_error_lines_5m",
+          "expr": "_time:5m service:=\"md-collector\" level:=error | stats by (venue) count() as errors"
+        }
+      ]
     }
   ]
 }

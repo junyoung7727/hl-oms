@@ -602,10 +602,71 @@
       }
     },
     {
+      "id": 17,
+      "type": "timeseries",
+      "title": "수집기가 남긴 오류 줄 (5분)",
+      "description": "**무엇**: 시세 수집기가 최근 5분 동안 로그에 남긴 오류(error) 줄 수예요(거래소별). 로그 알림 장치(vmalert-logs)가 30초마다 세서 지표로 저장해요.\n\n**정상**: 0이에요.\n\n**이상할 때**: 0보다 크면 텔레그램 알림(소리 없음)이 와요. 로그 저장소(VictoriaLogs)에서 service:=\"md-collector\" level:=error로 그 줄을 읽어요. 수집기가 아무것도 보내지 않으면 선이 끊겨요(그때는 위 '수집기 마지막 신호' 패널을 봐요).\n\n(알림 이름: MdErrorLogs)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 56
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "sum by (venue) (md_collector_error_lines_5m) or 0 * max by (venue) (md_collector_heartbeat_ts)",
+          "legendFormat": "{{venue}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "custom": {
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bbybit\\b(.*)$",
+            "renamePattern": "$1Bybit$2"
+          }
+        }
+      ]
+    },
+    {
       "id": 15,
       "type": "table",
       "title": "지금 울리는 알림",
-      "description": "**무엇**: 지금 조건에 걸려 있는 알림 목록이에요. 텔레그램으로 실제로 보낼지와 언제 보낼지는 알림 발송기(Alertmanager)가 정해요.\n\n**정상**: 'Watchdog' 한 줄만 있어요. Watchdog은 알림 장치가 살아 있다는 표시라서 늘 울려요.\n\n**이상할 때**: 다른 줄이 있으면 그 이름의 알림이 걸린 거예요. 각 그래프 설명 끝의 '알림 이름'에서 찾아요.",
+      "description": "**무엇**: 지금 조건에 걸려 있는 알림 목록이에요. 텔레그램으로 실제로 보낼지와 언제 보낼지는 알림 발송기(Alertmanager)가 정해요.\n\n**정상**: 'Watchdog' 한 줄만 있어요. Watchdog은 알림 장치가 살아 있다는 표시라서 늘 울려요.\n\n**이상할 때**: 다른 줄이 있으면 그 이름의 알림이 걸린 거예요. 각 그래프 설명 끝의 '알림 이름'에서 찾아요.\n\n일일 작업 실패(DailyJobFailed)는 여기 나오지 않아요: 그 알림은 작업 처리기가 알림 발송기에 바로 올리고 이 목록(vmalert)을 거치지 않아요. 일일 작업의 결과는 D6 '하루 데이터 파이프라인' 화면에서 봐요.",
       "gridPos": {
         "h": 8,
         "w": 24,
@@ -704,7 +765,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "매일(또는 매시) 자동으로 도는 작업이 넷 있어요.\n\n- 파일 마감(봉인, `md-lake-seal@`): 매시 5분\n- 정리본 만들기(아카이버, `md-archiver@`): 매일 10:10\n- 데이터 감사(`crypto-lake-audit@`): 매일 11:30\n- 주문 기록 내보내기(`oms-export`): 주문 시스템을 켠 뒤부터\n\n이 중 하나가 실패하면 텔레그램에 `[MON P2] DailyJobFailed`가 와요(소리 없음). 문자에 어떤 작업이 어떻게 실패했는지, 다음에 할 일이 적혀 있어요. 같은 작업이 다음에 성공하면 '해소' 문자가 와요.\n\n알림 발송기(Alertmanager)나 텔레그램 중계(`tg-relay`)가 죽어 있으면 문자가 안 와요. 그럴 때는 이 PC 터미널에서 직접 확인해요:\n\n```\nsystemctl list-units --failed 'md-*' 'crypto-lake-audit*' 'oms-export*'\n```\n\n아무것도 안 나오면 실패한 작업이 없어요. 이 실패들은 이 화면의 그래프에는 나타나지 않고 위 문자와 명령으로만 알 수 있어요. 자세한 절차: docs/operations/observability.md §4, §13.7."
+        "content": "매일(또는 매시) 자동으로 도는 작업 넷(파일 마감 `md-lake-seal@`, 정리본 만들기 `md-archiver@`, 데이터 감사 `crypto-lake-audit@`, 주문 기록 내보내기 `oms-export`)의 결과는 **D6 하루 데이터 파이프라인** 화면에서 봐요: 마지막 성공·실패, 걸린 시간, 메모리 최대치와 상한, CPU.\n\n하나가 실패하면 텔레그램에 `[MON P2] DailyJobFailed`가 와요(소리 없음). 같은 작업이 다음에 성공하면 '해소' 문자가 와요.\n\n알림 발송기(Alertmanager)나 텔레그램 중계(`tg-relay`)가 죽어 있으면 문자가 안 와요. 작업 처리기가 지표 저장소에 결과를 못 보냈으면 D6에도 안 나와요. 그럴 때는 이 PC 터미널에서 직접 확인해요:\n\n```\nsystemctl list-units --failed 'md-*' 'crypto-lake-audit*' 'oms-export*'\n```\n\n아무것도 안 나오면 실패한 작업이 없어요. 자세한 절차: docs/operations/observability.md §4, §12.11, §13.7."
       }
     }
   ]
