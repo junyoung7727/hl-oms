@@ -57,6 +57,10 @@ pub struct Settings {
     /// Topics replayed at once; their rows are written in symbol order.
     pub threads: usize,
     pub disk_check: Option<DiskCheck>,
+    /// Test only (`MD_ARCHIVER_TEST_HOLD_DATE=1`, `tests/memory.rs`): a
+    /// replay writes its rows only at its end, holding the whole date as
+    /// the build did before ADR-048. The bytes are the same.
+    pub hold_date: bool,
 }
 
 impl Default for Settings {
@@ -66,6 +70,7 @@ impl Default for Settings {
             write: WriteSettings::default(),
             threads: 4,
             disk_check: None,
+            hold_date: false,
         }
     }
 }
@@ -690,6 +695,8 @@ impl<R> Hours<R> {
 
 /// What is left to read of one topic's files, by hour (ADR-048).
 struct Left<'c> {
+    /// [`Settings::hold_date`]: nothing is complete before the end.
+    hold: bool,
     hours: Vec<Option<&'c LaterHours>>,
     /// The least hour of the files from each on (one more at the end).
     after: Vec<Option<i64>>,
@@ -697,7 +704,7 @@ struct Left<'c> {
 }
 
 impl<'c> Left<'c> {
-    fn new(ctx: &'c Ctx, files: &[&L0File]) -> Self {
+    fn new(ctx: &'c Ctx, files: &[&L0File], hold: bool) -> Self {
         // A file pass 1 did not see counts as one that holds the earliest
         // hour: nothing is written early because of it.
         let hours: Vec<Option<&LaterHours>> = files
@@ -713,6 +720,7 @@ impl<'c> Left<'c> {
             };
         }
         Self {
+            hold,
             hours,
             after,
             day_hour: ctx.day_start.div_euclid(HOUR_NS),
@@ -722,6 +730,9 @@ impl<'c> Left<'c> {
     /// The least hour of the date (0–23, as [`Ctx::hour_of`]) of the records
     /// from record `rec_no` of file `fi` on; `usize::MAX` when none is left.
     fn least(&self, fi: usize, rec_no: u64) -> usize {
+        if self.hold {
+            return 0;
+        }
         let here = self.hours[fi].map_or(Some(i64::MIN), |l| l.least_from(rec_no));
         let least = match (here, self.after[fi + 1]) {
             (Some(a), Some(b)) => Some(a.min(b)),
@@ -777,6 +788,7 @@ struct Slot<'w, 'a> {
     after: Vec<usize>,
     topic: &'w Topic,
     small: bool,
+    hold: bool,
     /// Complete hours not yet written, sorted.
     waiting: BTreeMap<usize, Batch>,
     done: bool,
@@ -1256,7 +1268,7 @@ fn replay_topic(
                     .unwrap_or(SeqRule::None)
             };
             let mut rp = BookReplay::new(ctx, topic, depth, rule, slot.small, ends);
-            let left = Left::new(ctx, files);
+            let left = Left::new(ctx, files, slot.hold);
             let mut sent = 0;
             let mut err = None;
             for (fi, f) in files.iter().enumerate() {
@@ -1300,7 +1312,7 @@ fn replay_topic(
                 slot.complete(hours, bound, false)
             };
             let files: Vec<&L0File> = files.iter().copied().filter(|f| ctx.in_date(f)).collect();
-            let left = Left::new(ctx, &files);
+            let left = Left::new(ctx, &files, slot.hold);
             let mut sent = 0;
             let mut err = None;
             for (fi, f) in files.iter().enumerate() {
@@ -1385,16 +1397,70 @@ fn replay_topic(
     }
 }
 
+/// A trade id as the de-duplication keeps it, for a day of ids in memory
+/// (ADR-048): a lowercase hyphenated UUID (Bybit's form) as its 16 bytes,
+/// any other id as it is. Two ids are equal exactly when their strings are.
+#[derive(Debug, PartialEq, Eq, Hash)]
+enum TradeId {
+    Uuid([u8; 16]),
+    Other(Box<str>),
+}
+
+/// Parts of the id table, so that growing it never holds two copies of the
+/// whole table (judgement).
+const ID_PARTS: usize = 16;
+
+impl TradeId {
+    fn of(id: &str) -> Self {
+        let b = id.as_bytes();
+        let mut out = [0u8; 16];
+        let mut n = 0;
+        let ok = b.len() == 36
+            && b.iter().enumerate().all(|(i, c)| {
+                if matches!(i, 8 | 13 | 18 | 23) {
+                    return *c == b'-';
+                }
+                let v = match c {
+                    b'0'..=b'9' => c - b'0',
+                    b'a'..=b'f' => c - b'a' + 10,
+                    _ => return false,
+                };
+                out[n / 2] |= if n % 2 == 0 { v << 4 } else { v };
+                n += 1;
+                true
+            });
+        if ok {
+            TradeId::Uuid(out)
+        } else {
+            TradeId::Other(id.into())
+        }
+    }
+
+    fn part(&self) -> usize {
+        let last = match self {
+            TradeId::Uuid(b) => b[15],
+            TradeId::Other(s) => s.as_bytes().last().copied().unwrap_or(0),
+        };
+        usize::from(last) % ID_PARTS
+    }
+}
+
+/// No connection, no row (in [`Kept`]).
+const NONE: u32 = u32::MAX;
+
 /// The occurrence of a trade id kept so far: the least `(recv_ns,
 /// l0_file_id, rec_no)` seen, the first one of equal ones.
 struct Kept {
     recv_ns: i64,
+    rec_no: u64,
     /// The rank of its `l0_file_id` among the topic's files.
     file: u32,
-    rec_no: u64,
-    conn: Option<u32>,
-    /// Its row while the row is not written (a row of the date).
-    row: Option<(u8, u32)>,
+    /// Its connection among the topic's, or [`NONE`].
+    conn: u32,
+    /// Its row in hour `hour` while the row is not written (a row of the
+    /// date), or [`NONE`].
+    row: u32,
+    hour: u8,
 }
 
 /// Trades: the followed connection, handover rows and de-duplication over
@@ -1416,10 +1482,10 @@ fn replay_trades(
     let mut ranks: Vec<&str> = files.iter().map(|f| f.l0_file_id.as_str()).collect();
     ranks.sort_unstable();
     let mut conns: Vec<ConnKey> = Vec::new();
-    let mut kept: HashMap<Box<str>, Kept> = HashMap::new();
+    let mut kept: Vec<HashMap<TradeId, Kept>> = (0..ID_PARTS).map(|_| HashMap::new()).collect();
     // Per trade id: the connections of the date's rows dropped, attributed
     // to a handover pair at the end, when the kept occurrence is final.
-    let mut lost: HashMap<Box<str>, Vec<Option<u32>>> = HashMap::new();
+    let mut lost: HashMap<TradeId, Vec<u32>> = HashMap::new();
     let mut handovers: Vec<(ConnKey, ConnKey, usize)> = Vec::new();
     let mut rows: Hours<Option<TradeRow>> = Hours::new();
     let send = |rows: &mut Hours<Option<TradeRow>>,
@@ -1440,7 +1506,7 @@ fn replay_trades(
         }
         slot.complete(hours, bound, false)
     };
-    let left = Left::new(ctx, files);
+    let left = Left::new(ctx, files, slot.hold);
     let mut sent = 0;
     let mut err = None;
     for (i, f) in files.iter().enumerate() {
@@ -1485,7 +1551,7 @@ fn replay_trades(
             }
             let conn_at = conn
                 .as_ref()
-                .map(|c| match conns.iter().position(|x| x == c) {
+                .map_or(NONE, |c| match conns.iter().position(|x| x == c) {
                     Some(i) => i as u32,
                     None => {
                         conns.push(c.clone());
@@ -1513,21 +1579,32 @@ fn replay_trades(
                                     lineage: lineage.clone(),
                                 });
                                 let h = ctx.hour_of(t);
-                                let add = |rows: &mut Hours<Option<TradeRow>>, row| {
-                                    let (h, i) = rows.add(h, Some(row));
-                                    (h as u8, i as u32)
+                                // The row's place in its hour, or NONE.
+                                let mut add = |rows: &mut Hours<Option<TradeRow>>, row| {
+                                    let (_, i) = rows.add(h, Some(row));
+                                    u32::try_from(i).ok().filter(|i| *i != NONE).unwrap_or_else(
+                                        || {
+                                            err.get_or_insert(BuildError::Defect(
+                                                "too many trade rows in one hour".into(),
+                                            ));
+                                            NONE
+                                        },
+                                    )
                                 };
-                                match kept.get_mut(x.trade_id.as_str()) {
+                                let id = TradeId::of(&x.trade_id);
+                                let part = &mut kept[id.part()];
+                                match part.get_mut(&id) {
                                     None => {
-                                        let row = row.map(|row| add(&mut rows, row));
-                                        kept.insert(
-                                            x.trade_id.into(),
+                                        let row = row.map_or(NONE, |row| add(&mut rows, row));
+                                        part.insert(
+                                            id,
                                             Kept {
                                                 recv_ns: t,
-                                                file,
                                                 rec_no,
+                                                file,
                                                 conn: conn_at,
                                                 row,
+                                                hour: h as u8,
                                             },
                                         );
                                     }
@@ -1535,35 +1612,34 @@ fn replay_trades(
                                         if (t, file, rec_no) < (k.recv_ns, k.file, k.rec_no) =>
                                     {
                                         // This one is kept; the row kept so far is dropped.
-                                        if let Some((h, i)) = k.row.take() {
+                                        if k.row != NONE {
                                             let gone = rows
                                                 .rows
-                                                .get_mut(&usize::from(h))
-                                                .and_then(|v| v.get_mut(i as usize))
+                                                .get_mut(&usize::from(k.hour))
+                                                .and_then(|v| v.get_mut(k.row as usize))
                                                 .and_then(Option::take);
                                             if gone.is_none() {
-                                                rows.late.get_or_insert(usize::from(h));
+                                                rows.late.get_or_insert(usize::from(k.hour));
                                             }
                                             out.dup_rows += 1;
-                                            lost.entry(x.trade_id.as_str().into())
+                                            lost.entry(TradeId::of(&x.trade_id))
                                                 .or_default()
                                                 .push(k.conn);
                                         }
-                                        let row = row.map(|row| add(&mut rows, row));
+                                        let row = row.map_or(NONE, |row| add(&mut rows, row));
                                         *k = Kept {
                                             recv_ns: t,
-                                            file,
                                             rec_no,
+                                            file,
                                             conn: conn_at,
                                             row,
+                                            hour: h as u8,
                                         };
                                     }
                                     Some(_) => {
                                         if emit {
                                             out.dup_rows += 1;
-                                            lost.entry(x.trade_id.into())
-                                                .or_default()
-                                                .push(conn_at);
+                                            lost.entry(id).or_default().push(conn_at);
                                         }
                                     }
                                 }
@@ -1602,13 +1678,11 @@ fn replay_trades(
     send(&mut rows, DONE, slot, &mut out.trade_px)?;
     out.max_held = rows.max_held;
     let mut counts = vec![0u64; handovers.len()];
+    let conn = |i: u32| conns.get(i as usize);
     for (id, conns_lost) in &lost {
-        let keep = kept
-            .get(id)
-            .and_then(|k| k.conn)
-            .map(|i| &conns[i as usize]);
+        let keep = kept[id.part()].get(id).and_then(|k| conn(k.conn));
         for c in conns_lost {
-            let lost_conn = c.map(|i| &conns[i as usize]);
+            let lost_conn = conn(*c);
             let pair = |a: &ConnKey, b: &ConnKey| matches!((keep, lost_conn), (Some(x), Some(y)) if (x == a && y == b) || (x == b && y == a));
             match handovers.iter().position(|(a, b, _)| pair(a, b)) {
                 Some(h) => counts[h] += 1,
@@ -1897,6 +1971,7 @@ pub fn build_date(
                             .collect(),
                         topic,
                         small: settings.small_channels.contains(&topic.channel),
+                        hold: settings.hold_date,
                         waiting: BTreeMap::new(),
                         done: false,
                     };

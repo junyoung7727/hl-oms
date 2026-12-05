@@ -18,6 +18,10 @@
 //! metrics; a value in the future is refused unless
 //! `MD_ARCHIVER_TEST_ALLOW_FUTURE_NOW=1`.
 //!
+//! `MD_ARCHIVER_TEST_HOLD_DATE=1` (test only, `tests/memory.rs`) holds each
+//! topic's whole date before writing it, the memory of the build before
+//! ADR-048; the bytes are the same.
+//!
 //! `--vm` pushes the content metrics of each committed date and of the run
 //! to that loopback VictoriaMetrics (ADR-046); another address is refused.
 //! A push that is not taken leaves the commit and ends the run with exit
@@ -134,6 +138,7 @@ fn main_run(args: &[String]) -> i32 {
     if let Some(n) = threads {
         settings.threads = n as usize;
     }
+    settings.hold_date = std::env::var("MD_ARCHIVER_TEST_HOLD_DATE").as_deref() == Ok("1");
     let args = RunArgs {
         lake: PathBuf::from(lake),
         venue,

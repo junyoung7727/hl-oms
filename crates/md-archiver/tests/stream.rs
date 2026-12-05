@@ -259,12 +259,13 @@ fn record(b: &Built) -> String {
 
 /// `path sha256` of every L1 file of P and D, and per date the hashes of
 /// the commit record and of the metrics lines; and the builds.
-fn build(dir: &Path, small: &[&str], threads: usize) -> (Vec<String>, Vec<Built>) {
+fn build(dir: &Path, small: &[&str], threads: usize, hold: bool) -> (Vec<String>, Vec<Built>) {
     let fs = RealFs::new(dir);
     let venue = registry::venue("bybit").expect("bybit");
     let settings = Settings {
         small_channels: small.iter().map(|c| c.to_string()).collect(),
         threads,
+        hold_date: hold,
         ..Settings::default()
     };
     let mut lines = Vec::new();
@@ -304,13 +305,14 @@ fn streamed_hours_give_the_bytes_of_the_whole_day_build() {
     let mut got = String::new();
     for (name, small) in VARIANTS {
         let mut first: Option<Vec<String>> = None;
-        for threads in [1, 3] {
-            let dir = common::test_dir(&format!("stream_{name}_{threads}"));
+        // The last run holds the whole date (`Settings::hold_date`).
+        for (threads, hold) in [(1, false), (3, false), (1, true)] {
+            let dir = common::test_dir(&format!("stream_{name}_{threads}_{hold}"));
             scenario(&dir);
-            let (lines, _) = build(&dir, small, threads);
+            let (lines, _) = build(&dir, small, threads, hold);
             match &first {
                 None => first = Some(lines),
-                Some(f) => assert_eq!(f, &lines, "{name}: --threads 3 differs from 1"),
+                Some(f) => assert_eq!(f, &lines, "{name}: --threads {threads} hold {hold}"),
             }
         }
         for l in first.expect("built") {
@@ -335,7 +337,7 @@ fn streamed_hours_give_the_bytes_of_the_whole_day_build() {
 fn the_scenario_has_its_cases() {
     let dir = common::test_dir("stream_cases");
     scenario(&dir);
-    let (lines, builds) = build(&dir, &["publicTrade", "tickers"], 1);
+    let (lines, builds) = build(&dir, &["publicTrade", "tickers"], 1, false);
     let d = &builds[1];
     for kind in ["handover", "resnapshot", "seq_gap", "stale"] {
         assert!(
@@ -445,4 +447,41 @@ fn a_replay_holds_about_two_hours_of_rows() {
             );
         }
     }
+}
+
+/// ADR-048: the id table keeps a lowercase UUID in 16 bytes; ids stay equal
+/// exactly when their strings are (an uppercase twin is another trade).
+#[test]
+fn uuid_trade_ids_are_compared_as_strings() {
+    let dir = common::test_dir("stream_uuid_ids");
+    let mut s = Synth::default();
+    s.instruments_body(S, t0() - H_NS, instruments_body_for(&["BTCUSDT"]));
+    let a = "e6bdfb4f-db00-5d35-99ff-d72efd8e035f";
+    let a_upper = "E6BDFB4F-DB00-5D35-99FF-D72EFD8E035F";
+    let b = "8d364ea2-58f2-5459-a007-4f0d805e4331";
+    let not_uuid = "e6bdfb4f-db00-5d35-99ff-d72efd8e035g";
+    let tr = |t: i64, f: u64, ids: &[&str]| ws(t, 1, f, trade_frame(t, ids));
+    s.topic(
+        "publicTrade",
+        S,
+        vec![
+            tr(at(0, 1, 0), 1, &[a, b]),
+            tr(at(0, 2, 0), 2, &[a_upper, not_uuid]),
+            tr(at(3, 0, 0), 3, &[b, a]),
+        ],
+    );
+    s.write(&dir);
+    let fs = RealFs::new(&dir);
+    let venue = registry::venue("bybit").expect("bybit");
+    let built = build_date(&dir, fs.as_ref(), venue, D, &Settings::default()).expect("build");
+    commit(&dir, "bybit", &built, None).expect("commit");
+    let rows = common::read_rows(&dir.join(
+        "crypto/l1/trade/venue=bybit/market=linear/channel=publicTrade/date=2026-02-02/day.parquet",
+    ));
+    let ids: Vec<&str> = rows
+        .iter()
+        .map(|r| r["trade_id"].as_str().expect("id"))
+        .collect();
+    assert_eq!(ids, [a, b, a_upper, not_uuid]);
+    assert_eq!(built.trade_dup_rows, 2, "b and a again at 03:00");
 }

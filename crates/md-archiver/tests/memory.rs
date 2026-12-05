@@ -1,5 +1,10 @@
-//! Peak memory of a large book day (spec R6), measured once by hand in
-//! release mode and recorded in the PR; not part of the gate:
+//! Peak memory of a large book day (spec R6, ADR-048), measured once by
+//! hand in release mode and recorded in the PR; not part of the gate. The
+//! same lake is built twice: as the archiver runs, writing each hour once
+//! it is complete, and holding the whole date
+//! (`MD_ARCHIVER_TEST_HOLD_DATE=1`, the build before ADR-048). The first
+//! must stay within the budget and within 1/`MD_ARCHIVER_RSS_RATIO` of the
+//! second (default 6, judgement, not a model):
 //!
 //! ```text
 //! MD_ARCHIVER_RSS_ROWS=3200000 MD_ARCHIVER_RSS_BUDGET_MB=4096 cargo test --release -p md-archiver --test memory -- --ignored --nocapture
@@ -52,8 +57,9 @@ fn large_book_day_peak_rss() {
     }
     s.topic("orderbook.50", s0, recs);
     s.write(&dir);
-    let out = Command::new(env!("CARGO_BIN_EXE_md-archiver"))
-        .args([
+    let peak = |hold: bool| -> u64 {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_md-archiver"));
+        c.args([
             "run",
             "--venue",
             "bybit",
@@ -61,27 +67,49 @@ fn large_book_day_peak_rss() {
             "1",
             "--disk-floor-bytes",
             "1",
+            "--rebuild",
+            "2026-02-02..2026-02-02",
             "--lake",
         ])
-        .arg(&dir)
-        .output()
-        .expect("run");
-    let log = String::from_utf8_lossy(&out.stderr);
-    eprintln!("{log}");
-    assert!(out.status.success());
-    let peak: u64 = log
-        .lines()
-        .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
-        .find_map(|v| v["peak_rss_kb"].as_u64())
-        .expect("peak_rss_kb");
-    eprintln!("rows {rows}: peak RSS {} MB", peak / 1024);
+        .arg(&dir);
+        if hold {
+            c.env("MD_ARCHIVER_TEST_HOLD_DATE", "1");
+        } else {
+            c.env_remove("MD_ARCHIVER_TEST_HOLD_DATE");
+        }
+        let out = c.output().expect("run");
+        let log = String::from_utf8_lossy(&out.stderr);
+        eprintln!("{log}");
+        assert!(out.status.success());
+        log.lines()
+            .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+            .find_map(|v| v["peak_rss_kb"].as_u64())
+            .expect("peak_rss_kb")
+    };
+    let held = peak(true);
+    let streamed = peak(false);
+    eprintln!(
+        "rows {rows}: peak RSS {} MB writing each hour when complete, {} MB holding the whole date",
+        streamed / 1024,
+        held / 1024
+    );
     let budget_mb: u64 = std::env::var("MD_ARCHIVER_RSS_BUDGET_MB")
         .ok()
         .and_then(|s| s.parse().ok())
         .unwrap_or(4096);
     assert!(
-        peak / 1024 <= budget_mb,
+        streamed / 1024 <= budget_mb,
         "peak {} MB over the budget {budget_mb} MB",
-        peak / 1024
+        streamed / 1024
+    );
+    let ratio: u64 = std::env::var("MD_ARCHIVER_RSS_RATIO")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(6);
+    assert!(
+        streamed * ratio <= held,
+        "peak {} MB is more than 1/{ratio} of the whole date's {} MB",
+        streamed / 1024,
+        held / 1024
     );
 }
