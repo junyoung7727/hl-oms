@@ -1,17 +1,23 @@
-//! The handler of a daily job's end (ADR-043). `daily-job-alert@.service`
-//! (the jobs' `OnFailure=`) posts the alert `DailyJobFailed` (P2) to the
-//! loopback Alertmanager; `daily-job-resolve@.service` (`OnSuccess=`) posts
-//! the same labels with `endsAt` = now, which resolves it. The instance of
-//! both is the job unit's full name (`%n`).
+//! The handler of a daily job's end (ADR-043, ADR-045).
+//! `daily-job-alert@.service` (the jobs' `OnFailure=`) posts the alert
+//! `DailyJobFailed` (P2) to the loopback Alertmanager;
+//! `daily-job-resolve@.service` (`OnSuccess=`) posts the same labels with
+//! `endsAt` = now, which resolves it. The instance of both is the job unit's
+//! full name (`%n`). Then both push the job's gauges (result, duration,
+//! memory peak and cap, CPU) to the loopback VictoriaMetrics for the D6
+//! dashboard.
 //!
 //! Only the four daily jobs are accepted: `md-lake-seal@<venue>.service`,
 //! `md-archiver@<venue>.service`, `crypto-lake-audit@<venue>.service` with a
 //! venue of `[a-z0-9_-]+`, and `oms-export.service`. Anything else is
 //! refused before the unit state is read or anything is posted.
 //!
-//! Time: `startsAt` and `endsAt` come from the wall clock given to [`run`]
-//! (Alertmanager compares them with its own wall clock; a step back of the
-//! clock moves them back by as much). The retry bound uses the steady clock.
+//! Time: `startsAt`, `endsAt`, the gauges' timestamp and
+//! `daily_job_last_end_ts` come from the wall clock given to [`run`]
+//! (Alertmanager and VictoriaMetrics compare them with their own wall
+//! clock; a step back of the clock moves them back by as much). The
+//! duration is the difference of systemd's two monotonic timestamps of the
+//! run. The retry bound uses the steady clock.
 
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
@@ -23,6 +29,8 @@ pub const ALERT_NAME: &str = "DailyJobFailed";
 pub const SEVERITY: &str = "P2";
 /// Alertmanager's API v2 path for new alerts.
 pub const ALERTS_PATH: &str = "/api/v2/alerts";
+/// VictoriaMetrics' path for the Prometheus text format.
+pub const METRICS_PATH: &str = "/api/v1/import/prometheus";
 /// How long a fired alert stays firing when nothing resolves it: longer
 /// than one daily period, so a daily job that keeps failing stays firing
 /// (판단(모델 아님)).
@@ -30,16 +38,21 @@ pub const FIRING_FOR: Duration = Duration::from_secs(26 * 3600);
 /// The one job without a venue.
 pub const EXPORT_UNIT: &str = "oms-export.service";
 
-const USAGE: &str = "usage: daily-job-alert --alertmanager 127.0.0.1:<port> fire|resolve <unit>";
+const USAGE: &str = "usage: daily-job-alert --alertmanager 127.0.0.1:<port> --vm 127.0.0.1:<port> fire|resolve <unit>";
 
 /// Why the handler did not post.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Failure {
-    /// The command line, the unit name or the address was refused; nothing
+    /// The command line, the unit name or an address was refused; nothing
     /// was posted (exit 2).
     Refused(String),
-    /// Alertmanager did not take the alert within the retries (exit 1).
+    /// Alertmanager did not take the alert within the retries (exit 1). The
+    /// metrics were pushed all the same; the text says whether they were
+    /// taken.
     NotPosted(String),
+    /// Alertmanager took the alert, VictoriaMetrics did not take the
+    /// metrics within the retries (exit 1).
+    NotPushed(String),
 }
 
 /// Retries of the post. Each attempt connects, writes and reads within
@@ -77,11 +90,19 @@ enum Kind {
     Export,
 }
 
-const VENUE_TEMPLATES: &[(&str, Kind)] = &[
-    ("md-lake-seal", Kind::Seal),
-    ("md-archiver", Kind::Archiver),
-    ("crypto-lake-audit", Kind::Audit),
-];
+const VENUE_TEMPLATES: &[Kind] = &[Kind::Seal, Kind::Archiver, Kind::Audit];
+
+impl Kind {
+    /// The `job` label of the metrics: the template's name.
+    fn name(self) -> &'static str {
+        match self {
+            Kind::Seal => "md-lake-seal",
+            Kind::Archiver => "md-archiver",
+            Kind::Audit => "crypto-lake-audit",
+            Kind::Export => "oms-export",
+        }
+    }
+}
 
 struct Job<'a> {
     unit: &'a str,
@@ -105,8 +126,8 @@ fn job(unit: &str) -> Result<Job<'_>, String> {
         .ok_or_else(refused)?;
     let kind = VENUE_TEMPLATES
         .iter()
-        .find(|(t, _)| *t == template)
-        .map(|(_, k)| *k)
+        .copied()
+        .find(|k| k.name() == template)
         .ok_or_else(refused)?;
     let venue_ok = !venue.is_empty()
         && venue
@@ -122,20 +143,20 @@ fn job(unit: &str) -> Result<Job<'_>, String> {
     })
 }
 
-/// The Alertmanager address: a loopback address and port only.
-fn alertmanager(v: &str) -> Result<SocketAddr, String> {
+/// The Alertmanager or VictoriaMetrics address (`flag`): a loopback
+/// address and port only.
+fn loopback(flag: &str, v: &str) -> Result<SocketAddr, String> {
     let addr: SocketAddr = v
         .parse()
-        .map_err(|_| format!("--alertmanager {v:?} is not an address and port; {USAGE}"))?;
+        .map_err(|_| format!("{flag} {v:?} is not an address and port; {USAGE}"))?;
     if !addr.ip().is_loopback() {
-        return Err(format!("--alertmanager {addr} is not a loopback address"));
+        return Err(format!("{flag} {addr} is not a loopback address"));
     }
     Ok(addr)
 }
 
-/// `Result` and `ExecMainStatus` of `systemctl show -p Result -p
-/// ExecMainStatus <unit>`; `None` unless both are there and plain (a
-/// lower-case word, a number).
+/// `Result` and `ExecMainStatus` of the `systemctl show` output; `None`
+/// unless both are there and plain (a lower-case word, a number).
 fn outcome(show: &str) -> Option<(String, u32)> {
     let mut result = None;
     let mut status = None;
@@ -248,8 +269,98 @@ fn body(
     Ok(alert.to_string())
 }
 
+/// What `systemctl show` printed about the run, each `None` when systemd
+/// printed `[not set]`, `infinity`, an empty value or anything that is not
+/// a whole number.
+#[derive(Debug, Default)]
+struct Usage {
+    /// `ExecMainStartTimestampMonotonic`, `ExecMainExitTimestampMonotonic`:
+    /// microseconds on the monotonic clock, 0 when not set.
+    start_us: Option<u64>,
+    exit_us: Option<u64>,
+    memory_peak: Option<u64>,
+    memory_max: Option<u64>,
+    cpu_ns: Option<u64>,
+}
+
+fn usage(show: &str) -> Usage {
+    let mut u = Usage::default();
+    for (key, v) in show.lines().filter_map(|l| l.split_once('=')) {
+        let n = v.parse::<u64>().ok();
+        match key {
+            "ExecMainStartTimestampMonotonic" => u.start_us = n,
+            "ExecMainExitTimestampMonotonic" => u.exit_us = n,
+            "MemoryPeak" => u.memory_peak = n,
+            "MemoryMax" => u.memory_max = n,
+            "CPUUsageNSec" => u.cpu_ns = n,
+            _ => {}
+        }
+    }
+    u
+}
+
+/// The job's gauges in the Prometheus text format, each with the wall
+/// clock's time in milliseconds. The label values are the template's name
+/// and a venue of `[a-z0-9_-]+` (checked by [`job`]): nothing to escape.
+fn metrics(job: &Job, mode: Mode, now: SystemTime, u: &Usage) -> Result<String, String> {
+    let ms = now
+        .duration_since(UNIX_EPOCH)
+        .ok()
+        .and_then(|d| u64::try_from(d.as_millis()).ok())
+        .ok_or("the wall clock is before 1970 or out of range")?;
+    let secs = (ms / 1000).to_string();
+    let labels = match job.venue {
+        Some(v) => format!("job=\"{}\",venue=\"{v}\"", job.kind.name()),
+        None => format!("job=\"{}\"", job.kind.name()),
+    };
+    let ok = mode == Mode::Resolve;
+    let mut rows: Vec<(&str, String)> = vec![
+        ("daily_job_last_end_ts", secs.clone()),
+        ("daily_job_last_ok", u8::from(ok).to_string()),
+    ];
+    if ok {
+        rows.push(("daily_job_last_success_ts", secs));
+    }
+    // 0 is systemd's "not set"; an exit before the start belongs to an
+    // earlier run.
+    if let (Some(start), Some(exit)) = (u.start_us, u.exit_us)
+        && start > 0
+        && exit >= start
+    {
+        rows.push((
+            "daily_job_duration_seconds",
+            ((exit - start) as f64 / 1e6).to_string(),
+        ));
+    }
+    let gauges = [
+        (
+            "daily_job_memory_peak_bytes",
+            u.memory_peak.map(|b| b.to_string()),
+        ),
+        (
+            "daily_job_memory_max_bytes",
+            u.memory_max.map(|b| b.to_string()),
+        ),
+        (
+            "daily_job_cpu_seconds",
+            u.cpu_ns.map(|ns| (ns as f64 / 1e9).to_string()),
+        ),
+    ];
+    rows.extend(gauges.into_iter().filter_map(|(name, v)| Some((name, v?))));
+    Ok(rows
+        .into_iter()
+        .map(|(name, v)| format!("{name}{{{labels}}} {v} {ms}\n"))
+        .collect())
+}
+
 /// One POST; the HTTP status of the answer.
-fn post_once(addr: SocketAddr, body: &str, limit: Duration) -> Result<u16, String> {
+fn post_once(
+    addr: SocketAddr,
+    path: &str,
+    content_type: &str,
+    body: &str,
+    limit: Duration,
+) -> Result<u16, String> {
     let end = Instant::now() + limit;
     let left = || {
         end.checked_duration_since(Instant::now())
@@ -258,7 +369,7 @@ fn post_once(addr: SocketAddr, body: &str, limit: Duration) -> Result<u16, Strin
     };
     let mut s = TcpStream::connect_timeout(&addr, left()?).map_err(|e| format!("connect: {e}"))?;
     let request = format!(
-        "POST {ALERTS_PATH} HTTP/1.1\r\nHost: {addr}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        "POST {path} HTTP/1.1\r\nHost: {addr}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
         body.len()
     );
     s.set_write_timeout(Some(left()?))
@@ -293,14 +404,43 @@ fn post_once(addr: SocketAddr, body: &str, limit: Duration) -> Result<u16, Strin
     }
 }
 
-/// Posts `body` until Alertmanager answers 2xx, within `retry`.
-fn post(addr: SocketAddr, body: &str, retry: &Retry) -> Result<(), String> {
+/// Where a POST goes: the path, the body's type, and the words of the
+/// error when it is not taken.
+struct Target {
+    path: &'static str,
+    content_type: &'static str,
+    who: &'static str,
+    what: &'static str,
+}
+
+const ALERT: Target = Target {
+    path: ALERTS_PATH,
+    content_type: "application/json",
+    who: "Alertmanager",
+    what: "the alert",
+};
+
+const METRICS: Target = Target {
+    path: METRICS_PATH,
+    content_type: "text/plain",
+    who: "VictoriaMetrics",
+    what: "the job metrics",
+};
+
+/// Posts `body` until the server answers 2xx, within `retry`.
+fn post(addr: SocketAddr, to: &Target, body: &str, retry: &Retry) -> Result<(), String> {
     let start = Instant::now();
     let left = || retry.total.saturating_sub(start.elapsed());
     let mut last = "no attempt within the total time".to_string();
     for attempt in 1..=retry.attempts {
         // After `total` each attempt times out at once.
-        match post_once(addr, body, retry.per_try.min(left())) {
+        match post_once(
+            addr,
+            to.path,
+            to.content_type,
+            body,
+            retry.per_try.min(left()),
+        ) {
             Ok(code) if (200..300).contains(&code) => return Ok(()),
             Ok(code) => last = format!("attempt {attempt}: HTTP {code}"),
             Err(e) => last = format!("attempt {attempt}: {e}"),
@@ -310,37 +450,54 @@ fn post(addr: SocketAddr, body: &str, retry: &Retry) -> Result<(), String> {
         }
     }
     Err(format!(
-        "Alertmanager at {addr} did not take the alert: {last}"
+        "{} at {addr} did not take {}: {last}",
+        to.who, to.what
     ))
 }
 
-/// `--alertmanager <addr> fire|resolve <unit>`. `show` gives the output of
-/// `systemctl show -p Result -p ExecMainStatus <unit>` (fire only; `None`
-/// when it failed: the alert is posted without them). `now` is the wall
-/// clock.
+/// `--alertmanager <addr> --vm <addr> fire|resolve <unit>`. `show` gives the
+/// output of `systemctl show` for the unit with the properties `Result`,
+/// `ExecMainStatus`, `ExecMainStartTimestampMonotonic`,
+/// `ExecMainExitTimestampMonotonic`, `MemoryPeak`, `MemoryMax`,
+/// `CPUUsageNSec` (`None` when it failed: the alert is posted without the
+/// first two and the metrics without the rest). `now` is the wall clock.
+///
+/// The alert is posted first; the metrics are pushed after it, also when
+/// it was not taken.
 pub fn run(
     args: &[String],
     show: impl FnOnce(&str) -> Option<String>,
     now: SystemTime,
     retry: &Retry,
 ) -> Result<(), Failure> {
-    let [flag, addr, mode, unit] = args else {
+    let [am_flag, am, vm_flag, vm, mode, unit] = args else {
         return Err(Failure::Refused(USAGE.into()));
     };
-    if flag != "--alertmanager" {
+    if am_flag != "--alertmanager" || vm_flag != "--vm" {
         return Err(Failure::Refused(USAGE.into()));
     }
-    let addr = alertmanager(addr).map_err(Failure::Refused)?;
+    let am = loopback(am_flag, am).map_err(Failure::Refused)?;
+    let vm = loopback(vm_flag, vm).map_err(Failure::Refused)?;
     let mode = match mode.as_str() {
         "fire" => Mode::Fire,
         "resolve" => Mode::Resolve,
         _ => return Err(Failure::Refused(USAGE.into())),
     };
     let job = job(unit).map_err(Failure::Refused)?;
+    let shown = show(job.unit);
     let state = match mode {
-        Mode::Fire => show(job.unit).as_deref().and_then(outcome),
+        Mode::Fire => shown.as_deref().and_then(outcome),
         Mode::Resolve => None,
     };
     let body = body(&job, mode, now, state.as_ref()).map_err(Failure::NotPosted)?;
-    post(addr, &body, retry).map_err(Failure::NotPosted)
+    let gauges = metrics(&job, mode, now, &usage(shown.as_deref().unwrap_or("")))
+        .map_err(Failure::NotPosted)?;
+    let posted = post(am, &ALERT, &body, retry);
+    let pushed = post(vm, &METRICS, &gauges, retry);
+    match (posted, pushed) {
+        (Ok(()), Ok(())) => Ok(()),
+        (Ok(()), Err(m)) => Err(Failure::NotPushed(m)),
+        (Err(a), Ok(())) => Err(Failure::NotPosted(format!("{a} (the metrics were pushed)"))),
+        (Err(a), Err(m)) => Err(Failure::NotPosted(format!("{a}; {m}"))),
+    }
 }

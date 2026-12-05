@@ -262,10 +262,11 @@ const OMS_SANDBOX: &[(&str, &str, Want)] = &[
 /// on (U8). Alertmanager's `api_url` names that address (R11).
 pub const RELAY: &str = "tg-relay.service";
 pub const RELAY_LISTEN: &str = "127.0.0.1:18081";
-/// U25 (ADR-043): the handlers of a daily job's end. Each job's
+/// U25 (ADR-043, ADR-045): the handlers of a daily job's end. Each job's
 /// `OnFailure=` starts the alert handler and its `OnSuccess=` the resolve
 /// handler, with the job unit's full name as instance; the handlers post to
-/// the loopback Alertmanager and start nothing when they fail themselves.
+/// the loopback Alertmanager, push the job metrics to the loopback
+/// VictoriaMetrics, and start nothing when they fail themselves.
 const JOB_ALERT: &str = "daily-job-alert@.service";
 const JOB_RESOLVE: &str = "daily-job-resolve@.service";
 const HANDLERS: &[&str] = &[JOB_ALERT, JOB_RESOLVE];
@@ -278,15 +279,16 @@ const JOB_HOOKS: &[(&str, &str)] = &[
 /// The handler units' names in other units' text (without `.service`, as
 /// systemctl finds a unit by its bare name).
 const HANDLER_NAMES: &[&str] = &["daily-job-alert@", "daily-job-resolve@"];
-/// Their one command line each, with Alertmanager's loopback address.
+/// Their one command line each, with the loopback addresses of
+/// Alertmanager and VictoriaMetrics.
 const HANDLER_EXEC: &[(&str, &str)] = &[
     (
         JOB_ALERT,
-        "/usr/local/bin/daily-job-alert --alertmanager 127.0.0.1:9093 fire %i",
+        "/usr/local/bin/daily-job-alert --alertmanager 127.0.0.1:9093 --vm 127.0.0.1:8428 fire %i",
     ),
     (
         JOB_RESOLVE,
-        "/usr/local/bin/daily-job-alert --alertmanager 127.0.0.1:9093 resolve %i",
+        "/usr/local/bin/daily-job-alert --alertmanager 127.0.0.1:9093 --vm 127.0.0.1:8428 resolve %i",
     ),
 ];
 /// U25: a bounded oneshot whose only network is loopback.
@@ -1786,7 +1788,8 @@ fn u25_job_handlers(p: &Parsed, out: &mut Vec<Finding>) {
     }
     for &(name, command) in HANDLER_EXEC {
         for u in required(p, name, "U25", out) {
-            // The pinned line holds the address, 127.0.0.1:9093.
+            // The pinned line holds the addresses, 127.0.0.1:9093 and
+            // 127.0.0.1:8428.
             one_command(u, "U25", command, out);
             for &row in HANDLER_SETTINGS {
                 expect(u, "U25", row, out);
@@ -4020,20 +4023,29 @@ fn a_handler_starts_nothing_on_its_own_end() {
 
 #[test]
 fn a_handler_posts_to_the_loopback_alertmanager_only() {
+    // And pushes to the loopback VictoriaMetrics only (ADR-045).
     for (h, mode, other) in [
         (JOB_ALERT, "fire", "resolve"),
         (JOB_RESOLVE, "resolve", "fire"),
     ] {
-        let line = format!("--alertmanager 127.0.0.1:9093 {mode} %i");
+        let line = format!("--alertmanager 127.0.0.1:9093 --vm 127.0.0.1:8428 {mode} %i");
         for to in [
-            format!("--alertmanager 10.0.0.1:9093 {mode} %i"),
-            format!("--alertmanager 0.0.0.0:9093 {mode} %i"),
-            format!("--alertmanager 127.0.0.1:9094 {mode} %i"),
-            format!("--alertmanager 127.0.0.1:9093 --alertmanager 192.0.2.1:9093 {mode} %i"),
-            format!("{mode} %i"),
+            format!("--alertmanager 10.0.0.1:9093 --vm 127.0.0.1:8428 {mode} %i"),
+            format!("--alertmanager 0.0.0.0:9093 --vm 127.0.0.1:8428 {mode} %i"),
+            format!("--alertmanager 127.0.0.1:9094 --vm 127.0.0.1:8428 {mode} %i"),
+            format!(
+                "--alertmanager 127.0.0.1:9093 --alertmanager 192.0.2.1:9093 --vm 127.0.0.1:8428 {mode} %i"
+            ),
+            format!("--vm 127.0.0.1:8428 {mode} %i"),
+            // VictoriaMetrics: another host, another port, missing (the
+            // handler refuses a line without it), twice.
+            format!("--alertmanager 127.0.0.1:9093 --vm 10.0.0.1:8428 {mode} %i"),
+            format!("--alertmanager 127.0.0.1:9093 --vm 127.0.0.1:8429 {mode} %i"),
+            format!("--alertmanager 127.0.0.1:9093 {mode} %i"),
+            format!("--alertmanager 127.0.0.1:9093 --vm 127.0.0.1:8428 --vm 192.0.2.1:8428 {mode} %i"),
             // The other mode, or the unescaped instance (`-` becomes `/`).
-            format!("--alertmanager 127.0.0.1:9093 {other} %i"),
-            format!("--alertmanager 127.0.0.1:9093 {mode} %I"),
+            format!("--alertmanager 127.0.0.1:9093 --vm 127.0.0.1:8428 {other} %i"),
+            format!("--alertmanager 127.0.0.1:9093 --vm 127.0.0.1:8428 {mode} %I"),
         ] {
             plant(h, &line, &to, &["U25"]);
         }

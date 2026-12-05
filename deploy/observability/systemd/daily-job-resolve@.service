@@ -1,7 +1,8 @@
 # Not installed or enabled by this repository: docs/operations/observability.md.
 # Instance = the job unit's full name: the OnSuccess= handler of the four
 # daily jobs (ADR-043). Posts DailyJobFailed with endsAt = now; Alertmanager
-# sends no resolve message for an alert it never sent. No
+# sends no resolve message for an alert it never sent. Then pushes the job's
+# metrics to VictoriaMetrics for D6 (ADR-045). No
 # OnFailure=/OnSuccess= here: a failed handler starts nothing (no loop); the
 # alert then stays firing until its own end (26 h).
 [Unit]
@@ -11,8 +12,9 @@ Description=Resolves DailyJobFailed for the job %i, which succeeded
 Type=oneshot
 User=hlobs
 Group=hlobs
-ExecStart=/usr/local/bin/daily-job-alert --alertmanager 127.0.0.1:9093 resolve %i
-# At most 30 s of posts; the same bound as the alert handler.
+ExecStart=/usr/local/bin/daily-job-alert --alertmanager 127.0.0.1:9093 --vm 127.0.0.1:8428 resolve %i
+# systemctl show, then at most 30 s of posts to each; the same bound as the
+# alert handler.
 TimeoutStartSec=90
 # The alert handler's cap (it also runs systemctl show).
 MemoryMax=32M

@@ -77,6 +77,30 @@ fn json_strings(v: Option<&serde_json::Value>) -> Option<Vec<String>> {
         .collect()
 }
 
+/// The label vmalert adds to a log record's series: the name of the stats
+/// result (`count() as errors` → `stats_result="errors"`).
+const STATS_RESULT: &str = "stats_result";
+
+/// The fields of the first `| stats by (…)` of a LogsQL expression.
+fn stats_by(e: &str) -> Vec<String> {
+    let Some((_, rest)) = e.split_once("| stats") else {
+        return Vec::new();
+    };
+    rest.trim_start()
+        .strip_prefix("by")
+        .map(str::trim_start)
+        .and_then(|r| r.strip_prefix('('))
+        .and_then(|r| r.split_once(')'))
+        .map(|(list, _)| {
+            list.split(',')
+                .map(str::trim)
+                .filter(|f| !f.is_empty())
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 pub fn build(t: &Tree, p: &Parsed, out: &mut Vec<Finding>) -> Catalogue {
     let mut c = Catalogue::default();
     let Some(doc) = p.toml.get(CATALOGUE) else {
@@ -179,13 +203,21 @@ pub fn build(t: &Tree, p: &Parsed, out: &mut Vec<Finding>) -> Catalogue {
         c.add(name, Writer::Qdp, labels.into_iter().collect(), out);
     }
     // A record has the labels of the metrics its expression reads and the
-    // labels the rule sets.
-    for r in rules::collect(p).0.iter().filter(|r| !r.vlogs) {
+    // labels the rule sets. A log record (vmalert-logs remote-writes it) has
+    // the fields of its `stats by (…)` and `stats_result`, the stats
+    // result's name (vmalert v1.157.0, ADR-045).
+    for r in &rules::collect(p).0 {
         let Some(name) = r.record() else { continue };
         let mut labels: BTreeSet<String> = BTreeSet::new();
-        for n in expr::scan(r.expr().unwrap_or("")).names {
-            if let Some((_, l)) = c.metrics.get(&n) {
-                labels.extend(l.iter().cloned());
+        let e = r.expr().unwrap_or("");
+        if r.vlogs {
+            labels.extend(stats_by(e));
+            labels.insert(STATS_RESULT.to_string());
+        } else {
+            for n in expr::scan(e).names {
+                if let Some((_, l)) = c.metrics.get(&n) {
+                    labels.extend(l.iter().cloned());
+                }
             }
         }
         labels.extend(r.label_keys());
@@ -260,6 +292,63 @@ fn a_removed_recording_rule_makes_its_name_unknown() {
     let f = check(&t);
     assert_rules(&f, &["R1", "R2b", "R7", "G7"]);
     assert_eq!(f.iter().filter(|x| x.rule == "R1").count(), 2, "{f:?}");
+}
+
+const MD_LOGS: &str = "deploy/observability/vmalert/logs/market-data-logs.rules.json";
+
+/// The catalogue of a tree, and its findings.
+fn catalogue_of(t: &Tree) -> (Catalogue, Vec<Finding>) {
+    let mut out = Vec::new();
+    let p = crate::tree::parse(t, &mut out);
+    let c = build(t, &p, &mut out);
+    (c, out)
+}
+
+#[test]
+fn a_log_recording_rule_names_a_metric_with_its_by_fields() {
+    // vmalert records a vlogs rule per group of its `stats by (…)` and adds
+    // the stats result's name as `stats_result` (ADR-045).
+    let (c, out) = catalogue_of(&Tree::real());
+    assert!(out.is_empty(), "{out:?}");
+    let labels = |c: &Catalogue| c.metrics.get("md_collector_error_lines_5m").cloned();
+    let want = |l: &[&str]| -> BTreeSet<String> { l.iter().map(|x| x.to_string()).collect() };
+    assert_eq!(
+        labels(&c),
+        Some((Writer::Record, want(&["stats_result", "venue"])))
+    );
+    // Other `by` lists, the rule's own labels, no list.
+    for (from, to, l) in [
+        (
+            "stats by (venue) count() as errors\"",
+            "stats by(venue, level) count() as errors\"",
+            &["level", "stats_result", "venue"][..],
+        ),
+        (
+            "stats by (venue) count() as errors\"",
+            "stats count() as errors\"",
+            &["stats_result"][..],
+        ),
+        (
+            "\"record\": \"md_collector_error_lines_5m\",",
+            "\"record\": \"md_collector_error_lines_5m\", \"labels\": {\"host\": \"pc\"},",
+            &["host", "stats_result", "venue"][..],
+        ),
+    ] {
+        let mut t = Tree::real();
+        t.replace(MD_LOGS, from, to);
+        let (c, _) = catalogue_of(&t);
+        assert_eq!(labels(&c), Some((Writer::Record, want(l))), "{to}");
+    }
+    // Renamed: D3's panel reads a name nobody writes.
+    let mut t = Tree::real();
+    t.replace(
+        MD_LOGS,
+        "\"record\": \"md_collector_error_lines_5m\"",
+        "\"record\": \"md_collector_error_lines\"",
+    );
+    let f = check(&t);
+    assert_rules(&f, &["G7"]);
+    assert!(f[0].text.contains("md_collector_error_lines_5m"), "{f:?}");
 }
 
 #[test]
