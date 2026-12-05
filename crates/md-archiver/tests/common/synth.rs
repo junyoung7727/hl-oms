@@ -53,6 +53,46 @@ pub fn book_frame(kind: &str, t: i64, u: i64, bids: &[(i64, i64)], asks: &[(i64,
     .into_bytes()
 }
 
+/// The instruments body with one row per symbol, each a copy of the golden
+/// BTCUSDT row.
+pub fn instruments_body_for(symbols: &[&str]) -> Vec<u8> {
+    let mut v: Value = serde_json::from_slice(&instruments_body()).expect("json");
+    let row = v["result"]["list"][0].clone();
+    v["result"]["list"] = Value::Array(
+        symbols
+            .iter()
+            .map(|s| {
+                let mut r = row.clone();
+                r["symbol"] = json!(s);
+                r
+            })
+            .collect(),
+    );
+    v.to_string().into_bytes()
+}
+
+/// A frame of BTCUSDT made a frame of `symbol`.
+pub fn for_symbol(frame: Vec<u8>, symbol: &str) -> Vec<u8> {
+    String::from_utf8(frame)
+        .expect("utf8")
+        .replace("BTCUSDT", symbol)
+        .into_bytes()
+}
+
+/// A ticker snapshot (or delta) with a last price in units of 0.1.
+pub fn ticker_frame(kind: &str, t: i64, last: i64) -> Vec<u8> {
+    json!({
+        "topic": "tickers.BTCUSDT",
+        "type": kind,
+        "ts": ms(t) - 1,
+        "cs": 9,
+        "data": {"symbol": "BTCUSDT", "lastPrice": format!("{}.{}", last / 10, last % 10),
+                 "bid1Price": format!("{}.{}", (last - 1) / 10, (last - 1) % 10), "bid1Size": "1.000"},
+    })
+    .to_string()
+    .into_bytes()
+}
+
 pub fn trade_frame(t: i64, ids: &[&str]) -> Vec<u8> {
     let data: Vec<Value> = ids
         .iter()
@@ -86,11 +126,15 @@ pub fn note(t: i64, body: Value) -> Record {
     }
 }
 
+/// Runs of one topic file: (session_ns, the hour of the segment when it is
+/// not the records' own, records).
+type Runs = Vec<(i64, Option<i64>, Vec<Record>)>;
+
 /// A synthetic lake: add records per file, then `write`.
 #[derive(Default)]
 pub struct Synth {
-    /// topic file id → session runs (session_ns, records) in order.
-    topics: BTreeMap<String, Vec<(i64, Vec<Record>)>>,
+    /// topic file id → session runs in order.
+    topics: BTreeMap<String, Runs>,
     sessions: BTreeMap<String, (String, i64, Vec<Record>)>,
 }
 
@@ -98,17 +142,49 @@ impl Synth {
     /// Records of one collector session for `channel` of `BTCUSDT` on the
     /// date of the first record. Runs must be added in session order.
     pub fn topic(&mut self, channel: &str, session_ns: i64, records: Vec<Record>) {
-        let d = date(records[0].recv_ns);
         let symbol = if channel == "instruments" {
             "_all"
         } else {
             "BTCUSDT"
         };
+        self.topic_for(channel, symbol, session_ns, records);
+    }
+
+    /// `topic` for another symbol.
+    pub fn topic_for(
+        &mut self,
+        channel: &str,
+        symbol: &str,
+        session_ns: i64,
+        records: Vec<Record>,
+    ) {
+        let d = date(records[0].recv_ns);
         let id = format!("venue=bybit/market=linear/channel={channel}/date={d}/{symbol}");
         self.topics
             .entry(id)
             .or_default()
-            .push((session_ns, records));
+            .push((session_ns, None, records));
+    }
+
+    /// Records written into the segment of the hour that starts at
+    /// `hour_ns`, after the runs already in it, whatever their `recv_ns`: a
+    /// record the collector wrote late into the next hour's file (md-lake
+    /// writer), or a later session of that hour (the sealer appends
+    /// sessions in order).
+    pub fn late(
+        &mut self,
+        channel: &str,
+        symbol: &str,
+        session_ns: i64,
+        hour_ns: i64,
+        records: Vec<Record>,
+    ) {
+        let d = date(hour_ns);
+        let id = format!("venue=bybit/market=linear/channel={channel}/date={d}/{symbol}");
+        self.topics
+            .entry(id)
+            .or_default()
+            .push((session_ns, Some(hour_ns), records));
     }
 
     pub fn instruments(&mut self, session_ns: i64, recv_ns: i64) {
@@ -145,9 +221,9 @@ impl Synth {
             let symbol = parts[4];
             // One segment per hour; inside an hour the runs follow each other.
             let mut by_hour: BTreeMap<i64, Vec<(i64, Vec<&Record>)>> = BTreeMap::new();
-            for (s, recs) in runs {
+            for (s, at, recs) in runs {
                 for r in recs {
-                    let h = hour_start(r.recv_ns);
+                    let h = at.unwrap_or_else(|| hour_start(r.recv_ns));
                     let e = by_hour.entry(h).or_default();
                     match e.last_mut() {
                         Some((ls, v)) if *ls == *s => v.push(r),

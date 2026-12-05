@@ -372,6 +372,10 @@ _Avoid_: segment, batch
 A derived `book_msg` row (`kind = 2`) at the start of an L1 hour (or day) file: the full book of the connection followed then, with the lineage of the last record applied; written only while the symbol has book state.
 _Avoid_: snapshot (that is the venue's message)
 
+**Complete hour** (완성된 시간):
+An hour of a topic's L1 rows that no record left to read (pass 1 knows the least hour of the rest of each file) and no hour start still to apply (a checkpoint row goes to its own hour) can add a row to; the archiver sorts and writes it then and frees it, so a replay holds about two hours of rows, not the date (ADR-048).
+_Avoid_: closed hour, sealed hour (those are the collector's and the sealer's hours of L0)
+
 **Book state** (호가 상태):
 What replay holds for a symbol between a snapshot row and the first break (a sequence gap, a parse error, the end of every connection that carries the topic, a `collector_down`, `disk_floor` or `stale` note); checkpoint rows exist only inside it.
 _Avoid_: book (the in-memory structure), sync
