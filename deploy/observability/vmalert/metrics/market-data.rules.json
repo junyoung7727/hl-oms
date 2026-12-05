@@ -122,6 +122,24 @@
           }
         }
       ]
+    },
+    {
+      "name": "market-data-baseline",
+      "interval": "5m",
+      "rules": [
+        {
+          "record": "md_bytes_per_msg",
+          "expr": "sum by (venue, market, channel) (sum_over_time(md_bytes[5m])) / sum by (venue, market, channel) (sum_over_time(md_msgs[5m]))"
+        },
+        {
+          "record": "md_bytes_per_msg:median7d",
+          "expr": "quantile_over_time(0.5, md_bytes_per_msg[7d])"
+        },
+        {
+          "record": "md_spread_bp:median1d",
+          "expr": "quantile_over_time(0.5, md_spread_bp[1d])"
+        }
+      ]
     }
   ]
 }

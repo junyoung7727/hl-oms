@@ -96,7 +96,7 @@
       "description": "**무엇**: 종목마다 가장 비싸게 사겠다는 가격과 가장 싸게 팔겠다는 가격의 차이(스프레드)예요. 가격 대비 비율로, 단위는 bp예요(1 bp = 0.01%, 100 bp = 1%).\n\n**정상**: 많이 거래되는 종목은 1~2 bp 안팎이에요.\n\n**이상할 때**: 차이가 크면 그 종목은 사고팔 때 손해가 커요. 호가가 멈췄거나 매수·매도 가격이 뒤집힌 종목은 값이 없어서 빠져요. 알림은 없어요.",
       "gridPos": {
         "h": 8,
-        "w": 8,
+        "w": 6,
         "x": 0,
         "y": 0
       },
@@ -183,14 +183,108 @@
       ]
     },
     {
+      "id": 8,
+      "type": "table",
+      "title": "평소보다 가격 차이가 벌어진 종목 20개",
+      "description": "**무엇**: 종목마다 지금 매수·매도 가격 차이(스프레드) ÷ 그 종목의 지난 하루 중앙값이에요. 1이면 평소와 같고, 3이면 평소의 세 배예요. 모든 종목 중 큰 20개만 보여요. 중앙값은 5분마다 계산하는 기록 규칙(md_spread_bp:median1d)이에요.\n\n**정상**: 1 근처예요. 하루 창은 판단(모델 아님)이고 규칙이 아니에요.\n\n**이상할 때**: 몇 배로 벌어진 종목은 지금 주문이 빠졌거나 시장이 흔들리는 중이에요. 왼쪽 표(가격 차이 자체)와 함께 보고, 위 '종목' 칸에서 그 종목을 골라 그래프로 봐요. 수집을 시작한 첫날은 중앙값이 모자라요. 알림은 없어요.",
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 6,
+        "y": 0
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "topk(20, md_spread_bp{venue=~\"$venue\", market=~\"$market\"} / (md_spread_bp:median1d{venue=~\"$venue\", market=~\"$market\"} > 0))",
+          "legendFormat": "{{venue}} {{market}} {{symbol}}",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "linear": {
+                  "text": "선물(USDT)",
+                  "index": 0
+                },
+                "inverse": {
+                  "text": "선물(코인)",
+                  "index": 1
+                },
+                "spot": {
+                  "text": "현물",
+                  "index": 2
+                },
+                "option": {
+                  "text": "옵션",
+                  "index": 3
+                },
+                "orderbook.50": {
+                  "text": "호가",
+                  "index": 4
+                },
+                "publicTrade": {
+                  "text": "체결",
+                  "index": 5
+                },
+                "tickers": {
+                  "text": "시세 요약",
+                  "index": 6
+                },
+                "bybit": {
+                  "text": "Bybit",
+                  "index": 7
+                }
+              }
+            }
+          ],
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "venue": "거래소",
+              "market": "시장",
+              "symbol": "종목",
+              "channel": "데이터 종류",
+              "side": "방향",
+              "Value": "평소(하루 중앙값)의 몇 배"
+            }
+          }
+        }
+      ]
+    },
+    {
       "id": 2,
       "type": "table",
       "title": "주문이 얇은 종목 20개 (USDT 환산)",
       "description": "**무엇**: 가장 가까운 10개 가격대에 쌓인 주문량을 USDT로 바꾼 값이에요. 작은 순으로 20개예요. 매수·매도가 따로 한 줄씩이에요.\n\n**정상**: 많이 거래되는 종목일수록 커요.\n\n**이상할 때**: 작으면 조금만 사고팔아도 가격이 크게 움직여요. 가격이 없는 종목(호가가 멈춘 종목)은 빠져요. 알림은 없어요.",
       "gridPos": {
         "h": 8,
-        "w": 8,
-        "x": 8,
+        "w": 6,
+        "x": 12,
         "y": 0
       },
       "datasource": {
@@ -282,8 +376,8 @@
       "description": "**무엇**: 가장 가까운 10개 가격대에 쌓인 주문량을 코인 개수로 보여 줘요(BTCUSDT면 BTC 개수).\n\n**정상**: —\n\n**이상할 때**: 코인마다 가격이 달라서 종목끼리 비교하면 안 돼요(BTC 1개와 DOGE 1개). 비교는 위 'USDT 환산' 표로 해요.",
       "gridPos": {
         "h": 8,
-        "w": 8,
-        "x": 16,
+        "w": 6,
+        "x": 18,
         "y": 0
       },
       "datasource": {

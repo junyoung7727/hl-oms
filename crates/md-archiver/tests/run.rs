@@ -32,6 +32,7 @@ fn args(lake: &Path) -> RunArgs {
         disk_floor_bytes: 1,
         now_ns: NOW,
         free: plenty(),
+        vm: None,
     }
 }
 

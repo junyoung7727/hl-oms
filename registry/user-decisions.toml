@@ -215,3 +215,12 @@ recommendation = "기본값: BTCUSDT(ADR-044 §7)"
 alternatives = ["시장에서 거래량이 가장 큰 종목", "자주 보는 종목 여럿"]
 impact = "D5를 처음 열 때 그 종목의 선만 그린다. 표는 늘 모든 종목에서 고른다"
 defer_until = "언제든"
+
+[[decision]]
+id = "U-25"
+title = "VictoriaMetrics가 같은 시각의 표본을 다시 받을 때"
+why = "아카이버는 날짜의 지표를 그 날짜 끝 시각으로 올린다(ADR-046). --rebuild로 다시 보내거나, 대기 파일의 묶음을 VictoriaMetrics가 저장하고 답만 잃어 다음 실행이 다시 보내면 VictoriaMetrics(-dedup.minScrapeInterval 없음)는 같은 시각의 표본을 둘 다 두고, 7일 중앙값은 그 날짜를 두 번 센다. 값이 바뀐 다시 만들기는 나중 값이 보였지만 보장은 아니다(A-29)"
+recommendation = "기본값: VictoriaMetrics의 플래그를 바꾸지 않는다(모든 지표에 적용되는 설정이라 이 변경의 범위 밖). 다시 만들기는 드물고(파서를 고친 뒤, 보내기를 놓친 날짜) 그 날짜의 막대는 나중 값을 보였다"
+alternatives = ["victoriametrics.service에 -dedup.minScrapeInterval=1ms(같은 시각의 표본을 하나로; 모든 지표에 적용, U10 검사와 설치 X1 변경)", "다시 보내기 전에 /api/v1/admin/tsdb/delete_series로 계열을 지움(날짜가 아니라 계열 전체를 지움)"]
+impact = "결정 전까지 --rebuild한 날짜는 그 뒤 7일의 중앙값에 두 번 들어간다. 패널의 막대와 최근 값은 그대로였다"
+defer_until = "파서를 바꿔 여러 날짜를 --rebuild하기 전"

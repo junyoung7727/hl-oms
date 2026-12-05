@@ -4,6 +4,7 @@
 pub mod build;
 pub mod commit;
 pub mod input;
+pub mod metrics;
 pub mod parquet_out;
 pub mod registry;
 pub mod retain;

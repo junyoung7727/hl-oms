@@ -919,6 +919,70 @@
      "exp_alerts": []
     }
    ]
+  },
+  {
+   "interval": "10s",
+   "input_series": [
+    {
+     "series": "md_spread_bp{venue=\"bybit\",market=\"linear\",channel=\"orderbook.50\",symbol=\"BTCUSDT\"}",
+     "values": "1 2 3 4 100 100"
+    }
+   ],
+   "metricsql_expr_test": [
+    {
+     "expr": "md_spread_bp:median1d",
+     "eval_time": "1m",
+     "exp_samples": [
+      {
+       "labels": "md_spread_bp:median1d{venue=\"bybit\",market=\"linear\",channel=\"orderbook.50\",symbol=\"BTCUSDT\"}",
+       "value": 3.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "interval": "10s",
+   "input_series": [
+    {
+     "series": "md_bytes{venue=\"bybit\",market=\"linear\",channel=\"orderbook.50\",conn=\"1\"}",
+     "values": "_ 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000 4000 6000"
+    },
+    {
+     "series": "md_msgs{venue=\"bybit\",market=\"linear\",channel=\"orderbook.50\",conn=\"1\"}",
+     "values": "_ 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30 10 30"
+    },
+    {
+     "series": "md_bytes{venue=\"bybit\",market=\"linear\",channel=\"orderbook.50\",conn=\"2\"}",
+     "values": "_ 30000x59"
+    },
+    {
+     "series": "md_msgs{venue=\"bybit\",market=\"linear\",channel=\"orderbook.50\",conn=\"2\"}",
+     "values": "_ 60x59"
+    }
+   ],
+   "metricsql_expr_test": [
+    {
+     "expr": "md_bytes_per_msg",
+     "eval_time": "9m",
+     "exp_samples": [
+      {
+       "labels": "md_bytes_per_msg{venue=\"bybit\",market=\"linear\",channel=\"orderbook.50\"}",
+       "value": 437.5
+      }
+     ]
+    },
+    {
+     "expr": "md_bytes_per_msg:median7d",
+     "eval_time": "9m",
+     "exp_samples": [
+      {
+       "labels": "md_bytes_per_msg:median7d{venue=\"bybit\",market=\"linear\",channel=\"orderbook.50\"}",
+       "value": 437.5
+      }
+     ]
+    }
+   ]
   }
  ]
 }

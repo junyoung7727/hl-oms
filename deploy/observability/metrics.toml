@@ -394,6 +394,61 @@ name = "daily_job_cpu_seconds"
 labels = ["job", "venue"]
 source = "crates/daily-job-alert/src/lib.rs"
 
+# The archiver's content metrics (ADR-046): one sample per built date at
+# the end of that UTC date (no date label), and two per run at the run's
+# time. Recording rules (md_bytes_per_msg, md_bytes_per_msg:median7d,
+# md_spread_bp:median1d) are catalogued from their rule files.
+
+[[metric]]
+name = "lake_l1_rows"
+labels = ["venue", "table"]
+source = "crates/md-archiver/src/metrics.rs"
+
+[[metric]]
+name = "lake_l1_gap_rows"
+labels = ["venue", "kind"]
+source = "crates/md-archiver/src/metrics.rs"
+
+[[metric]]
+name = "lake_l1_dup_rows"
+labels = ["venue", "table"]
+source = "crates/md-archiver/src/metrics.rs"
+
+[[metric]]
+name = "lake_l1_unattributed_trade_drops"
+labels = ["venue"]
+source = "crates/md-archiver/src/metrics.rs"
+
+[[metric]]
+name = "lake_l0_date_bytes"
+labels = ["venue", "channel"]
+source = "crates/md-archiver/src/metrics.rs"
+
+[[metric]]
+name = "lake_l1_trades"
+labels = ["venue", "market", "symbol"]
+source = "crates/md-archiver/src/metrics.rs"
+
+[[metric]]
+name = "lake_l1_trade_px_range_bp"
+labels = ["venue", "market", "symbol"]
+source = "crates/md-archiver/src/metrics.rs"
+
+[[metric]]
+name = "lake_l1_crossed_book_rows"
+labels = ["venue"]
+source = "crates/md-archiver/src/metrics.rs"
+
+[[metric]]
+name = "lake_l1_built_through_ts"
+labels = ["venue"]
+source = "crates/md-archiver/src/metrics.rs"
+
+[[metric]]
+name = "lake_archiver_waiting_dates"
+labels = ["venue"]
+source = "crates/md-archiver/src/metrics.rs"
+
 [[stack]]
 name = "up"
 labels = ["job", "instance"]

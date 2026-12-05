@@ -83,6 +83,17 @@
           }
         },
         {
+          "alert": "LakeDailyIncomplete",
+          "expr": "time() - max by (venue) (last_over_time(lake_l1_built_through_ts{venue=\"bybit\"}[3d])) > 97200 or absent_over_time(lake_l1_built_through_ts{venue=\"bybit\"}[3d])",
+          "labels": {
+            "severity": "P2",
+            "venue": "bybit"
+          },
+          "annotations": {
+            "summary": "bybit의 어제(UTC 날짜) 정리본(L1)이 12:00 KST까지 만들어지지 않았다(또는 아카이버가 3일 동안 값을 보내지 않았다). D6 '흐름' 행에서 어느 단계에서 멈췄는지 보고, systemctl status md-archiver@bybit와 journalctl -u md-archiver@bybit로 대기(waiting) 이유나 실패를 찾는다."
+          }
+        },
+        {
           "alert": "LakeNotAudited",
           "expr": "max by (venue) (last_over_time(lake_audit_not_audited_files[3d])) > 0",
           "for": "1h",

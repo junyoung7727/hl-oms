@@ -1,8 +1,8 @@
 //! Rule rules (ADR-035 D7, ADR-037): the vmalert rule files and the scrape
 //! config. R1 every metric name is in the catalogue, R3 every label is
 //! known, R4 every function is allowed, R5 every alert has a severity and a
-//! summary and one Watchdog exists, R6 the liveness, lake-gauge and
-//! audit-age rules of every configured venue and the OMS, projector,
+//! summary and one Watchdog exists, R6 the liveness, lake-gauge,
+//! audit-age and daily-goal rules of every configured venue and the OMS, projector,
 //! journal-gauge and watcher rules of every trading venue, R7 the design's
 //! lake, disk and journal rules, every watcher rule but `WatcherDown`, and the intervals of the groups
 //! that hold the pinned rules, R8 log groups are `vlogs` and metric groups are not, R9 the scrape
@@ -53,6 +53,16 @@ const PER_VENUE: &[PerVenue] = &[
         "lake.rules.json",
         "lake-audit",
         "time() - last_over_time(lake_audit_last_run_ts{venue=\"<V>\"}[3d]) > 129600 or absent_over_time(lake_audit_last_run_ts{venue=\"<V>\"}[36h])",
+    ),
+    // The daily goal (ADR-046): yesterday's UTC date is in L1 by 03:00 UTC
+    // (12:00 KST), i.e. built through more than 27 h ago, or no value in
+    // 3 days.
+    (
+        "LakeDailyIncomplete",
+        "P2",
+        "lake.rules.json",
+        "lake-audit",
+        "time() - max by (venue) (last_over_time(lake_l1_built_through_ts{venue=\"<V>\"}[3d])) > 97200 or absent_over_time(lake_l1_built_through_ts{venue=\"<V>\"}[3d])",
     ),
 ];
 
@@ -1310,6 +1320,7 @@ fn every_configured_venue_has_a_collector_liveness_rule() {
     copy_for(&mut t, "MdCollectorDown", "okx");
     copy_for(&mut t, "MdLakeGaugesMissing", "okx");
     copy_for(&mut t, "LakeAuditStale", "okx");
+    copy_for(&mut t, "LakeDailyIncomplete", "okx");
     assert_rules(&crate::check(&t), &[]);
     // The absent branch dropped (the dead collector that pushes nothing).
     set_expr(
@@ -1360,6 +1371,7 @@ fn every_configured_venue_has_a_lake_gauges_missing_rule() {
     let mut t = with_okx();
     copy_for(&mut t, "MdCollectorDown", "okx");
     copy_for(&mut t, "LakeAuditStale", "okx");
+    copy_for(&mut t, "LakeDailyIncomplete", "okx");
     let f = crate::check(&t);
     assert_rules(&f, &["R6"]);
     assert!(
@@ -1389,6 +1401,7 @@ fn every_configured_venue_has_an_audit_stale_rule() {
     let mut t = with_okx();
     copy_for(&mut t, "MdCollectorDown", "okx");
     copy_for(&mut t, "MdLakeGaugesMissing", "okx");
+    copy_for(&mut t, "LakeDailyIncomplete", "okx");
     let f = crate::check(&t);
     assert_rules(&f, &["R6"]);
     assert!(
@@ -1434,6 +1447,51 @@ fn every_configured_venue_has_an_audit_stale_rule() {
         v["groups"][1]["rules"].as_array_mut().unwrap().push(r);
     });
     assert_rules(&crate::check(&t), &["R6"]);
+}
+
+#[test]
+fn every_configured_venue_has_a_daily_incomplete_rule() {
+    let mut t = with_okx();
+    copy_for(&mut t, "MdCollectorDown", "okx");
+    copy_for(&mut t, "MdLakeGaugesMissing", "okx");
+    copy_for(&mut t, "LakeAuditStale", "okx");
+    let f = crate::check(&t);
+    assert_rules(&f, &["R6"]);
+    assert!(
+        f.len() == 1
+            && f[0]
+                .text
+                .contains("venue okx needs exactly one LakeDailyIncomplete"),
+        "{f:?}"
+    );
+    for e in [
+        // The absent branch dropped (an archiver that never pushes), the
+        // age branch dropped, a day later (51 h).
+        "time() - max by (venue) (last_over_time(lake_l1_built_through_ts{venue=\"bybit\"}[3d])) > 97200",
+        "absent_over_time(lake_l1_built_through_ts{venue=\"bybit\"}[3d])",
+        "time() - max by (venue) (last_over_time(lake_l1_built_through_ts{venue=\"bybit\"}[3d])) > 183600 or absent_over_time(lake_l1_built_through_ts{venue=\"bybit\"}[3d])",
+    ] {
+        set_expr(LAKE, "LakeDailyIncomplete", e, &["R6"]);
+    }
+    // The raw gauge: D6's goal no longer reads what the alert reads (G8).
+    set_expr(
+        LAKE,
+        "LakeDailyIncomplete",
+        "time() - max by (venue) (lake_l1_built_through_ts{venue=\"bybit\"}) > 97200 or absent_over_time(lake_l1_built_through_ts{venue=\"bybit\"}[3d])",
+        &["R6", "G8"],
+    );
+    plant_rule(
+        LAKE,
+        "LakeDailyIncomplete",
+        |r| r["for"] = Value::String("1h".into()),
+        &["R6"],
+    );
+    plant_rule(
+        LAKE,
+        "LakeDailyIncomplete",
+        |r| r["labels"]["severity"] = Value::String("P3".into()),
+        &["R6"],
+    );
 }
 
 /// The real tree with a second trading venue whose watcher labels it.

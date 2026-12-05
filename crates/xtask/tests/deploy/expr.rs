@@ -4,7 +4,8 @@
 //! syntax where the binary exists.
 
 /// Functions the rule files may use (rule R4). `label_values` is Grafana
-/// templating only; `bottomk` is used by dashboard tables (G11).
+/// templating only; `bottomk` is used by dashboard tables (G11);
+/// `quantile_over_time` by the baselines (ADR-046).
 pub const FUNCTIONS: &[&str] = &[
     "time",
     "vector",
@@ -16,6 +17,7 @@ pub const FUNCTIONS: &[&str] = &[
     "min_over_time",
     "sum_over_time",
     "count_over_time",
+    "quantile_over_time",
     "increase",
     "resets",
     "rate",
