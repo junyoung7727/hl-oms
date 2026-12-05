@@ -8,8 +8,7 @@ use std::fs;
 use common::lake::{EXTRA_INSTRUMENTS_ID, golden_lake, golden_segments};
 use md_archiver::input::{
     ConnKey, DateState, InputError, InstrumentsInEffect, L0File, LaterHours, Pass1, RecRef,
-    Response,
-    date_state, for_each_record, has_l1, l0_dates,
+    Response, date_state, for_each_record, has_l1, l0_dates,
 };
 use md_core::adapter::Instrument;
 use md_lake::fs::RealFs;
@@ -209,7 +208,7 @@ fn later_hours_is_the_least_hour_of_the_rest() {
             x ^= x << 17;
             // Mostly rising, sometimes back by up to three hours.
             let base = recv.last().copied().unwrap_or(1_000 * h);
-            let step = (x % (h as u64 / 2)) as i64 - if x % 5 == 0 { 3 * h } else { 0 };
+            let step = (x % (h as u64 / 2)) as i64 - if x.is_multiple_of(5) { 3 * h } else { 0 };
             recv.push(base + step);
         }
         let mut l = LaterHours::default();
@@ -218,7 +217,11 @@ fn later_hours_is_the_least_hour_of_the_rest() {
         }
         for i in 0..=n + 1 {
             let want = recv.iter().skip(i).map(|r| r.div_euclid(h)).min();
-            assert_eq!(l.least_from(i as u64), want, "case {case} from {i}: {recv:?}");
+            assert_eq!(
+                l.least_from(i as u64),
+                want,
+                "case {case} from {i}: {recv:?}"
+            );
         }
     }
 }

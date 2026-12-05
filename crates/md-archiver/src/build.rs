@@ -5,6 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::{Condvar, Mutex};
 
 use md_core::adapter::{Instrument, MarketDataAdapter, Route};
 use md_core::{BookUpdate, Normalized, OrderBook, SeqRule, Side, StreamKey};
@@ -14,8 +15,8 @@ use md_lake::time::{DAY_NS, HOUR_NS, date, date_start};
 use serde_json::{Value, json};
 
 use crate::input::{
-    ConnInfo, ConnKey, DateState, FileKind, InputError, InstrumentsInEffect, L0File, NoteRec,
-    Pass1, RecRef, Refusal, Response, Topic, date_state, for_each_record,
+    ConnInfo, ConnKey, DateState, FileKind, InputError, InstrumentsInEffect, L0File, LaterHours,
+    NoteRec, Pass1, RecRef, Refusal, Response, Topic, date_state, for_each_record,
 };
 use crate::metrics::TradePx;
 use crate::parquet_out::{FileWriter, WriteError, WriteSettings};
@@ -32,6 +33,11 @@ pub const INSTRUMENT_LOOKBACK_DAYS: i64 = 7;
 /// Rows written between two disk-floor checks (judgement: about every
 /// 30 MB of L1).
 pub const DISK_CHECK_ROWS: u64 = 100_000;
+
+/// Complete hours a replay may hold while the topics before it in the same
+/// files have not written those hours yet; then it waits (ADR-048;
+/// judgement).
+pub const MAX_WAITING_HOURS: usize = 2;
 
 /// Called before each new file: `Err` stops the build (spec R7).
 #[derive(Clone)]
@@ -607,18 +613,271 @@ fn parse_record(
         .map_err(|e| e.reason)
 }
 
-/// Rows of one topic, by output file, and its gap rows.
+/// What one topic's replay leaves after its rows went to the files: its
+/// gap rows and the facts of ADR-046.
 #[derive(Default)]
 struct TopicOut {
-    book: BTreeMap<usize, Vec<BookRow>>,
-    trade: Vec<TradeRow>,
-    ticker: Vec<TickerRow>,
     gaps: Vec<GapRow>,
     unattributed_drops: u64,
     /// Trade rows of the date dropped by de-duplication.
     dup_rows: u64,
     /// Book rows of the date after which the book was crossed.
     crossed: u64,
+    /// The prices of the date's trade rows (a trade channel).
+    trade_px: Vec<f64>,
+    /// The most rows the replay held at once.
+    max_held: u64,
+}
+
+/// Rows of one topic not yet written, by the hour of their `recv_ns`
+/// ([`Ctx::hour_of`]). Every sort key starts with `recv_ns`, so the sorted
+/// hours one after another are the sorted day: a day file takes them in
+/// hour order like an hour file takes its one hour (ADR-048).
+struct Hours<R> {
+    rows: BTreeMap<usize, Vec<R>>,
+    /// Hours below this one were handed to the files.
+    sent: usize,
+    /// A row came for an hour already handed over: a defect of the
+    /// completeness rule. Nothing is committed.
+    late: Option<usize>,
+    held: u64,
+    max_held: u64,
+}
+
+impl<R> Hours<R> {
+    fn new() -> Self {
+        Self {
+            rows: BTreeMap::new(),
+            sent: 0,
+            late: None,
+            held: 0,
+            max_held: 0,
+        }
+    }
+
+    /// Adds a row; returns where it is.
+    fn add(&mut self, h: usize, row: R) -> (usize, usize) {
+        if h < self.sent {
+            self.late.get_or_insert(h);
+        }
+        let v = self.rows.entry(h).or_default();
+        v.push(row);
+        self.held += 1;
+        self.max_held = self.max_held.max(self.held);
+        (h, v.len() - 1)
+    }
+
+    /// Takes the hours below `bound`.
+    fn take_below(&mut self, bound: usize) -> Vec<(usize, Vec<R>)> {
+        let rest = self.rows.split_off(&bound);
+        let done = std::mem::replace(&mut self.rows, rest);
+        self.sent = self.sent.max(bound);
+        let out: Vec<(usize, Vec<R>)> = done.into_iter().collect();
+        self.held -= out.iter().map(|(_, v)| v.len() as u64).sum::<u64>();
+        out
+    }
+
+    fn check(&self, topic: &Topic) -> Result<(), BuildError> {
+        match self.late {
+            Some(h) => Err(BuildError::Defect(format!(
+                "{} {}: a row for hour {h} after the hour was written",
+                topic.channel, topic.symbol
+            ))),
+            None => Ok(()),
+        }
+    }
+}
+
+/// What is left to read of one topic's files, by hour (ADR-048).
+struct Left<'c> {
+    hours: Vec<Option<&'c LaterHours>>,
+    /// The least hour of the files from each on (one more at the end).
+    after: Vec<Option<i64>>,
+    day_hour: i64,
+}
+
+impl<'c> Left<'c> {
+    fn new(ctx: &'c Ctx, files: &[&L0File]) -> Self {
+        // A file pass 1 did not see counts as one that holds the earliest
+        // hour: nothing is written early because of it.
+        let hours: Vec<Option<&LaterHours>> = files
+            .iter()
+            .map(|f| ctx.pass1.later_hours.get(&f.l0_file_id))
+            .collect();
+        let mut after = vec![None; files.len() + 1];
+        for i in (0..files.len()).rev() {
+            let here = hours[i].map_or(Some(i64::MIN), |l| l.least_from(0));
+            after[i] = match (here, after[i + 1]) {
+                (Some(a), Some(b)) => Some(a.min(b)),
+                (a, b) => a.or(b),
+            };
+        }
+        Self {
+            hours,
+            after,
+            day_hour: ctx.day_start.div_euclid(HOUR_NS),
+        }
+    }
+
+    /// The least hour of the date (0–23, as [`Ctx::hour_of`]) of the records
+    /// from record `rec_no` of file `fi` on; `usize::MAX` when none is left.
+    fn least(&self, fi: usize, rec_no: u64) -> usize {
+        let here = self.hours[fi].map_or(Some(i64::MIN), |l| l.least_from(rec_no));
+        let least = match (here, self.after[fi + 1]) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        };
+        least.map_or(usize::MAX, |h| {
+            h.saturating_sub(self.day_hour).clamp(0, 23) as usize
+        })
+    }
+}
+
+/// The sorted rows of one topic for one output file.
+enum Batch {
+    Book(Vec<BookRow>),
+    Trade(Vec<TradeRow>),
+    Ticker(Vec<TickerRow>),
+}
+
+/// Marks a topic of the chunk that finished and wrote everything.
+const DONE: usize = usize::MAX;
+
+/// The open files of the date, shared by the replays of a chunk of topics.
+/// In every file the rows of a topic follow all rows of the topics before
+/// it (R6): a replay writes an hour only when every topic before it in the
+/// same `(market, channel)` will write nothing more to that file (ADR-048).
+struct Writer<'a> {
+    turns: Mutex<Turns<'a>>,
+    moved: Condvar,
+}
+
+struct Turns<'a> {
+    out: Out<'a>,
+    /// Per topic of the chunk: the hours below which it writes nothing
+    /// more, [`DONE`] when it has finished.
+    released: Vec<usize>,
+    /// Per topic of the chunk: its replay failed.
+    failed: Vec<bool>,
+}
+
+impl<'a> Writer<'a> {
+    fn lock(&self) -> Result<std::sync::MutexGuard<'_, Turns<'a>>, BuildError> {
+        self.turns
+            .lock()
+            .map_err(|_| BuildError::Defect("a replay thread panicked while writing".into()))
+    }
+}
+
+/// One replay's side of the [`Writer`].
+struct Slot<'w, 'a> {
+    w: &'w Writer<'a>,
+    k: usize,
+    /// The topics before this one in the chunk with the same files.
+    after: Vec<usize>,
+    topic: &'w Topic,
+    small: bool,
+    /// Complete hours not yet written, sorted.
+    waiting: BTreeMap<usize, Batch>,
+    done: bool,
+}
+
+impl Slot<'_, '_> {
+    fn may_write(&self, released: &[usize], h: usize) -> bool {
+        self.after.iter().all(|&j| {
+            if self.small {
+                released[j] == DONE
+            } else {
+                released[j] > h
+            }
+        })
+    }
+
+    /// Takes complete hours and says that every hour below `bound` is
+    /// complete; writes what is its turn, and waits while more than
+    /// [`MAX_WAITING_HOURS`] wait for their turn (`all`: until none does).
+    fn complete(
+        &mut self,
+        hours: Vec<(usize, Batch)>,
+        bound: usize,
+        all: bool,
+    ) -> Result<(), BuildError> {
+        self.waiting.extend(hours);
+        let mut g = self.w.lock()?;
+        loop {
+            while let Some(&h) = self.waiting.keys().next() {
+                if !self.may_write(&g.released, h) {
+                    break;
+                }
+                if let Some(b) = self.waiting.remove(&h) {
+                    g.out.push_batch(self.topic, self.small, h, b)?;
+                }
+            }
+            let upto = self
+                .waiting
+                .keys()
+                .next()
+                .map_or(bound, |h| (*h).min(bound));
+            if g.released[self.k] != upto {
+                g.released[self.k] = upto;
+                self.w.moved.notify_all();
+            }
+            let wait = if all {
+                !self.waiting.is_empty()
+            } else {
+                self.waiting.len() > MAX_WAITING_HOURS
+            };
+            if !wait {
+                return Ok(());
+            }
+            if self.after.iter().any(|&j| g.failed[j]) {
+                return Err(BuildError::Defect(
+                    "the replay of a topic before this one failed".into(),
+                ));
+            }
+            g =
+                self.w.moved.wait(g).map_err(|_| {
+                    BuildError::Defect("a replay thread panicked while writing".into())
+                })?;
+        }
+    }
+
+    /// Writes the rest once it is its turn.
+    fn finish(mut self) -> Result<(), BuildError> {
+        self.complete(Vec::new(), DONE, true)?;
+        self.done = true;
+        Ok(())
+    }
+}
+
+impl Drop for Slot<'_, '_> {
+    fn drop(&mut self) {
+        if !self.done {
+            let mut g = self.w.turns.lock().unwrap_or_else(|e| e.into_inner());
+            g.failed[self.k] = true;
+            self.w.moved.notify_all();
+        }
+    }
+}
+
+/// Sends the hours of `rows` below `bound`, each sorted, and says that the
+/// hours below `bound` are complete.
+fn send_book(
+    rows: &mut Hours<BookRow>,
+    bound: usize,
+    slot: &mut Slot,
+    topic: &Topic,
+) -> Result<(), BuildError> {
+    rows.check(topic)?;
+    let hours = rows
+        .take_below(bound)
+        .into_iter()
+        .map(|(h, mut v)| {
+            v.sort_by(|a, b| a.sort_key().cmp(&b.sort_key()));
+            (h, Batch::Book(v))
+        })
+        .collect();
+    slot.complete(hours, bound, false)
 }
 
 /// Per connection: sequence tracking (spec D4, R8).
@@ -648,6 +907,7 @@ struct BookReplay<'c, 'a> {
     seq: HashMap<ConnKey, ConnSeq>,
     followed: Option<ConnKey>,
     book: Option<Book>,
+    rows: Hours<BookRow>,
     out: TopicOut,
 }
 
@@ -707,16 +967,25 @@ impl<'c, 'a> BookReplay<'c, 'a> {
             seq: HashMap::new(),
             followed: None,
             book: None,
+            rows: Hours::new(),
             out: TopicOut::default(),
         }
     }
 
-    fn bucket(&self, recv_ns: i64) -> usize {
-        if self.hours.len() == 1 {
-            0
-        } else {
-            self.ctx.hour_of(recv_ns)
-        }
+    fn row(&mut self, row: BookRow) {
+        let h = self.ctx.hour_of(row.recv_ns);
+        self.rows.add(h, row);
+    }
+
+    /// Every hour below this is complete (ADR-048): no record from
+    /// `rec_no` of file `fi` on can add a row to it (`left`), and no hour
+    /// start not yet applied can (a checkpoint goes to its own hour).
+    fn bound(&self, left: &Left, fi: usize, rec_no: u64) -> usize {
+        let checkpoint = self
+            .hours
+            .get(self.next_hour)
+            .map_or(usize::MAX, |h| self.ctx.hour_of(*h));
+        left.least(fi, rec_no).min(checkpoint)
     }
 
     /// Applies every hour start at or before `t` (a record at the hour start
@@ -767,8 +1036,7 @@ impl<'c, 'a> BookReplay<'c, 'a> {
             ask_qty,
             ..b.last.clone()
         };
-        let k = self.bucket(h);
-        self.out.book.entry(k).or_default().push(row);
+        self.row(row);
     }
 
     fn start_book(&mut self, c: &ConnKey, u: &BookUpdate, row: &BookRow) {
@@ -867,8 +1135,7 @@ impl<'c, 'a> BookReplay<'c, 'a> {
             if applied {
                 self.count_crossed();
             }
-            let k = self.bucket(t);
-            self.out.book.entry(k).or_default().push(row);
+            self.row(row);
         }
     }
 
@@ -943,8 +1210,7 @@ impl<'c, 'a> BookReplay<'c, 'a> {
             self.count_crossed();
         }
         if emit {
-            let k = self.bucket(t);
-            self.out.book.entry(k).or_default().push(row);
+            self.row(row);
         }
     }
 }
@@ -956,14 +1222,15 @@ fn side(s: Side) -> i64 {
     }
 }
 
-/// One topic of the date: its rows and gap rows.
+/// One topic of the date: its rows go to `slot` hour by hour as each hour
+/// is complete (ADR-048); returns its gap rows and facts.
 fn replay_topic(
     fs: &dyn Fs,
     ctx: &Ctx,
-    settings: &Settings,
     topic: &Topic,
     files: &[&L0File],
     ends: &[i64],
+    slot: &mut Slot,
 ) -> Result<TopicOut, BuildError> {
     let kind = ctx.venue.channel_kind(&topic.channel);
     let mut cache = AdapterCache::new(&topic.market);
@@ -988,47 +1255,90 @@ fn replay_topic(
                     })
                     .unwrap_or(SeqRule::None)
             };
-            let small = settings.small_channels.contains(&topic.channel);
-            let mut rp = BookReplay::new(ctx, topic, depth, rule, small, ends);
-            for f in files {
+            let mut rp = BookReplay::new(ctx, topic, depth, rule, slot.small, ends);
+            let left = Left::new(ctx, files);
+            let mut sent = 0;
+            let mut err = None;
+            for (fi, f) in files.iter().enumerate() {
                 for_each_record(fs, f, |rec_no, conn, r| {
+                    if err.is_some() {
+                        return;
+                    }
                     let parsed = parse_record(ctx, &mut cache, topic, f, &r);
                     rp.on_record(f, rec_no, conn, &r, parsed);
+                    let bound = rp.bound(&left, fi, rec_no + 1);
+                    if bound > sent {
+                        sent = bound;
+                        if let Err(e) = send_book(&mut rp.rows, bound, slot, topic) {
+                            err = Some(e);
+                        }
+                    }
                 })?;
+                if let Some(e) = err.take() {
+                    return Err(e);
+                }
             }
             rp.advance(ctx.day_start + DAY_NS);
+            send_book(&mut rp.rows, DONE, slot, topic)?;
+            rp.out.max_held = rp.rows.max_held;
             Ok(rp.out)
         }
-        Some(ChannelKind::Trade) => replay_trades(fs, ctx, &mut cache, topic, files),
+        Some(ChannelKind::Trade) => replay_trades(fs, ctx, &mut cache, topic, files, slot),
         Some(ChannelKind::Ticker) => {
             let mut out = TopicOut::default();
-            for f in files.iter().filter(|f| ctx.in_date(f)) {
+            let mut rows: Hours<TickerRow> = Hours::new();
+            let send = |rows: &mut Hours<TickerRow>, bound: usize, slot: &mut Slot| {
+                rows.check(topic)?;
+                let hours = rows
+                    .take_below(bound)
+                    .into_iter()
+                    .map(|(h, mut v)| {
+                        v.sort_by(|a, b| a.sort_key().cmp(&b.sort_key()));
+                        (h, Batch::Ticker(v))
+                    })
+                    .collect();
+                slot.complete(hours, bound, false)
+            };
+            let files: Vec<&L0File> = files.iter().copied().filter(|f| ctx.in_date(f)).collect();
+            let left = Left::new(ctx, &files);
+            let mut sent = 0;
+            let mut err = None;
+            for (fi, f) in files.iter().enumerate() {
                 for_each_record(fs, f, |rec_no, _, r| {
+                    if err.is_some() {
+                        return;
+                    }
                     let lineage = lin(f, rec_no, &r);
                     match parse_record(ctx, &mut cache, topic, f, &r) {
                         Ok((msgs, _)) => {
                             for m in msgs {
                                 match m {
-                                    Normalized::Ticker(k) => out.ticker.push(TickerRow {
-                                        symbol: k.key.symbol.clone(),
-                                        kind: if k.is_snapshot { 0 } else { 1 },
-                                        venue_ts_ns: k.venue_ts_ns,
-                                        recv_ns: k.recv_ns,
-                                        last_px: k.last_px,
-                                        mark_px: k.mark_px,
-                                        index_px: k.index_px,
-                                        funding_rate: k.funding_rate,
-                                        next_funding_ns: k.next_funding_ns,
-                                        open_interest: k.open_interest,
-                                        best_bid_px: k.best_bid_px,
-                                        best_bid_qty: k.best_bid_qty,
-                                        best_ask_px: k.best_ask_px,
-                                        best_ask_qty: k.best_ask_qty,
-                                        px_exp: i64::from(k.px_exp),
-                                        qty_exp: i64::from(k.qty_exp),
-                                        ref_px_exp: i64::from(k.ref_px_exp),
-                                        lineage: lineage.clone(),
-                                    }),
+                                    Normalized::Ticker(k) => {
+                                        let h = ctx.hour_of(k.recv_ns);
+                                        rows.add(
+                                            h,
+                                            TickerRow {
+                                                symbol: k.key.symbol.clone(),
+                                                kind: if k.is_snapshot { 0 } else { 1 },
+                                                venue_ts_ns: k.venue_ts_ns,
+                                                recv_ns: k.recv_ns,
+                                                last_px: k.last_px,
+                                                mark_px: k.mark_px,
+                                                index_px: k.index_px,
+                                                funding_rate: k.funding_rate,
+                                                next_funding_ns: k.next_funding_ns,
+                                                open_interest: k.open_interest,
+                                                best_bid_px: k.best_bid_px,
+                                                best_bid_qty: k.best_bid_qty,
+                                                best_ask_px: k.best_ask_px,
+                                                best_ask_qty: k.best_ask_qty,
+                                                px_exp: i64::from(k.px_exp),
+                                                qty_exp: i64::from(k.qty_exp),
+                                                ref_px_exp: i64::from(k.ref_px_exp),
+                                                lineage: lineage.clone(),
+                                            },
+                                        );
+                                    }
                                     other => out.gaps.push(parse_error(
                                         topic,
                                         &lineage,
@@ -1040,8 +1350,20 @@ fn replay_topic(
                         }
                         Err(why) => out.gaps.push(parse_error(topic, &lineage, r.recv_ns, &why)),
                     }
+                    let bound = left.least(fi, rec_no + 1);
+                    if bound > sent {
+                        sent = bound;
+                        if let Err(e) = send(&mut rows, bound, slot) {
+                            err = Some(e);
+                        }
+                    }
                 })?;
+                if let Some(e) = err.take() {
+                    return Err(e);
+                }
             }
+            send(&mut rows, DONE, slot)?;
+            out.max_held = rows.max_held;
             Ok(out)
         }
         Some(ChannelKind::Instruments) => Ok(TopicOut::default()),
@@ -1063,30 +1385,71 @@ fn replay_topic(
     }
 }
 
+/// The occurrence of a trade id kept so far: the least `(recv_ns,
+/// l0_file_id, rec_no)` seen, the first one of equal ones.
+struct Kept {
+    recv_ns: i64,
+    /// The rank of its `l0_file_id` among the topic's files.
+    file: u32,
+    rec_no: u64,
+    conn: Option<u32>,
+    /// Its row while the row is not written (a row of the date).
+    row: Option<(u8, u32)>,
+}
+
 /// Trades: the followed connection, handover rows and de-duplication over
-/// the date before and the date (spec D4).
+/// the date before and the date (spec D4). A row is written with its hour
+/// once the hour is complete: every record left to read is of a later hour,
+/// so it has a later `recv_ns` and cannot be kept in place of a written row
+/// (ADR-048). The ids of every trade seen stay until the end, so a repeat
+/// arriving hours later is still dropped.
 fn replay_trades(
     fs: &dyn Fs,
     ctx: &Ctx,
     cache: &mut AdapterCache,
     topic: &Topic,
     files: &[&L0File],
+    slot: &mut Slot,
 ) -> Result<TopicOut, BuildError> {
     let mut out = TopicOut::default();
     let mut followed: Option<ConnKey> = None;
-    // Every trade seen: key → (recv_ns, l0_file_id, rec_no, conn, row index in out.trade when in D).
-    struct Seen {
-        recv_ns: i64,
-        file: String,
-        rec_no: i64,
-        conn: Option<ConnKey>,
-        row: Option<usize>,
-    }
-    let mut all: Vec<(String, Seen)> = Vec::new();
+    let mut ranks: Vec<&str> = files.iter().map(|f| f.l0_file_id.as_str()).collect();
+    ranks.sort_unstable();
+    let mut conns: Vec<ConnKey> = Vec::new();
+    let mut kept: HashMap<Box<str>, Kept> = HashMap::new();
+    // Per trade id: the connections of the date's rows dropped, attributed
+    // to a handover pair at the end, when the kept occurrence is final.
+    let mut lost: HashMap<Box<str>, Vec<Option<u32>>> = HashMap::new();
     let mut handovers: Vec<(ConnKey, ConnKey, usize)> = Vec::new();
-    for f in files {
+    let mut rows: Hours<Option<TradeRow>> = Hours::new();
+    let send = |rows: &mut Hours<Option<TradeRow>>,
+                bound: usize,
+                slot: &mut Slot,
+                px: &mut Vec<f64>|
+     -> Result<(), BuildError> {
+        rows.check(topic)?;
+        let mut hours = Vec::new();
+        for (h, v) in rows.take_below(bound) {
+            let mut v: Vec<TradeRow> = v.into_iter().flatten().collect();
+            if v.is_empty() {
+                continue;
+            }
+            v.sort_by(|a, b| a.sort_key().cmp(&b.sort_key()));
+            px.extend(v.iter().map(|r| r.px as f64 * 10f64.powi(r.px_exp as i32)));
+            hours.push((h, Batch::Trade(v)));
+        }
+        slot.complete(hours, bound, false)
+    };
+    let left = Left::new(ctx, files);
+    let mut sent = 0;
+    let mut err = None;
+    for (i, f) in files.iter().enumerate() {
         let emit = ctx.in_date(f);
+        let file = ranks.partition_point(|x| *x < f.l0_file_id.as_str()) as u32;
         for_each_record(fs, f, |rec_no, conn, r| {
+            if err.is_some() {
+                return;
+            }
             let lineage = lin(f, rec_no, &r);
             let t = r.recv_ns;
             if let Some(c) = &conn {
@@ -1120,39 +1483,90 @@ fn replay_trades(
                     }
                 }
             }
+            let conn_at = conn
+                .as_ref()
+                .map(|c| match conns.iter().position(|x| x == c) {
+                    Some(i) => i as u32,
+                    None => {
+                        conns.push(c.clone());
+                        (conns.len() - 1) as u32
+                    }
+                });
             match parse_record(ctx, cache, topic, f, &r) {
                 Ok((msgs, _)) => {
                     for (idx, m) in msgs.into_iter().enumerate() {
                         match m {
                             Normalized::Trade(x) => {
-                                let row = emit.then(|| {
-                                    out.trade.push(TradeRow {
-                                        symbol: x.key.symbol.clone(),
-                                        venue_ts_ns: x.venue_ts_ns,
-                                        recv_ns: x.recv_ns,
-                                        trade_id: x.trade_id.clone(),
-                                        side: side(x.side),
-                                        px: x.px,
-                                        qty: x.qty,
-                                        px_exp: i64::from(x.px_exp),
-                                        qty_exp: i64::from(x.qty_exp),
-                                        venue_seq: x.venue_seq,
-                                        flags: i64::from(x.flags),
-                                        msg_idx: idx as i64,
-                                        lineage: lineage.clone(),
-                                    });
-                                    out.trade.len() - 1
+                                let row = emit.then(|| TradeRow {
+                                    symbol: x.key.symbol.clone(),
+                                    venue_ts_ns: x.venue_ts_ns,
+                                    recv_ns: x.recv_ns,
+                                    trade_id: x.trade_id.clone(),
+                                    side: side(x.side),
+                                    px: x.px,
+                                    qty: x.qty,
+                                    px_exp: i64::from(x.px_exp),
+                                    qty_exp: i64::from(x.qty_exp),
+                                    venue_seq: x.venue_seq,
+                                    flags: i64::from(x.flags),
+                                    msg_idx: idx as i64,
+                                    lineage: lineage.clone(),
                                 });
-                                all.push((
-                                    x.trade_id,
-                                    Seen {
-                                        recv_ns: t,
-                                        file: f.l0_file_id.clone(),
-                                        rec_no: rec_no as i64,
-                                        conn: conn.clone(),
-                                        row,
-                                    },
-                                ));
+                                let h = ctx.hour_of(t);
+                                let add = |rows: &mut Hours<Option<TradeRow>>, row| {
+                                    let (h, i) = rows.add(h, Some(row));
+                                    (h as u8, i as u32)
+                                };
+                                match kept.get_mut(x.trade_id.as_str()) {
+                                    None => {
+                                        let row = row.map(|row| add(&mut rows, row));
+                                        kept.insert(
+                                            x.trade_id.into(),
+                                            Kept {
+                                                recv_ns: t,
+                                                file,
+                                                rec_no,
+                                                conn: conn_at,
+                                                row,
+                                            },
+                                        );
+                                    }
+                                    Some(k)
+                                        if (t, file, rec_no) < (k.recv_ns, k.file, k.rec_no) =>
+                                    {
+                                        // This one is kept; the row kept so far is dropped.
+                                        if let Some((h, i)) = k.row.take() {
+                                            let gone = rows
+                                                .rows
+                                                .get_mut(&usize::from(h))
+                                                .and_then(|v| v.get_mut(i as usize))
+                                                .and_then(Option::take);
+                                            if gone.is_none() {
+                                                rows.late.get_or_insert(usize::from(h));
+                                            }
+                                            out.dup_rows += 1;
+                                            lost.entry(x.trade_id.as_str().into())
+                                                .or_default()
+                                                .push(k.conn);
+                                        }
+                                        let row = row.map(|row| add(&mut rows, row));
+                                        *k = Kept {
+                                            recv_ns: t,
+                                            file,
+                                            rec_no,
+                                            conn: conn_at,
+                                            row,
+                                        };
+                                    }
+                                    Some(_) => {
+                                        if emit {
+                                            out.dup_rows += 1;
+                                            lost.entry(x.trade_id.into())
+                                                .or_default()
+                                                .push(conn_at);
+                                        }
+                                    }
+                                }
                             }
                             other => {
                                 if emit {
@@ -1173,37 +1587,33 @@ fn replay_trades(
                     }
                 }
             }
-        })?;
-    }
-    // De-duplication: keep the earliest (recv_ns, l0_file_id, rec_no).
-    let mut best: HashMap<&str, usize> = HashMap::new();
-    for (i, (id, s)) in all.iter().enumerate() {
-        match best.get(id.as_str()) {
-            Some(&j) => {
-                let b = &all[j].1;
-                if (s.recv_ns, &s.file, s.rec_no) < (b.recv_ns, &b.file, b.rec_no) {
-                    best.insert(id, i);
+            let bound = left.least(i, rec_no + 1);
+            if bound > sent {
+                sent = bound;
+                if let Err(e) = send(&mut rows, bound, slot, &mut out.trade_px) {
+                    err = Some(e);
                 }
             }
-            None => {
-                best.insert(id, i);
-            }
+        })?;
+        if let Some(e) = err.take() {
+            return Err(e);
         }
     }
+    send(&mut rows, DONE, slot, &mut out.trade_px)?;
+    out.max_held = rows.max_held;
     let mut counts = vec![0u64; handovers.len()];
-    let mut drop_rows = BTreeSet::new();
-    for (i, (id, s)) in all.iter().enumerate() {
-        let k = best[id.as_str()];
-        if k == i {
-            continue;
-        }
-        let Some(row) = s.row else { continue };
-        drop_rows.insert(row);
-        let kept = &all[k].1;
-        let pair = |a: &ConnKey, b: &ConnKey| matches!((&kept.conn, &s.conn), (Some(x), Some(y)) if (x == a && y == b) || (x == b && y == a));
-        match handovers.iter().position(|(a, b, _)| pair(a, b)) {
-            Some(h) => counts[h] += 1,
-            None => out.unattributed_drops += 1,
+    for (id, conns_lost) in &lost {
+        let keep = kept
+            .get(id)
+            .and_then(|k| k.conn)
+            .map(|i| &conns[i as usize]);
+        for c in conns_lost {
+            let lost_conn = c.map(|i| &conns[i as usize]);
+            let pair = |a: &ConnKey, b: &ConnKey| matches!((keep, lost_conn), (Some(x), Some(y)) if (x == a && y == b) || (x == b && y == a));
+            match handovers.iter().position(|(a, b, _)| pair(a, b)) {
+                Some(h) => counts[h] += 1,
+                None => out.unattributed_drops += 1,
+            }
         }
     }
     for ((from, to, at), n) in handovers.iter().zip(counts) {
@@ -1213,14 +1623,6 @@ fn replay_trades(
             "to_conn_id": to.conn_id,
         }));
     }
-    out.dup_rows = drop_rows.len() as u64;
-    let rows = std::mem::take(&mut out.trade);
-    out.trade = rows
-        .into_iter()
-        .enumerate()
-        .filter(|(i, _)| !drop_rows.contains(i))
-        .map(|(_, r)| r)
-        .collect();
     Ok(out)
 }
 
@@ -1307,8 +1709,49 @@ impl Out<'_> {
         Ok(())
     }
 
+    fn push_batch(
+        &mut self,
+        topic: &Topic,
+        small: bool,
+        h: usize,
+        batch: Batch,
+    ) -> Result<(), BuildError> {
+        let name = if small {
+            "day.parquet".to_string()
+        } else {
+            format!("hour={h:02}.parquet")
+        };
+        let (m, c) = (topic.market.as_str(), topic.channel.as_str());
+        match batch {
+            Batch::Book(rows) => {
+                let path = self.path(Table::BookMsg, m, c, &name);
+                self.push(Table::BookMsg, path, m, c, &rows, |r| {
+                    if r.kind == 2 { None } else { r.update_id }
+                })
+            }
+            Batch::Trade(rows) => {
+                let path = self.path(Table::Trade, m, c, &name);
+                self.push(Table::Trade, path, m, c, &rows, |_| None)
+            }
+            Batch::Ticker(rows) => {
+                let path = self.path(Table::Ticker, m, c, &name);
+                self.push(Table::Ticker, path, m, c, &rows, |_| None)
+            }
+        }
+    }
+
     fn close_all(&mut self) -> Result<(), BuildError> {
-        for (path, (w, rows, first, last)) in std::mem::take(&mut self.open) {
+        self.close_except(None)
+    }
+
+    /// Closes every open file but those of `keep`'s `(market, channel)`.
+    fn close_except(&mut self, keep: Option<&Topic>) -> Result<(), BuildError> {
+        let kept = keep.map(|t| format!("/market={}/channel={}/date=", t.market, t.channel));
+        let (stay, close): (BTreeMap<_, _>, BTreeMap<_, _>) = std::mem::take(&mut self.open)
+            .into_iter()
+            .partition(|(path, _)| kept.as_ref().is_some_and(|k| path.contains(k.as_str())));
+        self.open = stay;
+        for (path, (w, rows, first, last)) in close {
             let table = w.table();
             let extra = if table == Table::BookMsg {
                 let s = |v: Option<i64>| v.map(|x| x.to_string()).unwrap_or_default();
@@ -1336,91 +1779,20 @@ struct Facts {
     max_rows_held: u64,
 }
 
-/// Writes the rows of one topic to the open files of its channel.
-fn write_topic(
-    out: &mut Out,
-    ctx: &Ctx,
-    settings: &Settings,
-    topic: &Topic,
-    t: &mut TopicOut,
-    gaps: &mut Vec<GapRow>,
-    facts: &mut Facts,
-) -> Result<(), BuildError> {
-    let held = t.book.values().map(Vec::len).sum::<usize>() + t.trade.len() + t.ticker.len();
-    facts.max_rows_held = facts.max_rows_held.max(held as u64);
+/// Adds one topic's gap rows and facts to the date's.
+fn account_topic(ctx: &Ctx, topic: &Topic, t: TopicOut, gaps: &mut Vec<GapRow>, facts: &mut Facts) {
+    facts.max_rows_held = facts.max_rows_held.max(t.max_held);
     facts.unattributed += t.unattributed_drops;
     facts.dup_rows += t.dup_rows;
     facts.crossed += t.crossed;
     if ctx.venue.channel_kind(&topic.channel) == Some(ChannelKind::Trade) {
-        let px = t
-            .trade
-            .iter()
-            .map(|r| r.px as f64 * 10f64.powi(r.px_exp as i32))
-            .collect();
         facts.trade_px.insert(
             (topic.market.clone(), topic.symbol.clone()),
-            TradePx::of(px),
+            TradePx::of(t.trade_px),
         );
     }
-    gaps.append(&mut t.gaps);
-    let small = settings.small_channels.contains(&topic.channel);
-    let name = |h: usize| {
-        if small {
-            "day.parquet".to_string()
-        } else {
-            format!("hour={h:02}.parquet")
-        }
-    };
-    for (h, rows) in std::mem::take(&mut t.book) {
-        let mut rows = rows;
-        rows.sort_by(|a, b| a.sort_key().cmp(&b.sort_key()));
-        let path = out.path(Table::BookMsg, &topic.market, &topic.channel, &name(h));
-        out.push(
-            Table::BookMsg,
-            path,
-            &topic.market,
-            &topic.channel,
-            &rows,
-            |r| {
-                if r.kind == 2 { None } else { r.update_id }
-            },
-        )?;
-    }
-    let mut trade: BTreeMap<usize, Vec<TradeRow>> = BTreeMap::new();
-    for r in std::mem::take(&mut t.trade) {
-        let h = if small { 0 } else { ctx.hour_of(r.recv_ns) };
-        trade.entry(h).or_default().push(r);
-    }
-    for (h, mut rows) in trade {
-        rows.sort_by(|a, b| a.sort_key().cmp(&b.sort_key()));
-        let path = out.path(Table::Trade, &topic.market, &topic.channel, &name(h));
-        out.push(
-            Table::Trade,
-            path,
-            &topic.market,
-            &topic.channel,
-            &rows,
-            |_| None,
-        )?;
-    }
-    let mut ticker: BTreeMap<usize, Vec<TickerRow>> = BTreeMap::new();
-    for r in std::mem::take(&mut t.ticker) {
-        let h = if small { 0 } else { ctx.hour_of(r.recv_ns) };
-        ticker.entry(h).or_default().push(r);
-    }
-    for (h, mut rows) in ticker {
-        rows.sort_by(|a, b| a.sort_key().cmp(&b.sort_key()));
-        let path = out.path(Table::Ticker, &topic.market, &topic.channel, &name(h));
-        out.push(
-            Table::Ticker,
-            path,
-            &topic.market,
-            &topic.channel,
-            &rows,
-            |_| None,
-        )?;
-    }
-    Ok(())
+    let mut g = t.gaps;
+    gaps.append(&mut g);
 }
 
 /// Builds `d` into `.tmp` files below `root` (the lake root of `fs`).
@@ -1468,7 +1840,7 @@ pub fn build_date(
         .collect();
     let ends = note_ends(&ctx, &topics);
     let mut gaps = note_and_reconnect_rows(&ctx, &topics, &files);
-    let mut out = Out {
+    let out = Out {
         root,
         venue: venue.name(),
         date: d,
@@ -1480,26 +1852,59 @@ pub fn build_date(
         done: Vec::new(),
     };
     let mut facts = Facts::default();
-    let mut group: Option<(String, String)> = None;
     let order: Vec<&Topic> = topics
         .iter()
         .filter(|t| t.channel != "instruments")
         .collect();
     let no_ends = Vec::new();
-    // R6: up to `threads` topics are replayed at once; their rows are
-    // written in topic order, so every file stays in symbol order.
-    for chunk in order.chunks(settings.threads.max(1)) {
+    let writer = Writer {
+        turns: Mutex::new(Turns {
+            out,
+            released: Vec::new(),
+            failed: Vec::new(),
+        }),
+        moved: Condvar::new(),
+    };
+    // R6: up to `threads` topics are replayed at once. Each writes its
+    // hours as they are complete, after the topics before it in the same
+    // files (ADR-048), so every file stays in symbol order.
+    let n = settings.threads.max(1);
+    for (c, chunk) in order.chunks(n).enumerate() {
+        {
+            let mut g = writer.lock()?;
+            g.released = vec![0; chunk.len()];
+            g.failed = vec![false; chunk.len()];
+        }
         let results: Vec<Result<TopicOut, BuildError>> = std::thread::scope(|sc| {
             let handles: Vec<_> = chunk
                 .iter()
-                .map(|topic| {
+                .enumerate()
+                .map(|(k, topic)| {
                     let tfiles: Vec<&L0File> = files
                         .iter()
                         .filter(|f| f.topic().as_ref() == Some(*topic))
                         .collect();
                     let ends = ends.get(*topic).unwrap_or(&no_ends);
                     let ctx = &ctx;
-                    sc.spawn(move || replay_topic(fs, ctx, settings, topic, &tfiles, ends))
+                    let mut slot = Slot {
+                        w: &writer,
+                        k,
+                        after: (0..k)
+                            .filter(|&j| {
+                                (&chunk[j].market, &chunk[j].channel)
+                                    == (&topic.market, &topic.channel)
+                            })
+                            .collect(),
+                        topic,
+                        small: settings.small_channels.contains(&topic.channel),
+                        waiting: BTreeMap::new(),
+                        done: false,
+                    };
+                    sc.spawn(move || {
+                        let t = replay_topic(fs, ctx, topic, &tfiles, ends, &mut slot)?;
+                        slot.finish()?;
+                        Ok(t)
+                    })
                 })
                 .collect();
             handles
@@ -1512,23 +1917,18 @@ pub fn build_date(
                 .collect()
         });
         for (topic, t) in chunk.iter().zip(results) {
-            let mut t = t?;
-            let g = (topic.market.clone(), topic.channel.clone());
-            if group.as_ref() != Some(&g) {
-                out.close_all()?;
-                group = Some(g);
-            }
-            write_topic(
-                &mut out,
-                &ctx,
-                settings,
-                topic,
-                &mut t,
-                &mut gaps,
-                &mut facts,
-            )?;
+            account_topic(&ctx, topic, t?, &mut gaps, &mut facts);
         }
+        // The files of a (market, channel) are complete once its last topic
+        // is: only the next chunk's first topic may still write to its own.
+        let next = order.get((c + 1) * n).copied();
+        writer.lock()?.out.close_except(next)?;
     }
+    let mut out = writer
+        .turns
+        .into_inner()
+        .map_err(|_| BuildError::Defect("a replay thread panicked while writing".into()))?
+        .out;
     out.close_all()?;
     // Instruments of the date.
     for m in &markets {

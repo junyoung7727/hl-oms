@@ -345,7 +345,7 @@ fn the_scenario_has_its_cases() {
         );
     }
     assert!(
-        d.gap_rows_by_kind.get("parse_error").is_none(),
+        !d.gap_rows_by_kind.contains_key("parse_error"),
         "{:?}",
         d.gap_rows_by_kind
     );

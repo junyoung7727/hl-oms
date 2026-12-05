@@ -126,12 +126,15 @@ pub fn note(t: i64, body: Value) -> Record {
     }
 }
 
+/// Runs of one topic file: (session_ns, the hour of the segment when it is
+/// not the records' own, records).
+type Runs = Vec<(i64, Option<i64>, Vec<Record>)>;
+
 /// A synthetic lake: add records per file, then `write`.
 #[derive(Default)]
 pub struct Synth {
-    /// topic file id → session runs (session_ns, the hour of the segment
-    /// when it is not the records' own, records) in order.
-    topics: BTreeMap<String, Vec<(i64, Option<i64>, Vec<Record>)>>,
+    /// topic file id → session runs in order.
+    topics: BTreeMap<String, Runs>,
     sessions: BTreeMap<String, (String, i64, Vec<Record>)>,
 }
 
