@@ -49,6 +49,56 @@ labels = ["venue"]
 source = "crates/md-collector/src/obs.rs"
 
 [[metric]]
+name = "md_collector_memory_bytes"
+labels = ["venue"]
+source = "crates/md-collector/src/host.rs"
+
+[[metric]]
+name = "md_collector_memory_max_bytes"
+labels = ["venue"]
+source = "crates/md-collector/src/host.rs"
+
+[[metric]]
+name = "md_collector_memory_peak_bytes"
+labels = ["venue"]
+source = "crates/md-collector/src/host.rs"
+
+[[metric]]
+name = "md_collector_cpu_seconds_total"
+labels = ["venue"]
+source = "crates/md-collector/src/host.rs"
+
+[[metric]]
+name = "host_memory_total_bytes"
+labels = ["host"]
+source = "crates/md-collector/src/host.rs"
+
+[[metric]]
+name = "host_memory_available_bytes"
+labels = ["host"]
+source = "crates/md-collector/src/host.rs"
+
+[[metric]]
+name = "host_swap_total_bytes"
+labels = ["host"]
+source = "crates/md-collector/src/host.rs"
+
+[[metric]]
+name = "host_swap_free_bytes"
+labels = ["host"]
+source = "crates/md-collector/src/host.rs"
+
+[[metric]]
+name = "host_load1"
+labels = ["host"]
+source = "crates/md-collector/src/host.rs"
+
+[[metric]]
+name = "host_cpu_seconds_total"
+labels = ["host", "mode"]
+source = "crates/md-collector/src/host.rs"
+
+[[metric]]
 name = "md_spread_bp"
 labels = ["venue", "market", "symbol", "channel"]
 source = "crates/md-collector/src/telemetry.rs"
@@ -457,6 +507,12 @@ version = "v1.157.0"
 
 [[stack]]
 name = "process_resident_memory_bytes"
+labels = ["job", "instance"]
+component = "victoriametrics, victorialogs, vmalert, alertmanager"
+version = "v1.157.0, v1.54.0, v1.157.0, 0.35.1"
+
+[[stack]]
+name = "process_cpu_seconds_total"
 labels = ["job", "instance"]
 component = "victoriametrics, victorialogs, vmalert, alertmanager"
 version = "v1.157.0, v1.54.0, v1.157.0, 0.35.1"

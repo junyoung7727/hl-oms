@@ -261,3 +261,21 @@ basis = "이 PC(2026-12-05): loopback의 임시 VictoriaMetrics v1.157.0(-retent
 if_broken = "지난 시각의 표본을 받지 않으면 D6의 날짜별 막대와 7일 중앙값이 비고 아카이버는 종료 코드 1로 끝난다(DailyJobFailed). 다시 보낸 날짜의 막대가 앞 값을 보이면 --rebuild 뒤 D6가 옛 값을 보인다. 중복 표본은 그 날짜를 7일 중앙값에 두 번 넣는다"
 detection = "아카이버 로그의 metrics_not_pushed, 종료 코드 1의 문장. D6 '내용 (날짜별)'의 빈 막대. curl -G 127.0.0.1:8428/api/v1/export --data-urlencode 'match[]=lake_l1_rows'로 같은 시각의 값이 여럿인지 봄"
 checked = "임시 인스턴스에서 확인했다. 운영 VictoriaMetrics에는 쓰지 않았다(읽기 전용)"
+
+[[assumption]]
+id = "A-30"
+statement = "cgroup v2에서 /proc/self/cgroup의 0:: 줄이 프로세스의 단위 경로이고, /sys/fs/cgroup<경로>/memory.current는 그 cgroup에 매긴 메모리(익명 메모리와 파일 캐시 포함, 바이트), memory.max는 상한 바이트 또는 max, memory.peak(커널 5.19부터)은 그 cgroup의 최대치다. 수집기 단위의 사용자가 자기 cgroup의 이 파일들을 읽는다. /proc/meminfo의 kB는 KiB, /proc/stat과 /proc/self/stat의 시간은 USER_HZ 단위다"
+depends_on = "Linux 커널(이 PC 7.0, cgroup v2 단일 계층)과 systemd의 단위 cgroup 배치"
+basis = "이 PC(2026-12-05): 개발자 계정으로 /sys/fs/cgroup/trading.slice/md-collector@bybit.service의 memory.current 79892480, memory.max 1073741824, memory.peak 190922752, memory.stat의 anon 34480128·file 41046016을 읽음. getconf CLK_TCK = 100. proc(5)와 커널 cgroup-v2 문서"
+if_broken = "D3 메모리 패널에서 수집기 선이 없거나(경로가 다름, 읽기 거부) 값이 상주 메모리와 다르다. 수집과 다른 지표는 그대로다(읽기 실패는 그 값만 뺌)"
+detection = "D3 메모리 패널에 수집기 선이 없음. curl -G 127.0.0.1:8428/api/v1/series --data-urlencode 'match[]=md_collector_memory_bytes'"
+checked = "개발자 계정으로 읽었다. 수집기 사용자로, 단위 안에서 읽은 적은 없다(설치 X1에서 D3 패널로 확인)"
+
+[[assumption]]
+id = "A-31"
+statement = "Grafana의 [metrics] enabled는 기본 true이고, /metrics는 basic_auth_username과 basic_auth_password를 둘 다 정할 때만 로그인을 묻는다. enabled = false면 /metrics를 내지 않는다"
+depends_on = "Grafana 13.3.2(이 PC)"
+basis = "Grafana 설정 문서의 [metrics] 절. 이 PC의 Grafana 끝점은 부르지 않았다(운영 서비스 호출 금지)"
+if_broken = "끈 뒤에도 /metrics가 열려 있으면 로그인 없이 Grafana의 내부 지표가 Tailscale(Funnel)로 보인다"
+detection = "설치(X1) 뒤 Tailscale 주소의 :3000/metrics가 404인지 본다"
+checked = "문서로만. 설치 뒤 확인한다"

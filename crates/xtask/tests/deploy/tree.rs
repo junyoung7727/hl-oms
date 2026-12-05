@@ -22,6 +22,7 @@ pub const ANCHORS: &[&str] = &[
     "crates/md-archiver/src/registry.rs",
     "crates/md-collector/src/obs.rs",
     "crates/md-collector/src/telemetry.rs",
+    "crates/md-collector/src/host.rs",
     "crates/obs-push/src/lib.rs",
     "crates/oms-projector/src/metrics.rs",
     "crates/oms-projector/src/projector.rs",

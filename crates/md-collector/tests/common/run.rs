@@ -70,6 +70,7 @@ impl Setup {
             clock: Arc::new(SystemClock),
             notifier: None,
             clock_offset: None,
+            proc_files: None,
         }
     }
 }

@@ -4,7 +4,7 @@
 //! summary and one Watchdog exists, R6 the liveness, lake-gauge,
 //! audit-age and daily-goal rules of every configured venue and the OMS, projector,
 //! journal-gauge and watcher rules of every trading venue, R7 the design's
-//! lake, disk and journal rules, every watcher rule but `WatcherDown`, and the intervals of the groups
+//! lake, disk and journal rules, every watcher rule but `WatcherDown`, the host memory and swap alerts, and the intervals of the groups
 //! that hold the pinned rules, R8 log groups are `vlogs` and metric groups are not, R9 the scrape
 //! jobs, the job names the rules use and the memory alert's caps, R12 the
 //! hold alert classes, R13 the trading venues are the watcher's; U8 also
@@ -105,8 +105,9 @@ const TRADING_PER_VENUE: &[PerVenue] = &[
 /// series; a trading venue the watcher does not label has no watcher.
 const WATCHER_METRICS: &str = "crates/watcher/src/metrics.rs";
 
-/// R7: the design's lake, disk, journal and watcher rules: (file, group,
-/// alert or record, expr, for, severity).
+/// R7: the design's lake, disk, journal and watcher rules and the host
+/// memory and swap alerts (ADR-047): (file, group, alert or record, expr,
+/// for, severity).
 type DesignRule = (
     &'static str,
     &'static str,
@@ -293,6 +294,22 @@ const DESIGN: &[DesignRule] = &[
         None,
         Some("P2"),
     ),
+    (
+        "system.rules.json",
+        "system",
+        "HostMemoryLow",
+        "host_memory_available_bytes < 0.1 * host_memory_total_bytes",
+        Some("10m"),
+        Some("P2"),
+    ),
+    (
+        "system.rules.json",
+        "system",
+        "HostSwapHigh",
+        "host_swap_total_bytes - host_swap_free_bytes > 0.8 * host_swap_total_bytes",
+        Some("30m"),
+        Some("P3"),
+    ),
 ];
 /// R7: the groups that hold an R6, R7 or Watchdog rule, and their
 /// interval. `None`: no interval, or the default it stands for.
@@ -302,6 +319,7 @@ const GROUP_INTERVALS: &[(&str, &str, Option<&str>)] = &[
     ("lake.rules.json", "lake", None),
     ("lake.rules.json", "lake-audit", Some("1m")),
     ("system.rules.json", "watchdog", None),
+    ("system.rules.json", "system", None),
     ("oms.rules.json", "journal-recording", Some("1m")),
     ("oms.rules.json", "oms", None),
     ("oms.rules.json", "projector", None),
@@ -367,6 +385,12 @@ const SCRAPE_INTERVAL: &str = "15s";
 /// R9: the alert that compares each scraped job's memory with its unit's
 /// `MemoryMax`.
 const MEMORY_ALERT: &str = "ObsMemoryNearCap";
+/// R9 (ADR-047): the alert's term for the collector, which pushes its own
+/// cgroup's `memory.current` and `memory.max` (a drop-in may set another
+/// venue's cap, so the cap is read, not written here). No term when the
+/// collector has no limit: the right side is then absent.
+pub const COLLECTOR_MEMORY_TERM: &str =
+    "md_collector_memory_bytes > 0.9 * md_collector_memory_max_bytes";
 
 /// One rule of a rule file.
 pub struct Rule<'a> {
@@ -1003,6 +1027,14 @@ fn r9_scrape(p: &Parsed, rules: &[Rule], out: &mut Vec<Finding>) {
                 format!("{MEMORY_ALERT} must hold {want} (the MemoryMax of {unit})"),
             );
         }
+    }
+    if !terms.remove(COLLECTOR_MEMORY_TERM) {
+        finding(
+            out,
+            r.file,
+            "R9",
+            format!("{MEMORY_ALERT} must hold {COLLECTOR_MEMORY_TERM} (the collector's cgroup limit)"),
+        );
     }
     for t in terms {
         finding(
@@ -1967,6 +1999,63 @@ fn the_design_journal_and_key_rules_are_present() {
 }
 
 #[test]
+fn the_host_memory_and_swap_alerts_are_pinned() {
+    // The comparison flipped or the threshold moved: fires on a healthy PC,
+    // or late. vmalert-tool is not in CI, so R7 is what catches it.
+    for (name, expr) in [
+        ("HostMemoryLow", "host_memory_available_bytes > 0.1 * host_memory_total_bytes"),
+        ("HostMemoryLow", "host_memory_available_bytes < 0.05 * host_memory_total_bytes"),
+        ("HostSwapHigh", "host_swap_total_bytes - host_swap_free_bytes < 0.8 * host_swap_total_bytes"),
+        ("HostSwapHigh", "host_swap_total_bytes - host_swap_free_bytes > 0.95 * host_swap_total_bytes"),
+    ] {
+        set_expr(SYSTEM, name, expr, &["R7"]);
+    }
+    for name in ["HostMemoryLow", "HostSwapHigh"] {
+        plant_rule(SYSTEM, name, |r| r["for"] = Value::String("5h".into()), &["R7"]);
+        plant_rule(
+            SYSTEM,
+            name,
+            |r| {
+                r.as_object_mut().unwrap().remove("for");
+            },
+            &["R7"],
+        );
+        let mut t = Tree::real();
+        edit(&mut t, SYSTEM, |v| {
+            for g in v["groups"].as_array_mut().unwrap() {
+                g["rules"].as_array_mut().unwrap().retain(|r| r["alert"] != name);
+            }
+        });
+        assert_rules(&crate::check(&t), &["R7"]);
+    }
+    // HostMemoryLow as P3 routes to `null`: no Telegram.
+    plant_rule(
+        SYSTEM,
+        "HostMemoryLow",
+        |r| r["labels"]["severity"] = Value::String("P3".into()),
+        &["R7"],
+    );
+    plant_rule(
+        SYSTEM,
+        "HostSwapHigh",
+        |r| r["labels"]["severity"] = Value::String("P1".into()),
+        &["R7"],
+    );
+    // Their group evaluated every hour.
+    let mut t = Tree::real();
+    edit(&mut t, SYSTEM, |v| {
+        let g = v["groups"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|g| g["name"] == "system")
+            .unwrap();
+        g["interval"] = Value::String("1h".into());
+    });
+    assert_rules(&crate::check(&t), &["R7"]);
+}
+
+#[test]
 fn the_scrape_config_reads_the_stack_on_loopback() {
     for (from, to, rules) in [
         ("\"127.0.0.1:8428\"", "\"0.0.0.0:8428\"", &["U8"][..]),
@@ -2027,25 +2116,40 @@ fn memory_alerts_follow_the_unit_caps() {
     );
     // A cap ten times too large: the right number is a prefix of it.
     for (from, to) in [
-        ("0.9 * 104857600\"", "0.9 * 1048576000\""),
+        ("0.9 * 104857600 or", "0.9 * 1048576000 or"),
         (
             "{job=\\\"victoriametrics\\\"} > 0.9 * 1073741824",
             "{job=\\\"victoriametrics\\\"} > 0.9 * 10737418240",
         ),
-        ("0.9 * 104857600\"", "0.9 * 104857600.5\""),
+        ("0.9 * 104857600 or", "0.9 * 104857600.5 or"),
     ] {
         let mut t = Tree::real();
         t.replace(SYSTEM, from, to);
         assert_rules(&crate::check(&t), &["R9"]);
     }
-    // A sixth term is not one of the caps.
+    // A sixth cap term is not one of the caps.
     let mut t = Tree::real();
     t.replace(
         SYSTEM,
-        "0.9 * 104857600\"",
-        "0.9 * 104857600 or process_resident_memory_bytes{job=\\\"alertmanager\\\"} > 0.99 * 104857600\"",
+        "0.9 * 104857600 or",
+        "0.9 * 104857600 or process_resident_memory_bytes{job=\\\"alertmanager\\\"} > 0.99 * 104857600 or",
     );
     assert_rules(&crate::check(&t), &["R9"]);
+    // The collector's term (ADR-047): its own cgroup limit, at 90 %, and
+    // it must be there.
+    for to in [
+        "\"",
+        " or md_collector_memory_bytes > 0.95 * md_collector_memory_max_bytes\"",
+        " or md_collector_memory_bytes > 0.9 * 1073741824\"",
+    ] {
+        let mut t = Tree::real();
+        t.replace(
+            SYSTEM,
+            " or md_collector_memory_bytes > 0.9 * md_collector_memory_max_bytes\"",
+            to,
+        );
+        assert_rules(&crate::check(&t), &["R9"]);
+    }
 }
 
 #[test]

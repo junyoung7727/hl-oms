@@ -18,6 +18,7 @@ use tokio::task::JoinHandle;
 
 use crate::config::{Config, MarketConfig, Symbols};
 use crate::disk::{FreeSpace, StatVfs};
+use crate::host::{ProcFiles, RealProc};
 use crate::ingest::{self, Ingest, IngestSnapshot, Limits, WriterThread};
 use crate::notes::Note;
 use crate::notify::{Notifier, SdNotify};
@@ -51,6 +52,9 @@ pub struct Deps {
     pub notifier: Option<Arc<dyn Notifier>>,
     /// The clock offset reader (U6 D6).
     pub clock_offset: Option<Arc<dyn ClockOffset>>,
+    /// The collector's cgroup and `/proc` reader (ADR-047); `None` pushes
+    /// no memory and CPU figures.
+    pub proc_files: Option<Arc<dyn ProcFiles>>,
 }
 
 impl Deps {
@@ -61,6 +65,7 @@ impl Deps {
             clock: Arc::new(SystemClock),
             notifier: SdNotify::from_env().map(|n| Arc::new(n) as Arc<dyn Notifier>),
             clock_offset: Some(Arc::new(Chrony)),
+            proc_files: Some(Arc::new(RealProc)),
         }
     }
 }
@@ -272,6 +277,7 @@ pub(crate) struct Inner {
     pub obs: Option<Arc<ObsHandle>>,
     pub alert: Option<Arc<AlertHandle>>,
     pub clock_offset: Option<Arc<dyn ClockOffset>>,
+    pub proc_files: Option<Arc<dyn ProcFiles>>,
     /// `(px_exp, qty_exp)` by (market, symbol).
     pub exps: BTreeMap<(String, String), (i8, i8)>,
 }
@@ -672,6 +678,7 @@ impl Collector {
             obs: out.obs,
             alert: out.alert,
             clock_offset: deps.clock_offset,
+            proc_files: deps.proc_files,
             exps,
         });
         {
