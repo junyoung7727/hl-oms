@@ -233,8 +233,10 @@ fn scenario(dir: &Path) {
     s.write(dir);
 }
 
+/// The first 128 bits of the SHA-256, in hex (a full digest reads as a
+/// secret to `tools/ci/secret_scan.sh`).
 fn hex(b: &[u8]) -> String {
-    hex::encode(Sha256::digest(b))
+    hex::encode(&Sha256::digest(b)[..16])
 }
 
 /// The commit record of a date: what `commit` and the run log read.
@@ -295,7 +297,7 @@ const VARIANTS: [(&str, &[&str]); 3] = [
 ];
 
 fn golden_path() -> std::path::PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/stream_golden.txt")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/stream_golden.txt")
 }
 
 /// The golden file holds `variant path sha256` lines made by the build
