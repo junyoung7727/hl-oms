@@ -449,3 +449,13 @@ alternatives = ["수집기가 slow_ms마다 자기 cgroup과 /proc을 읽어 올
 chosen = "md-collector가 slow_ms마다 막는 스레드에서 /proc/self/cgroup의 0:: 경로 아래 memory.current·memory.max(max면 뺌)·memory.peak, /proc/self/stat의 utime+stime(USER_HZ = sysconf(_SC_CLK_TCK)), /proc/meminfo·/proc/loadavg·/proc/stat 첫 줄(user, system, idle, iowait)을 읽어 md_collector_memory_bytes, md_collector_memory_max_bytes, md_collector_memory_peak_bytes, md_collector_cpu_seconds_total{venue}와 host_memory_total_bytes, host_memory_available_bytes, host_swap_total_bytes, host_swap_free_bytes, host_load1{host}, host_cpu_seconds_total{host,mode}로 올림; 읽지 못한 값은 뺌. ObsMemoryNearCap에 md_collector_memory_bytes > 0.9 * md_collector_memory_max_bytes(R9 고정), HostMemoryLow(P2, MemAvailable < 10% 10분), HostSwapHigh(P3, 스왑 > 80% 30분). D3 메모리 패널에 수집기(G8 고정), CPU 패널, 이 PC 패널. grafana.ini [metrics] enabled = false(G2), Grafana는 긁지 않음"
 gives_up = "수집기가 죽은 동안 이 PC의 값도 없음(MdCollectorDown이 울림); node_exporter의 표준 이름과 디스크·네트워크 값; Grafana의 메모리는 여전히 화면에 없음; memory.current는 파일 캐시 포함; 바쁜 비율은 nice·irq·softirq·steal 제외; 문턱값은 판단(모델 아님)"
 revisit = "node_exporter나 다른 이 PC 지표 내보내기를 들일 때, Grafana가 루프백에서도 듣거나 U8이 바뀔 때(U-27), 커널·cgroup 구성이나 Grafana의 판이 바뀔 때(A-30, A-31), 첫 주의 값으로 문턱값을 다시 볼 때"
+
+[[adr]]
+id = "ADR-048"
+title = "아카이버가 토픽의 시간마다 그 시간이 완성되면 쓴다"
+file = "docs/adr/ADR-048-archiver-writes-each-hour-when-complete.md"
+problem = "md-archiver@bybit(--threads 1, MemoryMax=4G)가 2026-12-04와 12-05 10:13 KST에 2026-12-03에서 상한에 걸려 죽었다. 토픽 하나의 그날 행을 모두 들고 있다가 재생이 끝난 뒤에야 썼기 때문에 최대 메모리가 하루 행 수와 함께 끝없이 컸다. 옛 코드로 2026-12-03을 채널 하나씩 돌리면 호가 3.59 GB, 체결은 4.19 GB에서 강제 종료, 시세 0.67 GB"
+alternatives = ["남은 레코드와 아직 적용하지 않은 시간 시작이 더할 수 없는 시간을 바로 정렬해 씀(1차 읽기가 파일마다 남은 레코드의 가장 이른 시간을 적음)", "토픽을 시간마다 다시 재생", "행을 시간별 임시 파일로 디스크에 흘림", "MemoryMax를 올림", "행을 작게 만듦"]
+chosen = "레코드마다 시간 h < min(남은 레코드의 가장 이른 hour_of(recv_ns), 아직 적용하지 않은 다음 시간 시작의 시간)이면 완성: 정렬해 그 파일(시간 파일, 작은 채널은 날짜 파일에 시간 순서로)에 넣고 버린다. 남은 레코드의 시간은 Pass1::later_hours(파일마다 접미 최솟값의 계단, LaterHours). 호가·체결·시세 모두; 체결은 ID를 끝까지 두고, 쓴 행은 recv_ns가 더 큰 나중 레코드에 밀리지 않으며, 버린 행의 연결 쌍은 끝에서 센다. 이미 쓴 시간에 행이 오면 BuildError::Defect. --threads > 1이면 토픽은 같은 (market, channel)의 앞 토픽이 그 파일에 더 쓸 것이 없을 때만 쓰고(시간 파일은 앞 토픽이 그 시간을 넘김, 날짜 파일은 앞 토픽이 끝남), 차례가 아닌 완성 시간이 둘을 넘으면 기다린다. 바이트·확정 기록·지표는 옛 코드와 같음(골든 해시). Built::max_rows_held, 시험 전용 MD_ARCHIVER_TEST_HOLD_DATE"
+gives_up = "체결 ID 표(ID마다 약 100 B, D−1과 D)와 가장 바쁜 시간의 행은 여전히 날과 함께 커짐; (market, channel)마다 시간 파일 24개의 행 그룹 버퍼(각 16 MiB 아래)는 그대로; --threads > 1에서 뒤 토픽이 기다릴 수 있음; 두 시간과 1/6은 판단(모델 아님)"
+revisit = "봉인이나 레이크 계약이 날짜 파일 안의 순서를 바꿀 때, 정렬 키가 recv_ns로 시작하지 않거나 행의 시간이 recv_ns가 아닌 것으로 정해질 때, 체결 ID 표가 상한의 큰 몫이 될 때, --threads > 1을 운영에 쓸 때"

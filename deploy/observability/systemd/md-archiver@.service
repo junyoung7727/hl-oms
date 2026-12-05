@@ -14,8 +14,9 @@ Type=oneshot
 Environment=LAKE=/mnt/nvme/lake
 # The archiver only reads L0 and the audit results.
 ReadOnlyPaths=/mnt/nvme/lake/crypto/l0 /mnt/nvme/lake/crypto/audit
-# One topic-day in memory per thread: measured 2.57 GB peak for a 3.2 M-row
-# book day with one thread (docs/operations/md-archiver.md §5).
+# Per thread: about two hours of a topic's rows and the trade ids of two
+# days (ADR-048); 2026-12-03 peaked at 1.77 GB with one thread
+# (docs/operations/md-archiver.md §5).
 Environment=THREADS=1
 # Unset = keep L1 forever. Two conditions come first
 # (docs/operations/observability.md §4), e.g. --retain-l1-days 14.
