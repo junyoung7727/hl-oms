@@ -518,11 +518,40 @@ pub struct NoteRec {
     pub body: Value,
 }
 
+/// The least hour (`recv_ns` div [`HOUR_NS`]) of a file's records from
+/// each record on, kept as the steps of that non-decreasing function: one
+/// step per hour at most. A file is not in `recv_ns` order (the collector
+/// writes a late record into the next hour's file; the sealer appends the
+/// sessions of an hour one after another), so this is how the build knows
+/// that no later record of a file falls into an hour (ADR-048).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LaterHours(Vec<(u64, i64)>);
+
+impl LaterHours {
+    /// Adds the next record of the file.
+    pub fn add(&mut self, rec_no: u64, recv_ns: i64) {
+        let h = recv_ns.div_euclid(HOUR_NS);
+        while self.0.last().is_some_and(|(_, x)| *x >= h) {
+            self.0.pop();
+        }
+        self.0.push((rec_no, h));
+    }
+
+    /// The least hour of the records numbered `rec_no` or later; `None`
+    /// when there is no such record.
+    pub fn least_from(&self, rec_no: u64) -> Option<i64> {
+        let i = self.0.partition_point(|(r, _)| *r < rec_no);
+        self.0.get(i).map(|(_, h)| *h)
+    }
+}
+
 /// Pass 1 over the files of D−1 and D (spec D3).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Pass1 {
     pub conns: BTreeMap<ConnKey, ConnInfo>,
     pub notes: Vec<NoteRec>,
+    /// Per topic file (`l0_file_id`): the hours of its later records.
+    pub later_hours: BTreeMap<String, LaterHours>,
 }
 
 impl Pass1 {
@@ -533,7 +562,11 @@ impl Pass1 {
                 FileKind::Topic(t) => Some(t.clone()),
                 _ => None,
             };
+            let mut later = LaterHours::default();
             for_each_record(fs, file, |rec_no, conn, r| {
+                if topic.is_some() {
+                    later.add(rec_no, r.recv_ns);
+                }
                 if r.src == Src::Note {
                     if let (Ok(body), FileKind::Session { writer, start_ns }) =
                         (serde_json::from_slice::<Value>(&r.payload), &file.kind)
@@ -573,6 +606,9 @@ impl Pass1 {
                     }
                 }
             })?;
+            if topic.is_some() {
+                p.later_hours.insert(file.l0_file_id.clone(), later);
+            }
         }
         Ok(p)
     }

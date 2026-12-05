@@ -7,7 +7,8 @@ use std::fs;
 
 use common::lake::{EXTRA_INSTRUMENTS_ID, golden_lake, golden_segments};
 use md_archiver::input::{
-    ConnKey, DateState, InputError, InstrumentsInEffect, L0File, Pass1, RecRef, Response,
+    ConnKey, DateState, InputError, InstrumentsInEffect, L0File, LaterHours, Pass1, RecRef,
+    Response,
     date_state, for_each_record, has_l1, l0_dates,
 };
 use md_core::adapter::Instrument;
@@ -193,6 +194,35 @@ fn record_connections_from_sessions() {
     assert!(conns.iter().all(|c| c.conn_id == 1));
 }
 
+/// ADR-048: the steps give the least hour of the records from any record
+/// on, for records in any order (checked against the plain minimum).
+#[test]
+fn later_hours_is_the_least_hour_of_the_rest() {
+    let h = md_lake::time::HOUR_NS;
+    let mut x: u64 = 0x2545_F491_4F6C_DD1D;
+    for case in 0..200 {
+        let n = (case % 40) as usize;
+        let mut recv = Vec::with_capacity(n);
+        for _ in 0..n {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            // Mostly rising, sometimes back by up to three hours.
+            let base = recv.last().copied().unwrap_or(1_000 * h);
+            let step = (x % (h as u64 / 2)) as i64 - if x % 5 == 0 { 3 * h } else { 0 };
+            recv.push(base + step);
+        }
+        let mut l = LaterHours::default();
+        for (i, r) in recv.iter().enumerate() {
+            l.add(i as u64, *r);
+        }
+        for i in 0..=n + 1 {
+            let want = recv.iter().skip(i).map(|r| r.div_euclid(h)).min();
+            assert_eq!(l.least_from(i as u64), want, "case {case} from {i}: {recv:?}");
+        }
+    }
+}
+
 #[test]
 fn pass1_lifetimes() {
     let dir = common::test_dir("pass1");
@@ -203,6 +233,16 @@ fn pass1_lifetimes() {
         date_state(fs.as_ref(), "bybit", "2026-01-02").expect("state"),
     ));
     let p = Pass1::scan(fs.as_ref(), &files).expect("pass 1");
+    let topic_files: BTreeSet<String> = files
+        .iter()
+        .filter(|f| matches!(f.kind, md_archiver::input::FileKind::Topic(_)))
+        .map(|f| f.l0_file_id.clone())
+        .collect();
+    assert_eq!(
+        p.later_hours.keys().cloned().collect::<BTreeSet<_>>(),
+        topic_files,
+        "the later hours of every topic file"
+    );
     // Reference: every WebSocket record of the golden segments, with the
     // session from session_runs.json or from the session file's name.
     let runs: Value = serde_json::from_slice(
