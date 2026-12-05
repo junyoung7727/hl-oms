@@ -16,24 +16,24 @@ default crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2
 default crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=09.parquet cac6dc40687f06a4a55d1d2176ca27f1d05411004dd1a6e2aefdfa21b03d2833
 default crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=10.parquet 98e8e52e0c6028650adca545a4669cc1220080b861b1c62d3dfa8edc1b71aa8c
 default crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=11.parquet dc630018642357df4077adab47e1b7b45ca6125ba3ec19e143fab23fc1da2ad0
-default crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=12.parquet 6ac2bd88e408f1b2c8687e00bf295b73f56876ce648c07cd63e709c495803912
-default crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=13.parquet 413f242d1c20775999bb42cc33bf53dc0cb427d5b74f9ad42c6cd2e9eb7afeec
-default crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=14.parquet c9fbf4ae7ac01965001837b5a80adc1ab852bdf412c9409bbe8b6fe38ac7d271
-default crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=15.parquet e3fa36fc1434af50360951fa653e370ad09a719532352ce78c2ca8797c4d8369
-default crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=16.parquet 0fda103375883c6e9f2c97de565d773d19bcb5a010d110d5b52f31555002cbd2
-default crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=17.parquet 696bf64b540d7d69cf40c3af7e1ba252103b3f97832de202ecb568950d7d07d3
-default crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=18.parquet 738e01e86a34d9c557c9486b58dfb674a541e2c4d1686d69e531fac6b42a7d2a
-default crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=19.parquet 3147a1d96d283aa381637e8c61e6be43386b17d762d13f91d4028a96a4bb2fe0
-default crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=20.parquet 3a17bd03bf7f72935a097f4dc91103707033da5a527b8f9038dab1b5b43a1a31
-default crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=21.parquet 8bc089b9f10ba49d1d5982bc4f5e98593bd0553ba9335f1c9422a4402d9b7859
-default crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=22.parquet fe922a3e570631adfb16ddc10b88063fdf73ca0b36a3d4249c977532cdbd2a39
-default crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=23.parquet 79f485399ee703929042e105c4b06192709e56f92b744fe99b3a9c8754747dc0
+default crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=12.parquet 7a99585d82f1644e7d063a358b091369a021383da10647514f32db818a532265
+default crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=13.parquet c21d12764089cd4986a55ea0ee52a72ff54d3331f5f8700059c039cb388b8cec
+default crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=14.parquet c11e43898bb7998090e2bd9dea5808decca9f43ddf8c7c9cf45fa445dfa496c2
+default crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=15.parquet e975a568fec36473eb16ebd2f3aa37aeca0baf74a78c8e43bf4afffcf47b6822
+default crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=16.parquet 45fbd95c04deef88978dfc9ef780673d4b4a630b70e2ae2112c1613dd8273f5d
+default crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=17.parquet b1ef8770036c9ec0e96667482616538c46c998687e06c9348c83aa0326d0b9a3
+default crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=18.parquet 81996176d44d61ce798606c74ea4938dc2a0a8f3d0b9c1c0ad431c8797303dd4
+default crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=19.parquet f8295c3a049e1720671e0652e471714bce330e6672a540608db1ce769aad8711
+default crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=20.parquet 2d2ef2c2fd7642d6c4f5f5e4aae8f4b344a30e9b47fc85dc713d33bbb753fe40
+default crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=21.parquet 677d8478080c4cd4ea852c5da4315b2733af851733e398796e0f26e69d557373
+default crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=22.parquet 3d0d75abcb68fea4dd93ba09e56c0f1f038ed74609583d18069861d4d9657c81
+default crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=23.parquet abb33d35693600d5fa7ffd4e9398513b7879e1486366f112caced046fe62fd78
 default crypto/l1/gap/venue=bybit/date=2026-02-02/day.parquet 1db084c3e0481aabf1f48e95fd7e873d605983546677d71316dce1adef52d69d
 default crypto/l1/instrument/venue=bybit/market=linear/date=2026-02-02/day.parquet 31b048f026d22ca8801b5afeb6e81772df2ee6cef43853d4f2053ac8ad314725
 default crypto/l1/ticker/venue=bybit/market=linear/channel=tickers/date=2026-02-02/day.parquet 3baa92a2810f13a8712ab403987d0c7a841023a277aaf11d1254184199c993f9
 default crypto/l1/trade/venue=bybit/market=linear/channel=publicTrade/date=2026-02-02/day.parquet dacb80bf25cc7488bc45cc3ef15c11813874a11a44e9d38644c18b599cbdb1a7
-default record 2026-02-02 f0c935d5602b320fcc223ecef508a7c7e095315fd87416ae8123c486ec14d7e4
-default metrics 2026-02-02 6bf3173f8b22d63777a0f8805c4b58ed5bd7476cc54dfa88be84e85b6580892e
+default record 2026-02-02 8bfd15374ab846a404c272daac17ec2d2533d812602b6700c92c847bdce3a3db
+default metrics 2026-02-02 347ce0de3642ad9e729ed9497ff2e2291a823203370e06b0aab20cb3a3cf22e7
 hourly crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-01/hour=23.parquet e224c582bd934b377301045bbbe2ce43c70d62e9372563603bc465f10786ebe8
 hourly crypto/l1/gap/venue=bybit/date=2026-02-01/day.parquet 157059e8f2128e80a5f5fcafd8a41491e5b3cb27e6835ee739d87de7b961cc72
 hourly crypto/l1/instrument/venue=bybit/market=linear/date=2026-02-01/day.parquet 3c0f68baf1f4c9204bcff1929d98289c11cefb762b1316d5f5c8bc2b0d441802
@@ -52,18 +52,18 @@ hourly crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=20
 hourly crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=09.parquet cac6dc40687f06a4a55d1d2176ca27f1d05411004dd1a6e2aefdfa21b03d2833
 hourly crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=10.parquet 98e8e52e0c6028650adca545a4669cc1220080b861b1c62d3dfa8edc1b71aa8c
 hourly crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=11.parquet dc630018642357df4077adab47e1b7b45ca6125ba3ec19e143fab23fc1da2ad0
-hourly crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=12.parquet 6ac2bd88e408f1b2c8687e00bf295b73f56876ce648c07cd63e709c495803912
-hourly crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=13.parquet 413f242d1c20775999bb42cc33bf53dc0cb427d5b74f9ad42c6cd2e9eb7afeec
-hourly crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=14.parquet c9fbf4ae7ac01965001837b5a80adc1ab852bdf412c9409bbe8b6fe38ac7d271
-hourly crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=15.parquet e3fa36fc1434af50360951fa653e370ad09a719532352ce78c2ca8797c4d8369
-hourly crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=16.parquet 0fda103375883c6e9f2c97de565d773d19bcb5a010d110d5b52f31555002cbd2
-hourly crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=17.parquet 696bf64b540d7d69cf40c3af7e1ba252103b3f97832de202ecb568950d7d07d3
-hourly crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=18.parquet 738e01e86a34d9c557c9486b58dfb674a541e2c4d1686d69e531fac6b42a7d2a
-hourly crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=19.parquet 3147a1d96d283aa381637e8c61e6be43386b17d762d13f91d4028a96a4bb2fe0
-hourly crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=20.parquet 3a17bd03bf7f72935a097f4dc91103707033da5a527b8f9038dab1b5b43a1a31
-hourly crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=21.parquet 8bc089b9f10ba49d1d5982bc4f5e98593bd0553ba9335f1c9422a4402d9b7859
-hourly crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=22.parquet fe922a3e570631adfb16ddc10b88063fdf73ca0b36a3d4249c977532cdbd2a39
-hourly crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=23.parquet 79f485399ee703929042e105c4b06192709e56f92b744fe99b3a9c8754747dc0
+hourly crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=12.parquet 7a99585d82f1644e7d063a358b091369a021383da10647514f32db818a532265
+hourly crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=13.parquet c21d12764089cd4986a55ea0ee52a72ff54d3331f5f8700059c039cb388b8cec
+hourly crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=14.parquet c11e43898bb7998090e2bd9dea5808decca9f43ddf8c7c9cf45fa445dfa496c2
+hourly crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=15.parquet e975a568fec36473eb16ebd2f3aa37aeca0baf74a78c8e43bf4afffcf47b6822
+hourly crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=16.parquet 45fbd95c04deef88978dfc9ef780673d4b4a630b70e2ae2112c1613dd8273f5d
+hourly crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=17.parquet b1ef8770036c9ec0e96667482616538c46c998687e06c9348c83aa0326d0b9a3
+hourly crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=18.parquet 81996176d44d61ce798606c74ea4938dc2a0a8f3d0b9c1c0ad431c8797303dd4
+hourly crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=19.parquet f8295c3a049e1720671e0652e471714bce330e6672a540608db1ce769aad8711
+hourly crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=20.parquet 2d2ef2c2fd7642d6c4f5f5e4aae8f4b344a30e9b47fc85dc713d33bbb753fe40
+hourly crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=21.parquet 677d8478080c4cd4ea852c5da4315b2733af851733e398796e0f26e69d557373
+hourly crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=22.parquet 3d0d75abcb68fea4dd93ba09e56c0f1f038ed74609583d18069861d4d9657c81
+hourly crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour=23.parquet abb33d35693600d5fa7ffd4e9398513b7879e1486366f112caced046fe62fd78
 hourly crypto/l1/gap/venue=bybit/date=2026-02-02/day.parquet 1db084c3e0481aabf1f48e95fd7e873d605983546677d71316dce1adef52d69d
 hourly crypto/l1/instrument/venue=bybit/market=linear/date=2026-02-02/day.parquet 31b048f026d22ca8801b5afeb6e81772df2ee6cef43853d4f2053ac8ad314725
 hourly crypto/l1/ticker/venue=bybit/market=linear/channel=tickers/date=2026-02-02/hour=00.parquet 749a557fdee6b50518ba3e26ecedae4adf3d83f5dc0abfd82d9831a554814ec8
@@ -112,18 +112,18 @@ hourly crypto/l1/trade/venue=bybit/market=linear/channel=publicTrade/date=2026-0
 hourly crypto/l1/trade/venue=bybit/market=linear/channel=publicTrade/date=2026-02-02/hour=21.parquet 6e80c2e7007cd667ae29ad5f0424bc50b3796a9a9112e1e9c712da96dc7538c7
 hourly crypto/l1/trade/venue=bybit/market=linear/channel=publicTrade/date=2026-02-02/hour=22.parquet 4f337f98b2db96e7b405108520757de19311d2fb8f38c1f99f9a96060f5a106d
 hourly crypto/l1/trade/venue=bybit/market=linear/channel=publicTrade/date=2026-02-02/hour=23.parquet afa21443c90e9d7d9d24e2fca2ca97d98c63526178d3456d3d0978bb030cdb67
-hourly record 2026-02-02 640b0d5438850e2083e72e980b2860f48e358446610131fdd7fd2bf0a44dc0be
-hourly metrics 2026-02-02 6bf3173f8b22d63777a0f8805c4b58ed5bd7476cc54dfa88be84e85b6580892e
+hourly record 2026-02-02 965b572411851ab4e73e85c45a971ec7d9586534cd4f65d9e4340d5252571a2f
+hourly metrics 2026-02-02 347ce0de3642ad9e729ed9497ff2e2291a823203370e06b0aab20cb3a3cf22e7
 all-day crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-01/day.parquet e224c582bd934b377301045bbbe2ce43c70d62e9372563603bc465f10786ebe8
 all-day crypto/l1/gap/venue=bybit/date=2026-02-01/day.parquet 157059e8f2128e80a5f5fcafd8a41491e5b3cb27e6835ee739d87de7b961cc72
 all-day crypto/l1/instrument/venue=bybit/market=linear/date=2026-02-01/day.parquet 3c0f68baf1f4c9204bcff1929d98289c11cefb762b1316d5f5c8bc2b0d441802
 all-day crypto/l1/trade/venue=bybit/market=linear/channel=publicTrade/date=2026-02-01/day.parquet fb45487ea439edbc4a710e1af22ebd291f2df65116894fb6f918c3d537a5b18f
 all-day record 2026-02-01 12bf40b0f0d9021d0576528552075d0f7e3ce1905e730ea23fa434cee5748a2c
 all-day metrics 2026-02-01 c0cd3b3612717e3bf1cad9c64fdfa54f0bfd549f752f8518037b57ace75167f0
-all-day crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/day.parquet ba8a3168e94c594318ee13b87ba03ef54abbd7ccbaf2ea06d1e6ad5605b4f6e3
+all-day crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/day.parquet 13afd5e58a164e8fa76af166415de994bee9a446a4056a4a71bdecbff7745611
 all-day crypto/l1/gap/venue=bybit/date=2026-02-02/day.parquet 1db084c3e0481aabf1f48e95fd7e873d605983546677d71316dce1adef52d69d
 all-day crypto/l1/instrument/venue=bybit/market=linear/date=2026-02-02/day.parquet 31b048f026d22ca8801b5afeb6e81772df2ee6cef43853d4f2053ac8ad314725
 all-day crypto/l1/ticker/venue=bybit/market=linear/channel=tickers/date=2026-02-02/day.parquet 3baa92a2810f13a8712ab403987d0c7a841023a277aaf11d1254184199c993f9
 all-day crypto/l1/trade/venue=bybit/market=linear/channel=publicTrade/date=2026-02-02/day.parquet dacb80bf25cc7488bc45cc3ef15c11813874a11a44e9d38644c18b599cbdb1a7
-all-day record 2026-02-02 8635ebbeb9e6dacf73a5d696b82b0cd563f55aa3112123a6187274ec3db8c0e7
-all-day metrics 2026-02-02 3e987f75712f009f9c25580f164e50c2154cc02744bb3989f4f7095dd615088a
+all-day record 2026-02-02 670269f08e9a3bde943e2a1479aa54069e5789c23f06bc9d8ddc1f31362dcac3
+all-day metrics 2026-02-02 bef94d29bf00d2dee6bdccea95e4da8d086e8ab0b826507e78ca3f521144a476

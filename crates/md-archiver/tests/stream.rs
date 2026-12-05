@@ -128,7 +128,8 @@ fn btc_book() -> (Vec<Record>, Vec<Record>, Vec<Record>, Vec<Record>) {
     (prev, d, s2, late)
 }
 
-/// Every 20 minutes from 00:10 to 23:50 on conn 3.
+/// Every 20 minutes from 00:10 to 23:50 on conn 3, none from 12:00 to
+/// 15:30: the 15:30 record brings the checkpoints of 12:00 to 15:00.
 fn eth_book() -> Vec<Record> {
     let mut v = vec![ws(
         at(0, 10, 0),
@@ -139,13 +140,18 @@ fn eth_book() -> Vec<Record> {
             "ETHUSDT",
         ),
     )];
+    let mut u = 1;
     for k in 1..72 {
         let t = at(0, 10 + 20 * k, 0);
+        if (at(12, 0, 0)..at(15, 30, 0)).contains(&t) {
+            continue;
+        }
+        u += 1;
         v.push(ws(
             t,
             3,
-            1 + k as u64,
-            for_symbol(book_frame("delta", t, 1 + k, &[(3000, k)], &[]), "ETHUSDT"),
+            u as u64,
+            for_symbol(book_frame("delta", t, u, &[(3000, k)], &[]), "ETHUSDT"),
         ));
     }
     v
@@ -368,4 +374,75 @@ fn the_scenario_has_its_cases() {
         rows.iter().any(|r| r["update_id"] == 9_000),
         "the late write"
     );
+    // ETHUSDT's checkpoints of 12:00 to 14:00 come with its 15:30 record.
+    for h in 12..15 {
+        let rows = common::read_rows(&dir.join(format!(
+            "crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-02-02/hour={h}.parquet"
+        )));
+        assert!(
+            rows.iter()
+                .any(|r| r["symbol"] == "ETHUSDT" && r["kind"] == 2),
+            "hour {h}"
+        );
+    }
+}
+
+/// One record a minute for the whole date on one topic of `channel`.
+fn minute_day(dir: &Path, channel: &str) {
+    let mut s = Synth::default();
+    s.instruments_body(S, t0() - H_NS, instruments_body_for(&["BTCUSDT"]));
+    let recs: Vec<Record> = (0..24 * 60)
+        .map(|k| {
+            let t = t0() + k * MIN_NS + SEC_NS;
+            let f = 1 + k as u64;
+            let payload = match channel {
+                "orderbook.50" if k == 0 => {
+                    book_frame("snapshot", t, 1, &[(4200, 1000)], &[(4201, 1000)])
+                }
+                "orderbook.50" => book_frame("delta", t, 1 + k, &[(4200, 1000 + k)], &[]),
+                "publicTrade" => trade_frame(t, &[&format!("t{k}")]),
+                _ => ticker_frame(if k == 0 { "snapshot" } else { "delta" }, t, 42_000 + k),
+            };
+            ws(t, 1, f, payload)
+        })
+        .collect();
+    s.topic(channel, S, recs);
+    s.write(dir);
+}
+
+/// ADR-048: a replay holds the rows of the hour it reads and of the hour
+/// before at most, not those of the whole date (1 440 rows here), for an
+/// hour file and for a day file alike.
+#[test]
+fn a_replay_holds_about_two_hours_of_rows() {
+    for channel in ["orderbook.50", "publicTrade", "tickers"] {
+        for small in [false, true] {
+            let dir = common::test_dir(&format!("held_{channel}_{small}"));
+            minute_day(&dir, channel);
+            let fs = RealFs::new(&dir);
+            let venue = registry::venue("bybit").expect("bybit");
+            let settings = Settings {
+                small_channels: if small {
+                    [channel.to_string()].into()
+                } else {
+                    Default::default()
+                },
+                threads: 1,
+                ..Settings::default()
+            };
+            let built = build_date(&dir, fs.as_ref(), venue, D, &settings).expect("build");
+            let rows: u64 = built
+                .files
+                .iter()
+                .filter(|f| f.path.contains(&format!("channel={channel}/")))
+                .map(|f| f.rows)
+                .sum();
+            assert!(rows >= 24 * 60, "{channel}: {rows} rows");
+            assert!(
+                built.max_rows_held <= 2 * 60 + 2,
+                "{channel} small={small}: {} rows held of {rows}",
+                built.max_rows_held
+            );
+        }
+    }
 }

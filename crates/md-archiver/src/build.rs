@@ -144,6 +144,8 @@ pub struct Built {
     pub crossed_book_rows: u64,
     /// The date's trade prices per (market, symbol) of a trade channel.
     pub trade_px: BTreeMap<(String, String), TradePx>,
+    /// The most L1 rows one topic's replay held in memory at once (ADR-048).
+    pub max_rows_held: u64,
 }
 
 /// The `channel` of a session file in [`Built::l0_bytes_by_channel`].
@@ -1331,6 +1333,7 @@ struct Facts {
     dup_rows: u64,
     crossed: u64,
     trade_px: BTreeMap<(String, String), TradePx>,
+    max_rows_held: u64,
 }
 
 /// Writes the rows of one topic to the open files of its channel.
@@ -1343,6 +1346,8 @@ fn write_topic(
     gaps: &mut Vec<GapRow>,
     facts: &mut Facts,
 ) -> Result<(), BuildError> {
+    let held = t.book.values().map(Vec::len).sum::<usize>() + t.trade.len() + t.ticker.len();
+    facts.max_rows_held = facts.max_rows_held.max(held as u64);
     facts.unattributed += t.unattributed_drops;
     facts.dup_rows += t.dup_rows;
     facts.crossed += t.crossed;
@@ -1622,5 +1627,6 @@ pub fn build_date(
         trade_dup_rows: facts.dup_rows,
         crossed_book_rows: facts.crossed,
         trade_px: facts.trade_px,
+        max_rows_held: facts.max_rows_held,
     })
 }
