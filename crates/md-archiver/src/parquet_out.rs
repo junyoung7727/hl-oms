@@ -37,7 +37,9 @@ pub struct WriteSettings {
     /// A row group is closed when its buffered values reach about this many
     /// bytes, so that the memory of one open file is bounded (judgement).
     /// The count includes each string's heap block and the levels (final
-    /// review F3). Up to 24 hour files of a channel are open at once.
+    /// review F3); a string equal to the one before it in its column shares
+    /// that block, so the count is an upper bound. Up to 24 hour files of a
+    /// channel are open at once.
     pub row_group_bytes: usize,
 }
 
@@ -287,8 +289,15 @@ impl SchemaWriter {
                 }
                 (Buf::Bytes(v, d), Cell::Str(s)) => {
                     // The string, its ByteArray (24) and heap block header, a level.
+                    // The count decides where row groups end, so it stays the same
+                    // when the value shares the block of the column's last value
+                    // (venue, symbol or l0_file_id repeat on most rows; ADR-048).
                     self.bytes += s.len() + 24 + 16 + 2;
-                    v.push(ByteArray::from(s.as_bytes().to_vec()));
+                    let b = match v.last() {
+                        Some(last) if last.data() == s.as_bytes() => last.clone(),
+                        _ => ByteArray::from(s.as_bytes().to_vec()),
+                    };
+                    v.push(b);
                     d.push(def);
                 }
                 (Buf::Bool(v, d), Cell::Bool(b)) => {
