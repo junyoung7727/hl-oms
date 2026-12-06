@@ -1,7 +1,7 @@
 # 관측 스택과 시세 단위 배치 (deploy/observability)
 
 주인: 준영
-검토일: 2026-12-05
+검토일: 2026-12-06
 
 이 PC(Linux, 단일 호스트)에서 VictoriaMetrics·VictoriaLogs·vmalert 둘·Alertmanager·Grafana와 시세 수집기·봉인·아카이버·레이크 감사를 systemd로 돌리는 방법이다. 결정과 대안은 [ADR-035](../adr/ADR-035-observability-deployment-files.md)에 있다. 판단(모델 아님)은 측정이나 모델 없이 정한 숫자다.
 
@@ -664,17 +664,20 @@ _stream:{service="oms"} venue:="$venue" kind:in(<종류 목록>) | fields _time,
 | 감사 | 아직 검증 안 된 파일 수 | `max by (venue) (last_over_time(lake_audit_not_audited_files{venue=~"$venue"}[3d]))`: `LakeNotAudited`의 식에서 ` > 0`을 빼고 거래소 변수를 둔 값(G8이 같음을 확인) | `LakeNotAudited`(P3) |
 | 감사 | L0 쓰기 오류 | `max by (venue) (lake_l0_write_errors_total{venue=~"$venue"})`(누적)와 `max by (venue) (increase(lake_l0_write_errors_total{venue=~"$venue"}[10m]))`(최근 10분): `LakeL0WriteError`의 두 항 | `LakeL0WriteError`(P1) |
 | 내용 (날짜별) | L1 표마다 행 수 (UTC 날짜별)와 7일 중앙값 | 막대 `max by (venue, table) (last_over_time(lake_l1_rows{venue=~"$venue"}[1d] offset -1d))`(간격 1일: 날짜가 시작하는 시각에 그 날짜의 값), 점선 `max by (venue, table) (quantile_over_time(0.5, lake_l1_rows{venue=~"$venue"}[7d]))`(그 막대의 앞 7일), 로그 축(행이 0인 날은 막대 없음) | 없음 |
-| 내용 (날짜별) | 행 수가 7일 중앙값의 몇 배인가 (표별) | 위 막대 / (위 점선 > 0), 150% 선. 중앙값이 0이면 막대 없음 | 없음 |
+| 내용 (날짜별) | 행 수가 7일 중앙값의 몇 배인가 (표별, 빈 구간 표 빼고) | 위 막대 / (위 점선 > 0), 두 선택자 모두 `table!="gap"`, 150% 선. 중앙값이 0이면 막대 없음. gap 표를 빼는 까닭: 보통 0~수십 행이라 중앙값이 0이나 한 자리 수이고, 끊김 한 번이 연결의 (종목 × 채널)만큼 행을 만들어 비율이 몇 배씩 뛴다(2026-12-05: 34행 ÷ 중앙값 3 = 11.3배, 중앙값은 12-03·12-04 이틀). 끊김은 아래 "연결 끊김 횟수" | 없음 |
 | 내용 (날짜별) | 날짜마다 L0 크기 (데이터 종류별) | `lake_l0_date_bytes`를 채널별로 쌓음(디스크 바이트, zstd 뒤; 세션 파일은 `_session`) | 없음 |
 | 내용 (날짜별) | 중복으로 뺀 체결 행 (날짜별) | `lake_l1_dup_rows`(표별, `trade`만 0이 아님)와 `lake_l1_unattributed_trade_drops`(짝 없이 뺀 행) | 없음 |
-| 내용 (날짜별) | 빈 구간 기록 (종류별, 날짜별) | `lake_l1_gap_rows`를 종류별로 쌓음, `parse_error`는 빨강: 갑자기 생기면 거래소가 메시지 형식을 바꿨다(그 메시지는 L1에 없음, 파서를 고친 뒤 `--rebuild`) | 없음 |
+| 내용 (날짜별) | 빈 구간 기록 (종류별, 날짜별) | `lake_l1_gap_rows`를 종류별로 쌓음, `parse_error`는 빨강: 갑자기 생기면 거래소가 메시지 형식을 바꿨다(그 메시지는 L1에 없음, 파서를 고친 뒤 `--rebuild`); `parse_error`는 아래 패널에 따로도 있음 | 없음 |
 | 내용 (날짜별) | 호가가 뒤집힌 상태 (날짜별) | `lake_l1_crossed_book_rows`: 책에 적용한 뒤 최우선 매수 ≥ 최우선 매도인 호가 행 수 | 없음 |
 | 내용 (날짜별) | 하루 가격 폭이 큰 종목 20개 (최근 날짜) | 표, 순간 질의 셋을 `merge`: `topk(20, max by (venue, market, symbol) (last_over_time(lake_l1_trade_px_range_bp{venue=~"$venue"}[2d])))`(폭, bp), 같은 20개의 폭 / 앞 7일 중앙값(`quantile_over_time(0.5, …[7d] offset 1d)`, 0보다 큰 것만), 같은 20개의 체결 수(`lake_l1_trades`). 규모 규칙(G11)에 따라 표만 종목별 | 없음 |
+| 내용 (날짜별) | 연결 끊김 횟수 (UTC 날짜별) | `max by (venue, market) (increase(md_reconnects_total{venue=~"$venue"}[1d] offset -1d))`, 간격 1일의 막대(위 "하루치 원본 데이터 양"과 같은 자리). `md_reconnects_total`은 수집기가 활성 연결이 끊길 때 그 연결의 주제마다 하나씩 센다(R8): 00:00 UTC 연결 교체(`SwitchDone`)와 수집기를 멈춘 것은 세지 않는다. 주제 중 최대라서 시장의 연결이 하나면 끊긴 횟수 그대로, 여럿이면 가장 많이 끊긴 연결의 횟수(아래쪽 값)다. 수집기가 바로 올리는 지표라 아카이버를 기다리지 않는다 | 없음(10분 안의 많은 끊김은 D2의 `MdReconnectsHigh`) |
+| 내용 (날짜별) | 읽지 못한 메시지 (형식 바뀜 의심, 날짜별) | `max by (venue) (last_over_time(lake_l1_gap_rows{venue=~"$venue",kind="parse_error"}[1d] offset -1d))`, 빨강. 위 "빈 구간 기록"의 `parse_error`만. 거래소가 필드를 더하기만 한 변경은 읽는 데 문제가 없어 0으로 남는다: 읽지 못하게 된 형식 바뀜만 잡는다 | 없음 |
 
 - 작업 값은 처리기(`daily-job-alert`)가 작업이 끝날 때마다 `systemctl show`에서 읽어 올린다(§4, ADR-045). 처리기를 설치하기 전이나 그 작업이 한 번도 끝나지 않았으면 표에 그 줄이 없다. 처리기가 지표를 올리지 못하면(VictoriaMetrics가 죽음) 그 실행이 빠지고 처리기가 실패로 남는다(§4).
 - 걸린 시간에는 일일 작업 잠금을 기다린 시간이 들어간다(아카이버·감사·내보내기의 `flock`). 실행 중의 메모리는 없다: 값은 끝날 때의 최대치다.
 - 값 하나가 이번 실행에서 빠지면(systemd가 `[not set]`을 줌) 표는 30일 안의 앞 실행 값을 보인다. 결과(성공/실패)는 늘 이번 실행의 것이다.
 - 내용 행의 값은 아카이버가 날짜를 확정할 때 그 날짜 끝 시각(날짜 + 1일 − 1 ms)으로 올린다(§4, ADR-046). 막대는 `offset -1d`로 그 날짜가 시작하는 시각에 서고(위 "하루치 원본 데이터 양"과 같음), 그래서 점선(앞 7일 중앙값)은 offset 없이 `[7d]`다. 순간 질의인 가격 폭 표만 `[7d] offset 1d`다(지금은 최근 날짜 + 1일 남짓). 7일 중앙값과 50%·150%는 판단(모델 아님)이고 규칙이 아니다. 알림은 `LakeDailyIncomplete` 하나다. `--rebuild`로 다시 보낸 날짜는 저장소에 표본이 하나 더 남아 다음 7일 중앙값에 두 번 들어간다(A-29, U-25).
+- 확인(2026-12-06, 이 PC): 운영 VictoriaMetrics(읽기 전용)에서 "연결 끊김 횟수"의 식이 UTC 날짜 2026-12-03·04·05에 0·1·4를 돌려줌(L1 gap 표의 reconnect: 0·1·5번, 차이 1번은 12-05 15:29 UTC 설치 때 수집기를 멈춘 것).
 - 확인(2026-12-05, 이 PC, ADR-046): 운영 VictoriaMetrics(읽기 전용)에서 D2·D5·D6의 새 식이 순간·범위 질의 모두 `success`, 수집기·봉인·감사 통계와 메시지 크기는 값이 있음(아카이버 지표와 기록 규칙은 설치 전이라 없음). 임시 VictoriaMetrics v1.157.0에 빌드한 아카이버를 골든 레이크 사본으로 돌려 내용 행이 날짜마다 막대(그 날짜가 시작하는 시각), 앞 7일 중앙값, "완료" 1, 마지막 날짜 2026-01-05를 돌려줌을 봤다.
 - 확인(2026-12-05, 이 PC): 운영 VictoriaMetrics(읽기 전용)에서 D6와 D3의 새 식이 순간·범위 질의 모두 `success`, 하루치 양은 날짜마다 막대(2026-12-03 8.1 GB, zstd 전), 검증 안 된 파일 18, 쓰기 오류 0. 일일 작업 지표는 처리기 설치 전이라 운영 저장소에 없다: 임시 VictoriaMetrics에 처리기를 네 작업 단위로 돌려 표의 식이 작업마다 한 줄(내보내기 포함, 아카이버 최대치/상한 100%)을 돌려줌을 봤다. Grafana에서 그려 본 것은 X1에서다.
 

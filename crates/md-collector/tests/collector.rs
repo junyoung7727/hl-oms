@@ -241,6 +241,30 @@ async fn forced_disconnect_resubscribes() {
     assert_eq!(answer_conns, vec![1, 2]);
 }
 
+/// `silence_ms` reaches the feed: the fake sends its frames, then only
+/// answers pings (every 20 s), so 1 s of silence closes the connection and
+/// the collector connects again. The default (45 s on Bybit) would not.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn silence_ms_reconnects_a_quiet_connection() {
+    let s = setup("e2e-silence", Behaviour::default(), pages(&[("linear", &["BTCUSDT"])])).await;
+    let cfg = s.config(
+        &[(
+            "linear",
+            "symbols = [\"BTCUSDT\"]\nchannels = [\"orderbook.50\"]\nconn_budget = 1\nsilence_ms = 1000",
+        )],
+        "",
+    );
+    let started = std::time::Instant::now();
+    let h = Collector::start(cfg, s.deps()).await.expect("start");
+    eventually("a second connection after 1 s of silence", || {
+        s.ws.conns().len() >= 2
+    })
+    .await;
+    assert!(started.elapsed() < Duration::from_secs(10));
+    h.shutdown().await.expect("shutdown");
+    assert!(s.ws.conns()[0].ended);
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn instruments_failure_refuses_start() {
     let mut p = Pages::new();

@@ -1,7 +1,7 @@
 # 시세 수집기 운영 (md-collector, md-lake)
 
 주인: 준영
-검토일: 2026-12-05
+검토일: 2026-12-06
 
 수집기는 거래소마다 한 프로세스다. 받은 프레임을 모두 레이크의 1단계 파일(열린 파일·세션 파일)에 쓰고, `md-lake seal`이 매시 닫힌 시간을 봉인한다. 계약은 quant-data-platform `docs/crypto/lake-contract.md` §2, 설계는 `.scratch/md-collector/spec.md`(U5b)와 `.scratch/obs-push/spec.md`(U6: 관측·직접 알림, §5)다. 시장을 `conn_id`로 정하는 규칙은 [ADR-019](../adr/ADR-019-market-conn-slots.md)에 있다.
 
@@ -47,6 +47,7 @@ md-lake verify    --venue V --lake DIR --date YYYY-MM-DD --json
 | `conn_budget` | (필수) | 이 시장의 연결 수 상한. 시장 합계 ≤ 250(Bybit: 5분 500개 신규 연결의 절반) |
 | `max_topics_per_conn` | 200 | 연결 하나의 토픽 수 |
 | `ws_url` / `rest_base` | 거래소 기본값 | 시험에서만 바꾼다 |
+| `silence_ms` | 없음(거래소 keepalive 간격 × 2 + 5초, Bybit 45초) | 이만큼 아무것도 받지 못하면 연결을 닫고 다시 연결한다. 1000 이상. 바쁜 종목만 받는 시장에서 줄이면 조용히 죽은 연결을 빨리 잡는다(2026-12-04 한 번 26.7초 빔). 거래가 뜸한 종목을 받는 시장에서 줄이면 멀쩡한 연결을 끊는다 |
 | `[[markets.extra]] channel, symbols` | 없음 | 일부 종목의 추가 채널(예: `orderbook.1000`) |
 | `[[traded_channels]] market, symbol, channel` | 없음 | 전략이 읽는 토픽. 모두 수집 대상이어야 한다(아니면 시작 거절). 별도 연결로 계획하고 디스크 하한에서도 남긴다 |
 | `loopback_only` | false | 시험 전용: 루프백이 아닌 주소를 거절한다 |
