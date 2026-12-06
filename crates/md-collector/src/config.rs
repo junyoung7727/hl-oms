@@ -150,6 +150,9 @@ pub struct MarketConfig {
     /// Nothing received for this long closes the connection and reconnects
     /// (`FeedConfig::silence_timeout`). `None`: the feed's default, twice the
     /// venue's keepalive interval plus 5 s (45 s on Bybit).
+    /// It covers every connection of the market, traded and extra ones too;
+    /// below the keepalive interval (Bybit 20 s) only market data keeps a
+    /// connection open, since a pong comes only after a ping.
     pub silence_ms: Option<u64>,
 }
 
