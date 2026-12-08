@@ -31,6 +31,9 @@ pub struct BookUpdate {
     pub key: StreamKey,
     /// The venue's event time (Bybit `ts`, Binance `E`), nanoseconds.
     pub venue_ts_ns: i64,
+    /// The matching engine's time (Bybit `cts`), nanoseconds; `None` when the
+    /// message has none and for every other venue.
+    pub venue_cts_ns: Option<i64>,
     /// Our receive time, nanoseconds.
     pub recv_ns: i64,
     /// Bybit `u`, Binance `u`, OKX `seqId`; `None` for Hyperliquid.

@@ -124,6 +124,42 @@ fn lineage(row: &Value) -> (String, i64) {
     )
 }
 
+/// The golden `venue_cts_ns` is the `cts` in the bytes of the row's own frame,
+/// and the parser gives it; a checkpoint row has none.
+#[test]
+fn golden_frames_give_the_matching_engine_time() {
+    let mut golden = Golden::new();
+    let a = adapter(&mut golden);
+    let (mut messages, mut checkpoints) = (0, 0);
+    for row in rows("book_msg") {
+        if i(&row, "kind") == Some(2) {
+            assert!(row["venue_cts_ns"].is_null(), "checkpoint: {row}");
+            checkpoints += 1;
+            continue;
+        }
+        let mut r = golden.record(&row);
+        let mut frame: Value = serde_json::from_slice(&r.payload).expect("json");
+        let cts = frame["cts"].as_i64().expect("the golden frame's cts");
+        let got = |r: &Record| match parse(&a, &row, r).as_slice() {
+            [Normalized::BookSnapshot(u) | Normalized::BookDelta(u)] => {
+                (u.venue_cts_ns, u.venue_ts_ns)
+            }
+            other => panic!("not one book message: {other:?}"),
+        };
+        let (venue_cts_ns, venue_ts_ns) = got(&r);
+        assert_eq!(venue_cts_ns, Some(cts * 1_000_000));
+        assert_eq!(venue_cts_ns, i(&row, "venue_cts_ns"));
+        // Holds in the golden data; not a rule of the contract or the code.
+        assert!(venue_cts_ns <= Some(venue_ts_ns), "{row}");
+        // The same real frame without `cts`.
+        frame.as_object_mut().expect("object").remove("cts");
+        r.payload = serde_json::to_vec(&frame).expect("json");
+        assert_eq!(got(&r), (None, venue_ts_ns));
+        messages += 1;
+    }
+    assert_eq!((messages, checkpoints), (36, 6));
+}
+
 #[test]
 fn golden_l0_frames_give_the_golden_l1_rows() {
     let mut golden = Golden::new();
@@ -162,6 +198,7 @@ fn golden_l0_frames_give_the_golden_l1_rows() {
         assert_eq!(
             (
                 Some(u.venue_ts_ns),
+                u.venue_cts_ns,
                 Some(u.recv_ns),
                 u.update_id,
                 u.prev_update_id,
@@ -170,6 +207,7 @@ fn golden_l0_frames_give_the_golden_l1_rows() {
             ),
             (
                 i(row, "venue_ts_ns"),
+                i(row, "venue_cts_ns"),
                 i(row, "recv_ns"),
                 i(row, "update_id"),
                 i(row, "prev_update_id"),

@@ -34,6 +34,7 @@ fn update(key: &StreamKey, v: &Value, recv_ns: i64) -> BookUpdate {
     BookUpdate {
         key: key.clone(),
         venue_ts_ns: v["E"].as_i64().unwrap_or(0),
+        venue_cts_ns: None,
         recv_ns,
         update_id: v["u"].as_i64().or_else(|| v["lastUpdateId"].as_i64()),
         prev_update_id: v["pu"].as_i64(),

@@ -102,6 +102,7 @@ impl MarketDataAdapter for Fake {
             } else {
                 ts_ms * 1_000_000
             },
+            venue_cts_ns: None,
             recv_ns,
             update_id: if self.ignore_sequence {
                 None
