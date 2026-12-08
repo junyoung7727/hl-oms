@@ -84,8 +84,21 @@ fn levels(data: &Value, name: &str, inst: &Instrument) -> Result<Vec<Level>, Par
         .collect()
 }
 
-/// `orderbook.{depth}.{symbol}`: `type` snapshot or delta, `ts` (ms), `data`
-/// with `s`, `b`, `a`, `u` and `seq`. `cts` stays only in L0.
+/// The matching engine's time: the top-level `cts` (ms), when the frame has
+/// one. Contract 7: one that is not an integer >= 0 is an error.
+fn cts_ns(v: &Value) -> Result<Option<i64>, ParseError> {
+    if v.get("cts").is_none() {
+        return Ok(None);
+    }
+    let ms = int(v, "cts")?;
+    if ms < 0 {
+        return Err(ParseError::new(format!("cts {ms} is negative")));
+    }
+    ms_to_ns(ms, "cts").map(Some)
+}
+
+/// `orderbook.{depth}.{symbol}`: `type` snapshot or delta, `ts` and `cts`
+/// (ms), `data` with `s`, `b`, `a`, `u` and `seq`.
 pub(crate) fn book(
     key: &StreamKey,
     inst: &Instrument,
@@ -101,6 +114,7 @@ pub(crate) fn book(
     let update = BookUpdate {
         key: key.clone(),
         venue_ts_ns: ms_to_ns(int(&v, "ts")?, "ts")?,
+        venue_cts_ns: cts_ns(&v)?,
         recv_ns,
         update_id: Some(int(data, "u")?),
         prev_update_id: None,

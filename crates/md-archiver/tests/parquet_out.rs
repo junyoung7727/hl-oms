@@ -130,7 +130,7 @@ fn schema_read_back_equals_contract() {
                 .collect();
             assert_eq!(keys, want, "{}", table.name());
             let get = |k: &str| kv.iter().find(|(x, _)| x == k).map(|(_, v)| v.as_str());
-            assert_eq!(get("contract_ver"), Some("1"));
+            assert_eq!(get("contract_ver"), Some("2"));
             assert_eq!(get("parser_ver"), Some("bybit-1"));
             assert_eq!(get("table"), Some(table.name()));
             assert_eq!(r.metadata().file_metadata().num_rows(), rows);

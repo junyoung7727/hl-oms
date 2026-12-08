@@ -10,7 +10,10 @@
       "properties": {
         "contract_ver": {
           "type": "integer",
-          "const": 1
+          "enum": [
+            1,
+            2
+          ]
         },
         "form": {
           "const": "topic"
@@ -70,7 +73,10 @@
       "properties": {
         "contract_ver": {
           "type": "integer",
-          "const": 1
+          "enum": [
+            1,
+            2
+          ]
         },
         "form": {
           "const": "connection"
@@ -126,7 +132,10 @@
       "properties": {
         "contract_ver": {
           "type": "integer",
-          "const": 1
+          "enum": [
+            1,
+            2
+          ]
         },
         "form": {
           "const": "session"

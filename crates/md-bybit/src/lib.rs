@@ -4,7 +4,7 @@
 //! the adapter only plans, routes and parses (design §6.4). Topics:
 //! `orderbook.{1,50,200,1000}.{symbol}`, `publicTrade.{symbol}`,
 //! `tickers.{symbol}`. `venue_ts_ns` is the order book and ticker `ts` and the
-//! trade `T` (lake contract 1.2).
+//! trade `T` (lake contract 1.2); `venue_cts_ns` is the order book `cts`.
 
 mod adapter;
 mod instruments;

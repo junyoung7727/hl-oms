@@ -9,6 +9,8 @@ pub const MAGIC: &[u8; 6] = b"QRAW1\0";
 pub const FIXED_LEN: usize = 25;
 /// The largest payload.
 pub const MAX_LEN: usize = 16_777_216;
+/// The contract version of the L0 files, seal logs, manifests and verify
+/// results. Version 2 changed only L1, so these stay at 1 (lake contract 6).
 pub const CONTRACT_VER: i64 = 1;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]

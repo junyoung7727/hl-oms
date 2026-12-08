@@ -7,7 +7,7 @@
   "properties": {
     "contract_ver": {
       "type": "integer",
-      "const": 1
+      "const": 2
     },
     "metrics": {
       "type": "array",

@@ -11,6 +11,7 @@ fn update(bids: Vec<Level>, asks: Vec<Level>) -> BookUpdate {
     BookUpdate {
         key: StreamKey::new("orderbook.50", "BTCUSDT"),
         venue_ts_ns: 1,
+        venue_cts_ns: None,
         recv_ns: 2,
         update_id: Some(1),
         prev_update_id: None,

@@ -1,6 +1,6 @@
 {
  "table": "events",
- "contract_ver": 1,
+ "contract_ver": 2,
  "description": "One row per journal event, every kind (contract 4.3).",
  "key": [
   "seq",

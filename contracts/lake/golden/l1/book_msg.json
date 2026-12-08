@@ -8,6 +8,7 @@
    "depth": 50,
    "kind": 0,
    "venue_ts_ns": 1767308399997000000,
+   "venue_cts_ns": 1767308399995000000,
    "recv_ns": 1767308400000000000,
    "update_id": 100,
    "prev_update_id": null,
@@ -35,7 +36,7 @@
    "frame_no": 2,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-01/BTCUSDT",
    "rec_no": 0,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -45,6 +46,7 @@
    "depth": 50,
    "kind": 1,
    "venue_ts_ns": 1767308400997000000,
+   "venue_cts_ns": 1767308400995000000,
    "recv_ns": 1767308401000000000,
    "update_id": 101,
    "prev_update_id": null,
@@ -64,7 +66,7 @@
    "frame_no": 3,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-01/BTCUSDT",
    "rec_no": 1,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -74,6 +76,7 @@
    "depth": 50,
    "kind": 1,
    "venue_ts_ns": 1767310199997000000,
+   "venue_cts_ns": 1767310199995000000,
    "recv_ns": 1767310200000000000,
    "update_id": 102,
    "prev_update_id": null,
@@ -93,7 +96,7 @@
    "frame_no": 4,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-01/BTCUSDT",
    "rec_no": 2,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -103,6 +106,7 @@
    "depth": 50,
    "kind": 1,
    "venue_ts_ns": 1767311998997000000,
+   "venue_cts_ns": 1767311998995000000,
    "recv_ns": 1767311999000000000,
    "update_id": 103,
    "prev_update_id": null,
@@ -122,7 +126,7 @@
    "frame_no": 5,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-01/BTCUSDT",
    "rec_no": 3,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   }
  ],
  "crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/hour=00.parquet": [
@@ -134,6 +138,7 @@
    "depth": 50,
    "kind": 2,
    "venue_ts_ns": 1767311998997000000,
+   "venue_cts_ns": null,
    "recv_ns": 1767312000000000000,
    "update_id": 103,
    "prev_update_id": null,
@@ -161,7 +166,7 @@
    "frame_no": 5,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-01/BTCUSDT",
    "rec_no": 3,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -171,6 +176,7 @@
    "depth": 50,
    "kind": 1,
    "venue_ts_ns": 1767312000997000000,
+   "venue_cts_ns": 1767312000995000000,
    "recv_ns": 1767312001000000000,
    "update_id": 104,
    "prev_update_id": null,
@@ -190,7 +196,7 @@
    "frame_no": 6,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 0,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -200,6 +206,7 @@
    "depth": 50,
    "kind": 1,
    "venue_ts_ns": 1767312002997000000,
+   "venue_cts_ns": 1767312002995000000,
    "recv_ns": 1767312003000000000,
    "update_id": 105,
    "prev_update_id": null,
@@ -219,7 +226,7 @@
    "frame_no": 7,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 1,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -229,6 +236,7 @@
    "depth": 50,
    "kind": 0,
    "venue_ts_ns": 1767312002997000000,
+   "venue_cts_ns": 1767312002995000000,
    "recv_ns": 1767312006000000000,
    "update_id": 105,
    "prev_update_id": null,
@@ -256,7 +264,7 @@
    "frame_no": 2,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 2,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -266,6 +274,7 @@
    "depth": 50,
    "kind": 1,
    "venue_ts_ns": 1767312006997000000,
+   "venue_cts_ns": 1767312006995000000,
    "recv_ns": 1767312007000000000,
    "update_id": 106,
    "prev_update_id": null,
@@ -285,7 +294,7 @@
    "frame_no": 8,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 3,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -295,6 +304,7 @@
    "depth": 50,
    "kind": 1,
    "venue_ts_ns": 1767312006997000000,
+   "venue_cts_ns": 1767312006995000000,
    "recv_ns": 1767312007010000000,
    "update_id": 106,
    "prev_update_id": null,
@@ -314,7 +324,7 @@
    "frame_no": 4,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 4,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -324,6 +334,7 @@
    "depth": 50,
    "kind": 1,
    "venue_ts_ns": 1767312007997000000,
+   "venue_cts_ns": 1767312007995000000,
    "recv_ns": 1767312008000000000,
    "update_id": 107,
    "prev_update_id": null,
@@ -343,7 +354,7 @@
    "frame_no": 10,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 5,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -353,6 +364,7 @@
    "depth": 50,
    "kind": 1,
    "venue_ts_ns": 1767312007997000000,
+   "venue_cts_ns": 1767312007995000000,
    "recv_ns": 1767312008010000000,
    "update_id": 107,
    "prev_update_id": null,
@@ -372,7 +384,7 @@
    "frame_no": 6,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 6,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -382,6 +394,7 @@
    "depth": 50,
    "kind": 1,
    "venue_ts_ns": 1767312599997000000,
+   "venue_cts_ns": 1767312599995000000,
    "recv_ns": 1767312600000000000,
    "update_id": 108,
    "prev_update_id": null,
@@ -401,7 +414,7 @@
    "frame_no": 8,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 7,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -411,6 +424,7 @@
    "depth": 50,
    "kind": 1,
    "venue_ts_ns": 1767313199997000000,
+   "venue_cts_ns": 1767313199995000000,
    "recv_ns": 1767313200000000000,
    "update_id": 110,
    "prev_update_id": null,
@@ -430,7 +444,7 @@
    "frame_no": 10,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 8,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -440,6 +454,7 @@
    "depth": 50,
    "kind": 0,
    "venue_ts_ns": 1767313202997000000,
+   "venue_cts_ns": 1767313202995000000,
    "recv_ns": 1767313203000000000,
    "update_id": 111,
    "prev_update_id": null,
@@ -467,7 +482,7 @@
    "frame_no": 2,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 9,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -477,6 +492,7 @@
    "depth": 50,
    "kind": 1,
    "venue_ts_ns": 1767314399997000000,
+   "venue_cts_ns": 1767314399995000000,
    "recv_ns": 1767314400000000000,
    "update_id": 112,
    "prev_update_id": null,
@@ -496,7 +512,7 @@
    "frame_no": 4,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 10,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   }
  ],
  "crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/hour=01.parquet": [
@@ -508,6 +524,7 @@
    "depth": 50,
    "kind": 2,
    "venue_ts_ns": 1767314399997000000,
+   "venue_cts_ns": null,
    "recv_ns": 1767315600000000000,
    "update_id": 112,
    "prev_update_id": null,
@@ -535,7 +552,7 @@
    "frame_no": 4,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 10,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -545,6 +562,7 @@
    "depth": 50,
    "kind": 1,
    "venue_ts_ns": 1767315600997000000,
+   "venue_cts_ns": 1767315600995000000,
    "recv_ns": 1767315601000000000,
    "update_id": 113,
    "prev_update_id": null,
@@ -564,7 +582,7 @@
    "frame_no": 5,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 11,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -574,6 +592,7 @@
    "depth": 50,
    "kind": 0,
    "venue_ts_ns": 1767316499997000000,
+   "venue_cts_ns": 1767316499995000000,
    "recv_ns": 1767316500000000000,
    "update_id": 1,
    "prev_update_id": null,
@@ -597,7 +616,7 @@
    "frame_no": 6,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 12,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -607,6 +626,7 @@
    "depth": 50,
    "kind": 1,
    "venue_ts_ns": 1767316559997000000,
+   "venue_cts_ns": 1767316559995000000,
    "recv_ns": 1767316560000000000,
    "update_id": 2,
    "prev_update_id": null,
@@ -626,7 +646,7 @@
    "frame_no": 7,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 13,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -636,6 +656,7 @@
    "depth": 50,
    "kind": 1,
    "venue_ts_ns": 1767317399997000000,
+   "venue_cts_ns": 1767317399995000000,
    "recv_ns": 1767317400000000000,
    "update_id": 3,
    "prev_update_id": null,
@@ -655,7 +676,7 @@
    "frame_no": 8,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 14,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -665,6 +686,7 @@
    "depth": 50,
    "kind": 0,
    "venue_ts_ns": 1767317429997000000,
+   "venue_cts_ns": 1767317429995000000,
    "recv_ns": 1767317430000000000,
    "update_id": 50,
    "prev_update_id": null,
@@ -692,7 +714,7 @@
    "frame_no": 0,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 15,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -702,6 +724,7 @@
    "depth": 50,
    "kind": 1,
    "venue_ts_ns": 1767318299997000000,
+   "venue_cts_ns": 1767318299995000000,
    "recv_ns": 1767318300000000000,
    "update_id": 51,
    "prev_update_id": null,
@@ -721,7 +744,7 @@
    "frame_no": 1,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 16,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   }
  ],
  "crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/hour=02.parquet": [
@@ -733,6 +756,7 @@
    "depth": 50,
    "kind": 2,
    "venue_ts_ns": 1767318299997000000,
+   "venue_cts_ns": null,
    "recv_ns": 1767319200000000000,
    "update_id": 51,
    "prev_update_id": null,
@@ -760,7 +784,7 @@
    "frame_no": 1,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 16,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -770,6 +794,7 @@
    "depth": 50,
    "kind": 1,
    "venue_ts_ns": 1767319799997000000,
+   "venue_cts_ns": 1767319799995000000,
    "recv_ns": 1767319800000000000,
    "update_id": 52,
    "prev_update_id": null,
@@ -789,7 +814,7 @@
    "frame_no": 2,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 17,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -799,6 +824,7 @@
    "depth": 50,
    "kind": 1,
    "venue_ts_ns": 1767322199997000000,
+   "venue_cts_ns": 1767322199995000000,
    "recv_ns": 1767322200000000000,
    "update_id": 53,
    "prev_update_id": null,
@@ -818,7 +844,7 @@
    "frame_no": 3,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 18,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   }
  ],
  "crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/hour=03.parquet": [
@@ -830,6 +856,7 @@
    "depth": 50,
    "kind": 2,
    "venue_ts_ns": 1767322199997000000,
+   "venue_cts_ns": null,
    "recv_ns": 1767322800000000000,
    "update_id": 53,
    "prev_update_id": null,
@@ -859,7 +886,7 @@
    "frame_no": 3,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 18,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   }
  ],
  "crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/hour=04.parquet": [
@@ -871,6 +898,7 @@
    "depth": 50,
    "kind": 2,
    "venue_ts_ns": 1767322199997000000,
+   "venue_cts_ns": null,
    "recv_ns": 1767326400000000000,
    "update_id": 53,
    "prev_update_id": null,
@@ -900,7 +928,7 @@
    "frame_no": 3,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 18,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   }
  ],
  "crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/hour=05.parquet": [
@@ -912,6 +940,7 @@
    "depth": 50,
    "kind": 2,
    "venue_ts_ns": 1767322199997000000,
+   "venue_cts_ns": null,
    "recv_ns": 1767330000000000000,
    "update_id": 53,
    "prev_update_id": null,
@@ -941,7 +970,7 @@
    "frame_no": 3,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 18,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -951,6 +980,7 @@
    "depth": 50,
    "kind": 1,
    "venue_ts_ns": 1767333589997000000,
+   "venue_cts_ns": 1767333589995000000,
    "recv_ns": 1767333590000000000,
    "update_id": 54,
    "prev_update_id": null,
@@ -970,7 +1000,7 @@
    "frame_no": 4,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 19,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -980,6 +1010,7 @@
    "depth": 50,
    "kind": 1,
    "venue_ts_ns": 1767333594997000000,
+   "venue_cts_ns": 1767333594995000000,
    "recv_ns": 1767333595000000000,
    "update_id": 56,
    "prev_update_id": null,
@@ -999,7 +1030,7 @@
    "frame_no": 5,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 20,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -1009,6 +1040,7 @@
    "depth": 50,
    "kind": 1,
    "venue_ts_ns": 1767333596997000000,
+   "venue_cts_ns": 1767333596995000000,
    "recv_ns": 1767333597000000000,
    "update_id": 57,
    "prev_update_id": null,
@@ -1028,7 +1060,7 @@
    "frame_no": 6,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 21,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   }
  ],
  "crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/hour=06.parquet": [
@@ -1040,6 +1072,7 @@
    "depth": 50,
    "kind": 0,
    "venue_ts_ns": 1767333601997000000,
+   "venue_cts_ns": 1767333601995000000,
    "recv_ns": 1767333602000000000,
    "update_id": 1,
    "prev_update_id": null,
@@ -1067,7 +1100,7 @@
    "frame_no": 0,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 22,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -1077,6 +1110,7 @@
    "depth": 50,
    "kind": 1,
    "venue_ts_ns": 1767334199997000000,
+   "venue_cts_ns": 1767334199995000000,
    "recv_ns": 1767334200000000000,
    "update_id": 2,
    "prev_update_id": null,
@@ -1096,7 +1130,7 @@
    "frame_no": 1,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 23,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   }
  ],
  "crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-01-05/hour=09.parquet": [
@@ -1108,6 +1142,7 @@
    "depth": 50,
    "kind": 0,
    "venue_ts_ns": 1767604199997000000,
+   "venue_cts_ns": 1767604199995000000,
    "recv_ns": 1767604200000000000,
    "update_id": 500,
    "prev_update_id": null,
@@ -1131,7 +1166,7 @@
    "frame_no": 0,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-05/BTCUSDT",
    "rec_no": 0,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -1141,6 +1176,7 @@
    "depth": 50,
    "kind": 1,
    "venue_ts_ns": 1767604799997000000,
+   "venue_cts_ns": 1767604799995000000,
    "recv_ns": 1767604800000000000,
    "update_id": 501,
    "prev_update_id": null,
@@ -1160,7 +1196,7 @@
    "frame_no": 1,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-05/BTCUSDT",
    "rec_no": 1,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -1170,6 +1206,7 @@
    "depth": 50,
    "kind": 1,
    "venue_ts_ns": 1767605399997000000,
+   "venue_cts_ns": 1767605399995000000,
    "recv_ns": 1767605400000000000,
    "update_id": 502,
    "prev_update_id": null,
@@ -1189,7 +1226,7 @@
    "frame_no": 2,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-05/BTCUSDT",
    "rec_no": 2,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -1199,6 +1236,7 @@
    "depth": 50,
    "kind": 0,
    "venue_ts_ns": 1767605403997000000,
+   "venue_cts_ns": 1767605403995000000,
    "recv_ns": 1767605404000000000,
    "update_id": 600,
    "prev_update_id": null,
@@ -1222,7 +1260,7 @@
    "frame_no": 0,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-05/BTCUSDT",
    "rec_no": 3,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -1232,6 +1270,7 @@
    "depth": 50,
    "kind": 1,
    "venue_ts_ns": 1767606299997000000,
+   "venue_cts_ns": 1767606299995000000,
    "recv_ns": 1767606300000000000,
    "update_id": 601,
    "prev_update_id": null,
@@ -1251,7 +1290,7 @@
    "frame_no": 1,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-05/BTCUSDT",
    "rec_no": 4,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -1261,6 +1300,7 @@
    "depth": 50,
    "kind": 1,
    "venue_ts_ns": 1767607196997000000,
+   "venue_cts_ns": 1767607196995000000,
    "recv_ns": 1767607197000000000,
    "update_id": 602,
    "prev_update_id": null,
@@ -1280,7 +1320,7 @@
    "frame_no": 2,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-05/BTCUSDT",
    "rec_no": 5,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   }
  ],
  "crypto/l1/book_msg/venue=bybit/market=linear/channel=orderbook.50/date=2026-01-05/hour=10.parquet": [
@@ -1292,6 +1332,7 @@
    "depth": 50,
    "kind": 0,
    "venue_ts_ns": 1767607201997000000,
+   "venue_cts_ns": 1767607201995000000,
    "recv_ns": 1767607202000000000,
    "update_id": 700,
    "prev_update_id": null,
@@ -1315,7 +1356,7 @@
    "frame_no": 0,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-05/BTCUSDT",
    "rec_no": 6,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -1325,6 +1366,7 @@
    "depth": 50,
    "kind": 1,
    "venue_ts_ns": 1767607799997000000,
+   "venue_cts_ns": 1767607799995000000,
    "recv_ns": 1767607800000000000,
    "update_id": 701,
    "prev_update_id": null,
@@ -1344,7 +1386,7 @@
    "frame_no": 1,
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-05/BTCUSDT",
    "rec_no": 7,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   }
  ]
 }

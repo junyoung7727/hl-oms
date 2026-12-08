@@ -938,6 +938,7 @@ fn book_row(u: &BookUpdate, kind: i64, depth: i64, lineage: Lineage) -> BookRow 
         depth,
         kind,
         venue_ts_ns: u.venue_ts_ns,
+        venue_cts_ns: u.venue_cts_ns,
         recv_ns: u.recv_ns,
         update_id: u.update_id,
         prev_update_id: u.prev_update_id,
@@ -1041,6 +1042,8 @@ impl<'c, 'a> BookReplay<'c, 'a> {
         let (ask_px, ask_qty) = levels(&asks);
         let row = BookRow {
             kind: 2,
+            // A checkpoint is not a message (lake contract 3.2).
+            venue_cts_ns: None,
             recv_ns: h,
             bid_px,
             bid_qty,

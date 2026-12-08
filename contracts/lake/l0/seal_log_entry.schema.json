@@ -12,7 +12,10 @@
         },
         "contract_ver": {
           "type": "integer",
-          "const": 1
+          "enum": [
+            1,
+            2
+          ]
         },
         "venue": {
           "type": "string",
@@ -108,7 +111,10 @@
         },
         "contract_ver": {
           "type": "integer",
-          "const": 1
+          "enum": [
+            1,
+            2
+          ]
         },
         "venue": {
           "type": "string",

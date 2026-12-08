@@ -14,7 +14,7 @@
    "detail": "{\"from_conn_id\":1,\"to_conn_id\":2}",
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 2,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -30,7 +30,7 @@
    "detail": "{}",
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 8,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -46,7 +46,7 @@
    "detail": "{\"from_conn_id\":2,\"from_session_ns\":1767308398000000000,\"to_conn_id\":3,\"to_session_ns\":1767308398000000000}",
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 9,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -62,7 +62,7 @@
    "detail": "{}",
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 12,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -78,7 +78,7 @@
    "detail": "{\"next_session_ns\":1767317429000000000,\"prev_session_ns\":1767308398000000000}",
    "l0_file_id": "venue=bybit/_session/date=2026-01-02/md_sealer-1767312300000000000",
    "rec_no": 0,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -94,7 +94,7 @@
    "detail": "{}",
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 20,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -110,7 +110,7 @@
    "detail": "{\"from_conn_id\":1,\"from_session_ns\":1767317429000000000,\"to_conn_id\":3,\"to_session_ns\":1767317429000000000}",
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-02/BTCUSDT",
    "rec_no": 22,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -126,7 +126,7 @@
    "detail": "{\"dropped_trade_rows\":1,\"from_conn_id\":1,\"to_conn_id\":2}",
    "l0_file_id": "venue=bybit/market=linear/channel=publicTrade/date=2026-01-02/BTCUSDT",
    "rec_no": 1,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -142,7 +142,7 @@
    "detail": "{\"from_conn_id\":2,\"from_session_ns\":1767308398000000000,\"to_conn_id\":3,\"to_session_ns\":1767308398000000000}",
    "l0_file_id": "venue=bybit/market=linear/channel=publicTrade/date=2026-01-02/BTCUSDT",
    "rec_no": 2,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -158,7 +158,7 @@
    "detail": "{\"next_session_ns\":1767317429000000000,\"prev_session_ns\":1767308398000000000}",
    "l0_file_id": "venue=bybit/_session/date=2026-01-02/md_sealer-1767312300000000000",
    "rec_no": 0,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -174,7 +174,7 @@
    "detail": "{\"next_session_ns\":1767317429000000000,\"prev_session_ns\":1767308398000000000}",
    "l0_file_id": "venue=bybit/_session/date=2026-01-02/md_sealer-1767312300000000000",
    "rec_no": 0,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -190,7 +190,7 @@
    "detail": "{\"next_session_ns\":1767317429000000000,\"prev_session_ns\":1767308398000000000}",
    "l0_file_id": "venue=bybit/_session/date=2026-01-02/md_sealer-1767312300000000000",
    "rec_no": 0,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   }
  ],
  "crypto/l1/gap/venue=bybit/date=2026-01-05/day.parquet": [
@@ -208,7 +208,7 @@
    "detail": "{\"file\":\"crypto/l0/_open/venue=bybit/date=2026-01-05/hour=09/md1-1767604198000000000-c1.qraw.zst.partial\"}",
    "l0_file_id": "venue=bybit/_session/date=2026-01-05/md_sealer-1767607440000000000",
    "rec_no": 0,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -224,7 +224,7 @@
    "detail": "{\"from_conn_id\":1,\"from_session_ns\":1767604198000000000,\"to_conn_id\":1,\"to_session_ns\":1767605403000000000}",
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-05/BTCUSDT",
    "rec_no": 3,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -240,7 +240,7 @@
    "detail": "{\"from_conn_id\":1,\"from_session_ns\":1767605403000000000,\"to_conn_id\":1,\"to_session_ns\":1767607201000000000}",
    "l0_file_id": "venue=bybit/market=linear/channel=orderbook.50/date=2026-01-05/BTCUSDT",
    "rec_no": 6,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   }
  ]
 }

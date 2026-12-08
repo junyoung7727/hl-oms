@@ -11,7 +11,7 @@
     },
     "contract_ver": {
       "type": "integer",
-      "const": 1
+      "const": 2
     },
     "description": {
       "type": "string"
@@ -109,6 +109,11 @@
           },
           "nullable": {
             "type": "boolean"
+          },
+          "since": {
+            "type": "integer",
+            "minimum": 2,
+            "description": "the contract_ver that added the column (a file of an earlier contract_ver does not have it); absent: 1"
           },
           "description": {
             "type": "string"

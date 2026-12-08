@@ -87,6 +87,53 @@ fn snapshot_fields_are_copied_exactly() {
     assert_eq!((u.px_exp, u.qty_exp), (-1, -3));
 }
 
+/// A delta whose top level ends with `cts` (empty: the frame has none).
+fn with_cts(cts: &str) -> Vec<u8> {
+    format!(
+        r#"{{"topic":"orderbook.50.BTCUSDT","type":"delta","ts":1767312002997,"data":{{"s":"BTCUSDT","b":[],"a":[],"u":1,"seq":1}}{cts}}}"#
+    )
+    .into_bytes()
+}
+
+#[test]
+fn the_matching_engine_time_is_the_top_level_cts() {
+    for (cts, want) in [
+        (r#","cts":1767312002995"#, Some(1_767_312_002_995_000_000)),
+        (r#","cts":0"#, Some(0)),
+        // Not a rule that `cts` is at or before `ts` (contract 7).
+        (r#","cts":1767312002999"#, Some(1_767_312_002_999_000_000)),
+        // The last millisecond that fits.
+        (r#","cts":9223372036854"#, Some(9_223_372_036_854_000_000)),
+        ("", None),
+    ] {
+        let (_, u) = one(&with_cts(cts));
+        assert_eq!(u.venue_cts_ns, want, "{cts:?}");
+        assert_eq!(u.venue_ts_ns, 1_767_312_002_997_000_000, "{cts:?}");
+    }
+    // Only the top level: a `cts` inside `data` is not it.
+    let nested = String::from_utf8(with_cts("")).expect("utf8");
+    let nested = nested.replace(r#""seq":1"#, r#""seq":1,"cts":5"#);
+    assert_eq!(one(nested.as_bytes()).1.venue_cts_ns, None);
+}
+
+#[test]
+fn a_cts_that_is_not_a_time_is_refused() {
+    for cts in [
+        r#""1767312002995""#,
+        "null",
+        "true",
+        "1767312002995.5",
+        "-1",
+        // Not a millisecond count whose nanoseconds fit, then not an i64.
+        "9223372036855",
+        "9223372036854775808",
+    ] {
+        let frame = with_cts(&format!(r#","cts":{cts}"#));
+        let e = linear().parse(&key(), &frame, 7).expect_err(cts);
+        assert!(e.reason.contains("cts"), "{cts}: {}", e.reason);
+    }
+}
+
 #[test]
 fn missing_u_gives_one_gap_and_resubscribe() {
     let a = linear();

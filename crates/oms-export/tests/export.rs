@@ -411,7 +411,7 @@ fn every_file_carries_the_contract_metadata_and_types() {
         let m = metadata(&path);
         assert_eq!(
             m.get("contract_ver").map(String::as_str),
-            Some("1"),
+            Some("2"),
             "{rel}"
         );
         assert_eq!(

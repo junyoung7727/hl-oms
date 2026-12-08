@@ -21,7 +21,7 @@ use md_lake::time::{HOUR_NS, date_start};
 use serde_json::Value;
 
 /// The contract version this build reads (lake contract 6).
-pub const CONTRACT_VER: i64 = 1;
+pub const CONTRACT_VER: i64 = 2;
 
 /// Why the input refuses a run (exit 2): no later run can cure it.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -343,6 +343,64 @@ fn parse_error_rows() {
     );
 }
 
+/// `venue_cts_ns` is each message's own `cts`: null for a message without
+/// one and on a checkpoint row, also after a message that had one. A `cts`
+/// that is not a time gives a `parse_error` row and no data row.
+#[test]
+fn matching_engine_time_per_row() {
+    let dir = common::test_dir("matching_engine_time");
+    let mut s = base();
+    let t = |m: i64| t0() + m * MIN_NS;
+    let edit = |frame: Vec<u8>, f: &dyn Fn(&mut Map<String, Value>)| {
+        let mut v: Value = serde_json::from_slice(&frame).expect("json");
+        f(v.as_object_mut().expect("object"));
+        v.to_string().into_bytes()
+    };
+    let delta = |m: i64, u: i64| book_frame("delta", t(m), u, &[], &[]);
+    let no_cts = |v: &mut Map<String, Value>| drop(v.remove("cts"));
+    let text_cts = |v: &mut Map<String, Value>| {
+        let cts = v["cts"].to_string();
+        v.insert("cts".into(), json!(cts));
+    };
+    let recs = vec![
+        ws(
+            t(10),
+            1,
+            1,
+            book_frame("snapshot", t(10), 1, &[(4200, 1000)], &[(4201, 1000)]),
+        ),
+        ws(t(20), 1, 2, edit(delta(20, 2), &no_cts)),
+        ws(t(30), 1, 3, delta(30, 3)),
+        ws(t(70), 1, 4, edit(delta(70, 4), &text_cts)),
+    ];
+    s.topic("orderbook.50", S, recs);
+    s.write(&dir);
+    let all = build(&dir, &[D]);
+    let cts = |m: i64| json!((t(m) / 1_000_000 - 4) * 1_000_000);
+    let got: Vec<(Value, Value, Value)> = table(&all, "book_msg")
+        .into_iter()
+        .map(|(_, r)| {
+            (
+                r["kind"].clone(),
+                r["recv_ns"].clone(),
+                r["venue_cts_ns"].clone(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        got,
+        [
+            (json!(0), json!(t(10)), cts(10)),
+            (json!(1), json!(t(20)), Value::Null),
+            (json!(1), json!(t(30)), cts(30)),
+            (json!(2), json!(t(60)), Value::Null),
+        ]
+    );
+    let pe = gaps(&all, "parse_error");
+    assert_eq!(pe.len(), 1, "{pe:?}");
+    assert_eq!(pe[0]["start_recv_ns"], t(70));
+}
+
 #[test]
 fn checkpoint_equals_reference_replay() {
     let dir = common::test_dir("checkpoint_reference");
@@ -448,6 +506,7 @@ fn checkpoint_equals_reference_replay() {
             (t / 1_000_000 - 3) * 1_000_000,
             "hour {h} venue_ts_ns"
         );
+        assert_eq!(row["venue_cts_ns"], Value::Null, "hour {h} venue_cts_ns");
         assert_eq!(row["rec_no"], rec, "hour {h} rec_no");
         assert_eq!(row["frame_no"], rec + 1, "hour {h} frame_no");
     }

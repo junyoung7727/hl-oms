@@ -1,5 +1,5 @@
 {
-  "contract_ver": 1,
+  "contract_ver": 2,
   "files": [
     {
       "name": "golden/headers/connection.json",
@@ -95,15 +95,15 @@
     },
     {
       "name": "golden/l1/book_msg.json",
-      "sha256": "375bbd443e8d182ad417d6186b717516a8d4330813301603d14c08fcf5f4971e"
+      "sha256": "fd2f0c05b6663a02e2c262eb4d74b4b8dfde88add594fbd6fb103b4fe210ff6f"
     },
     {
       "name": "golden/l1/gap.json",
-      "sha256": "c168ce5bc9e4183a0b1fa7c85eb398493fb46cbc7863134b29ff04ac89306a8b"
+      "sha256": "22cd5a94feffb1c84e8f6f251d168046d0c6ab3ed268e001268d55d2ded751c4"
     },
     {
       "name": "golden/l1/instrument.json",
-      "sha256": "d7542ed445da48f7b80683e72bbb74e0afea635613c0e55deb78c88974a452b1"
+      "sha256": "f51fa6f4736701366e7a9008db55e45d3111dcea90e3c40ea39ad7cb7a8ce61c"
     },
     {
       "name": "golden/l1/join_cases.json",
@@ -111,11 +111,11 @@
     },
     {
       "name": "golden/l1/ticker.json",
-      "sha256": "28e5ddffa5c49ca7f9d9ed25b5deddc101a2c5bd551a428c5475564268ed5430"
+      "sha256": "99494e7870fa32ed30b14159d2a24e0f22c0a19d7cce976e99bc94244a3d8d90"
     },
     {
       "name": "golden/l1/trade.json",
-      "sha256": "68e5f6916d11b413ef42599e5ba4b4fb921bf91224f023c4df3fad6e4ab832db"
+      "sha256": "6309b8589f224c62bd777c0d41011741b19d274258c2ddcdf2f13ac77271c5f1"
     },
     {
       "name": "golden/trading/events.json",
@@ -135,15 +135,15 @@
     },
     {
       "name": "golden/xrepo/audit_clean.json",
-      "sha256": "749189c266ebc2a8be7853ce3e1c175c2197167e5552d805a75f9aba00419aab"
+      "sha256": "01c162bf860f601e162e842c935896c09ee8ee8383209bd45e0e1fcc037eb8c1"
     },
     {
       "name": "golden/xrepo/audit_failed.json",
-      "sha256": "8ce1abdf7f15aec085698f7afeebcd1788b2a4b9e0e5bc05f01d37d3b53e8d0b"
+      "sha256": "8945baa0d2411e5c701be379d5c12c2487ddb5a31c24e464e7ab813848bd1601"
     },
     {
       "name": "golden/xrepo/audit_not_audited.json",
-      "sha256": "98c6e596f4783632b25543ef7c3390cfa4ca4b75a79f6108dc1552df19c06497"
+      "sha256": "fe25fe0523b56785c58a1c7006ceb8b8cd86d6c6c18bce62fb3489f0127d4267"
     },
     {
       "name": "golden/xrepo/manifest.jsonl",
@@ -171,11 +171,11 @@
     },
     {
       "name": "index.schema.json",
-      "sha256": "f4ef81e7f4097e15c57a5bfdbf87e36a712c0a85496a5fbd036e646f1aac5926"
+      "sha256": "03b22a0addc78254e2f3c4ad952e68fe9db774fbaa11a7ed752a85f1222366b7"
     },
     {
       "name": "l0/header.schema.json",
-      "sha256": "92dd71c0a91249db72d8eaf66dbe95577dfdb8c8c4b9a6db157789681788a369"
+      "sha256": "76a4d73705d2562a75ee22359f00bd3bacbf428493a24f4924dccec7bb527f97"
     },
     {
       "name": "l0/note.schema.json",
@@ -187,63 +187,63 @@
     },
     {
       "name": "l0/seal_log_entry.schema.json",
-      "sha256": "521b66c62b9b8f833eba84437c53786b1763d1ae08a03322864b8d43484acb93"
+      "sha256": "4e1eb6affa2b69b6f33fd6c0df6d6c740afe7f9bb4b8d95d229237241376a020"
     },
     {
       "name": "l1/book_msg.table.json",
-      "sha256": "44f37b182305b8616c9cbe722e2d1c57f6f7ff08d8d5ce74f8e7719023729ec9"
+      "sha256": "334b68b1148c32a61205b8850fca5fb2eaa12669020c7b45232ca3da4e3f8b9a"
     },
     {
       "name": "l1/gap.table.json",
-      "sha256": "5cd6f06bbd9a3b4cb1ec71f7ae9aea2d7725bc69105db0174106aabd060cf904"
+      "sha256": "b920a8bf0abe714fda4ec9e00c33397988c31b91baac83517305eb0a91339e97"
     },
     {
       "name": "l1/instrument.table.json",
-      "sha256": "6f0052a6d39b6c1156076be9c5b03f5a4f5b8d8af1c8ae3db427aa60431ed4d3"
+      "sha256": "c71dd291ce6bb7c3ec02a30ba2ad11c22b010bc4f30f8bc458395eb2da5413c4"
     },
     {
       "name": "l1/table_schema.schema.json",
-      "sha256": "3b137ba5e0daba5c2c31e9a4ed6044da693562b2d152cbd4b7b8ab2da5ff1406"
+      "sha256": "d4b11de6b237f5cc43422e0013d2e3a39a1b359f542c14aca809a116e7866a73"
     },
     {
       "name": "l1/ticker.table.json",
-      "sha256": "a87fe369bccb7e24dfe23833020cd1138c98c3a7b2702d02fd947f6431bbd062"
+      "sha256": "b15ddb090279347ba55b1a79d890cb5015ee65e08c89aef1f697e687d9eb5f24"
     },
     {
       "name": "l1/trade.table.json",
-      "sha256": "b2f8bc84c3e1f0898a7a45b3962a1af45774017291d866f416f67a8562656567"
+      "sha256": "fbc1e293eed3b2c84172307718b72fe2c48252670e50940cde23e36797020e22"
     },
     {
       "name": "trading/events.table.json",
-      "sha256": "8c401ec1d08e597cd1e3edc2e955820a635b66795624d933e74f1867e4ce9897"
+      "sha256": "a0622873c08ea10448c13e61280c4fcb793a5b36742542fef15adb13780cd6ab"
     },
     {
       "name": "trading/fills.table.json",
-      "sha256": "98b37699602740955e5762a5b2e0491ee816f3b9afd76ffbd097be1392faa789"
+      "sha256": "5c5eebd7ecf5cd17094d2de96476b474c80c8f02b9bc80c5833011b9a8b14062"
     },
     {
       "name": "trading/orders.table.json",
-      "sha256": "a0bcd340d130f0a5ad59b9ad9cff4e97f24a33cd7bcdadccb18e5d65cc6c4b87"
+      "sha256": "efdc1b4caf4b437e15e7e85478d563a198fd9137073815f78c2e0d0fe38056e7"
     },
     {
       "name": "xrepo/audit_result.schema.json",
-      "sha256": "3cbdc362b73a4841a1830a6fa7da37ab6043ae9fbb883bbf83af11cca8f3d585"
+      "sha256": "380c163185e4de006c4015289d28f7da4e6b2803546fabab82d0a8cde195ad5b"
     },
     {
       "name": "xrepo/manifest_line.schema.json",
-      "sha256": "5db7bec79eadf167674c5fed8425d93859e7bbd22048d4df26fda3ddba27a99c"
+      "sha256": "22cc36ed2f59b502ba52820210e001e6cc9135a19ce5ed7c0c26343dc29bfd45"
     },
     {
       "name": "xrepo/metrics.json",
-      "sha256": "5cfd54c5d8e76b5ed74b3921eeda0599be4040f0789983ac91d65161da6d6bcd"
+      "sha256": "04c2d8fbb9805bf7f45344acc148ddfec8d74835ba89022b51e7479af7f6a8c4"
     },
     {
       "name": "xrepo/metrics.schema.json",
-      "sha256": "e87c400b891cea48556223d0b827fc7d59ed6e6cb5bf200dce459cfe6fb9a0e1"
+      "sha256": "c5708b90a160674b2b5cfeb1da210e0eabb53f6753e2cb53d456f68fc8da49e7"
     },
     {
       "name": "xrepo/verify_result.schema.json",
-      "sha256": "27be97d4f26e8c7eb5fa091ffefcfdb69cd9762994cbcfc733b6dfd877ec7ec4"
+      "sha256": "3e268d42b52bfc20d96d80cdbd5ee744f1500fe55ac96ced82b8b6891c490148"
     }
   ]
 }

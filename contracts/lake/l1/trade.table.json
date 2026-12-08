@@ -1,6 +1,6 @@
 {
   "table": "trade",
-  "contract_ver": 1,
+  "contract_ver": 2,
   "description": "One row per trade; the earliest copy of a trade id is kept (contract 3.3).",
   "key": [
     "venue",

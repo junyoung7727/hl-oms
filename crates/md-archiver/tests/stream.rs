@@ -1,8 +1,11 @@
 //! Rows written per hour as soon as the hour is complete (ADR-048) give
 //! the same bytes as the build that held a topic's whole date: every L1
-//! file, every commit record and the date's metrics lines match hashes
-//! made by the build before ADR-048, for every `--threads` and small
-//! channel set. Also: one replay holds at most about two hours of rows.
+//! file, every commit record and the date's metrics lines match the golden
+//! hashes, for every `--threads` and small channel set. The hashes were
+//! made by the build before ADR-048; those of the L1 files were made again
+//! for contract_ver 2 (`book_msg.venue_cts_ns`, `bybit-2`), by a build that
+//! gave the hashes before ADR-048 with the version 1 tables and `bybit-1`.
+//! Also: one replay holds at most about two hours of rows.
 
 mod common;
 
@@ -300,8 +303,8 @@ fn golden_path() -> std::path::PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/stream_golden.txt")
 }
 
-/// The golden file holds `variant path sha256` lines made by the build
-/// before ADR-048 (`MD_ARCHIVER_WRITE_STREAM_GOLDEN=1` rewrites it).
+/// The golden file holds `variant path sha256` lines
+/// (`MD_ARCHIVER_WRITE_STREAM_GOLDEN=1` rewrites it).
 #[test]
 fn streamed_hours_give_the_bytes_of_the_whole_day_build() {
     let mut got = String::new();

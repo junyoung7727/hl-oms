@@ -33,7 +33,7 @@ pub fn book(kind: &str, u: i64, ts: i64, bids: &str, asks: &str) -> Vec<u8> {
     format!(
         r#"{{"topic":"orderbook.50.BTCUSDT","type":"{kind}","ts":{ts},"data":{{"s":"BTCUSDT","b":[{bids}],"a":[{asks}],"u":{u},"seq":{seq}}},"cts":{cts}}}"#,
         seq = 9000 + u,
-        cts = ts - 2
+        cts = ts - 1
     )
     .into_bytes()
 }

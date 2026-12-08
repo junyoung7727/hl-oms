@@ -333,6 +333,7 @@ fn book_info_from_a_real_order_book() {
     let u = BookUpdate {
         key: k("orderbook.200", "BTCUSDT"),
         venue_ts_ns: 0,
+        venue_cts_ns: None,
         recv_ns: 0,
         update_id: Some(1),
         prev_update_id: None,

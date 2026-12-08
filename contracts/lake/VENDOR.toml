@@ -2,5 +2,5 @@
 # newer qdp main commit and change source_commit and index_sha256 here.
 source_repo = "junyoung7727/quant-data-platform"
 source_path = "quant_data/crypto/contract"
-source_commit = "d6fe0942b237d3fee8189ca7d0c5f2a8784914a9"
-index_sha256 = "a089efd450590fb7bc3e21b8b0e011eacc159399f3f7e06cb836117c1d436ac9"
+source_commit = "a99b94f739c0fda621f912237903dff46def22f4"
+index_sha256 = "5a3e1c712b3b86ba8205285f8ed28042d4ad7a4ecba1c9b9f042c1dab3ed45d8"
