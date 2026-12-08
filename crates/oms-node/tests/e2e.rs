@@ -352,6 +352,116 @@ fn a_strategy_sees_and_cancels_only_its_own_orders() {
     assert_eq!(a.call(Op::Ping).unwrap(), json!("pong"));
 }
 
+fn adjust(admin: &mut oms_api::client::Client, strategy: &str, delta: &str) {
+    let op = Op::AdjustPosition {
+        instrument: InstrumentId::new("X").unwrap(),
+        strategy: Some(StrategyId::new(strategy).unwrap()),
+        delta: SQty::parse(delta).unwrap(),
+        note: "test".into(),
+    };
+    admin.call(op).unwrap();
+}
+
+/// Reads pushed messages until one of them has an event of this name; each
+/// as (seq, is it an account message, event names).
+fn pushed_until(c: &mut oms_api::client::Client, last: &str) -> Vec<(u64, bool, Vec<String>)> {
+    let names = |evs: &[Event]| evs.iter().map(|e| e.name().to_string()).collect::<Vec<_>>();
+    let mut got: Vec<(u64, bool, Vec<String>)> = Vec::new();
+    while !got.iter().any(|(_, _, n)| n.iter().any(|x| x == last)) {
+        match c.read_msg().unwrap() {
+            ServerMsg::Event(e) => got.push((e.seq, false, names(&e.events))),
+            ServerMsg::Account(a) => got.push((a.seq, true, names(&a.account))),
+            ServerMsg::Response(r) => panic!("{r:?}"),
+        }
+    }
+    got
+}
+
+/// ADR-050. A connection with both subscriptions gets its order events and
+/// its account events in journal order. Another strategy's ledger is not its
+/// business, and a connection that only sent `subscribe` sees no change.
+#[test]
+fn account_events_reach_a_strategy_that_asks_in_journal_order() {
+    let mut env = Env::started("account-sub");
+    let (mut a, mut b, mut plain, mut caller, mut admin) =
+        (env.client("a"), env.client("b"), env.client("a"), env.client("a"), env.admin());
+    assert_eq!(a.call(Op::Subscribe).unwrap(), json!("subscribed"));
+    assert_eq!(a.call(Op::SubscribeAccount).unwrap(), json!("subscribed"));
+    assert_eq!(a.call(Op::SubscribeAccount).unwrap(), json!("already subscribed"));
+    assert_eq!(a.call(Op::Subscribe).unwrap(), json!("already subscribed"));
+    assert_eq!(b.call(Op::SubscribeAccount).unwrap(), json!("subscribed"));
+    assert_eq!(plain.call(Op::Subscribe).unwrap(), json!("subscribed"));
+
+    let id = accept(&mut caller, "k1", Side::Buy, "1", "100");
+    assert!(env.wait(Duration::from_secs(5), || phase_of(&mut caller, id) == Phase::Working));
+    adjust(&mut admin, "a", "0.5");
+    adjust(&mut admin, "b", "0.25");
+    env.ctl(json!({"external_fill": {"instrument": "X", "side": "sell", "qty": "0.3", "px": "100"}}));
+    assert!(env.wait(Duration::from_secs(5), || s(&env.status()["unattributed"]["X"]["pos"]) == "-0.3"));
+    caller.cancel(id).unwrap();
+
+    let got = pushed_until(&mut a, "order_closed");
+    assert!(got.windows(2).all(|w| w[0].0 <= w[1].0), "journal order: {got:?}");
+    let account: Vec<&str> = got.iter().filter(|g| g.1).flat_map(|g| g.2.iter().map(String::as_str)).collect();
+    assert_eq!(account, ["position_adjusted", "external_fill_booked"], "{got:?}");
+    let kinds: Vec<bool> = got.iter().map(|g| g.1).collect();
+    assert_eq!((kinds.first(), kinds.last()), (Some(&false), Some(&false)), "order events around them: {got:?}");
+    // What was sent is what the journal has at that number.
+    let records = env.journal_records();
+    for (seq, _, names) in got.iter().filter(|g| g.1) {
+        let rec = records.iter().find(|r| r.seq == *seq).unwrap();
+        assert!(names.iter().all(|n| rec.events.iter().any(|e| e.name() == n)), "{rec:?}");
+    }
+
+    // b: its own adjustment and the external fill, not a's adjustment.
+    let got = pushed_until(&mut b, "external_fill_booked");
+    let names: Vec<&str> = got.iter().flat_map(|g| g.2.iter().map(String::as_str)).collect();
+    assert_eq!(names, ["position_adjusted", "external_fill_booked"]);
+
+    // The old client: order events only.
+    let got = pushed_until(&mut plain, "order_closed");
+    assert!(got.iter().all(|g| !g.1), "{got:?}");
+}
+
+/// ADR-050. Account events are not replayed, as order events are not: after
+/// a disconnect or a restart the client subscribes, then asks `status`, whose
+/// books hold every record up to `durable_seq`; the messages that follow have
+/// higher numbers.
+#[test]
+fn a_returning_account_subscriber_takes_what_it_missed_from_status() {
+    let mut env = Env::started("account-resume");
+    let mut admin = env.admin();
+    let mut a = env.client("a");
+    a.call(Op::SubscribeAccount).unwrap();
+    adjust(&mut admin, "a", "1");
+    let mut last_seen = a.next_account_event().unwrap().seq;
+    let mut pos = 1;
+    for restart in [false, true] {
+        drop(a);
+        adjust(&mut admin, "a", "1"); // missed
+        pos += 1;
+        if restart {
+            drop(admin);
+            assert_eq!(env.stop_node(), 0);
+            env.start_node();
+            assert!(env.wait(Duration::from_secs(10), || env.try_status().is_some()));
+            admin = env.admin();
+        }
+        a = env.client("a");
+        a.call(Op::SubscribeAccount).unwrap();
+        let st = a.call(Op::Status).unwrap();
+        let durable = st["journal"]["durable_seq"].as_u64().unwrap();
+        assert!(durable > last_seen);
+        assert_eq!(s(&st["strategies"]["a"]["books"]["X"]["pos"]), pos.to_string());
+
+        adjust(&mut admin, "a", "1");
+        pos += 1;
+        let next = a.next_account_event().unwrap();
+        assert!(next.seq > durable, "the missed event came again: {next:?}");
+        last_seen = next.seq;
+    }
+}
+
 /// More requests than the queue can hold: the excess is refused immediately,
 /// is not recorded, and cancels still get through.
 #[test]

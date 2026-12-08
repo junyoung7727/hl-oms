@@ -683,6 +683,70 @@ fn an_unanswered_create_is_found_open_by_its_order_link_id_and_never_sent_again(
     assert_eq!((venue.ws_creates(), venue.rest_creates()), (1, 0));
 }
 
+/// ADR-050. What Bybit's private stream says of the account reaches a
+/// strategy that asked: a funding payment, then the delivery of a delisted
+/// instrument, as the journal has them and in its order. A row that comes
+/// twice reaches it once.
+#[test]
+fn a_funding_payment_and_a_delivery_reach_an_account_subscriber() {
+    let venue = Venue::start(Arc::new(|v: &Value| Some(placed(v))));
+    let mut node = Node::new("account-sub", &venue);
+    node.start(&[]);
+    node.wait_ready();
+    let mut c = node.client();
+    assert_eq!(c.call(Op::SubscribeAccount).unwrap(), json!("subscribed"));
+
+    let row = |id: &str, exec_type: &str, side: &str| {
+        let row = bybit::execution_row(&bybit::Execution {
+            symbol: "BTCUSDT",
+            exec_id: id,
+            exec_type,
+            side,
+            qty: "0.001",
+            price: "30000",
+            fee: "0.003",
+            exec_time_ms: now_us() / 1000 + 1_000,
+            order_link_id: "",
+            order_id: "",
+        });
+        let row = bybit::with_fields(row, json!({"category": "linear", "feeRate": "0.0001"}));
+        json!({"id": id, "topic": "execution.linear", "creationTime": 1, "data": [row]}).to_string()
+    };
+    for frame in [
+        row("f1", "Funding", "Buy"),
+        row("f1", "Funding", "Buy"),
+        row("d1", "Delivery", "Sell"),
+    ] {
+        venue.private.send(frame);
+    }
+
+    let funding = c.next_account_event().unwrap();
+    let delivery = c.next_account_event().unwrap();
+    let [Event::FundingBooked { funding: f }] = &funding.account[..] else {
+        panic!("{funding:?}")
+    };
+    assert_eq!(
+        (f.key.to_string(), f.amount, f.rate.as_str()),
+        ("BTCUSDT:f1".into(), Amount::parse("0.003").unwrap(), "0.0001")
+    );
+    let [Event::VenuePositionChanged { change }] = &delivery.account[..] else {
+        panic!("{delivery:?}")
+    };
+    assert_eq!(
+        (change.kind, change.qty),
+        (VenueChangeKind::Delivery, SQty::parse("-0.001").unwrap())
+    );
+    assert!(funding.seq < delivery.seq);
+    for m in [&funding, &delivery] {
+        let records = records(&node.data());
+        let rec = records.iter().find(|r| r.seq == m.seq).unwrap();
+        assert!(m.account.iter().all(|e| rec.events.contains(e)), "{rec:?}");
+    }
+    // The strategy's own book did not move: the operator decides that.
+    let st = c.call(Op::Status).unwrap();
+    assert!(st["strategies"]["a"]["books"].is_null(), "{}", st["strategies"]);
+}
+
 fn clear_kill(node: &Node, note: &str) -> Result<String, String> {
     let mut c = Client::connect(&node.data().join("admin.sock"), None).unwrap();
     match c.call(Op::ClearHold {
