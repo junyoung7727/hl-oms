@@ -279,3 +279,12 @@ basis = "Grafana 설정 문서의 [metrics] 절. 이 PC의 Grafana 끝점은 부
 if_broken = "끈 뒤에도 /metrics가 열려 있으면 로그인 없이 Grafana의 내부 지표가 Tailscale(Funnel)로 보인다"
 detection = "설치(X1) 뒤 Tailscale 주소의 :3000/metrics가 404인지 본다"
 checked = "문서로만. 설치 뒤 확인한다"
+
+[[assumption]]
+id = "A-32"
+statement = "커널의 /proc/pressure/{cpu,memory,io}는 some 줄(작업 하나라도 그 자원을 기다림)과 full 줄(일하려던 작업이 모두 기다림)을 내고 total=은 부팅 뒤 줄지 않는 누적 마이크로초다. 시스템 전체의 CPU full은 0이다. /proc/vmstat의 oom_kill은 부팅 뒤 OOM 강제 종료의 누적 수이고 cgroup 상한에 걸린 것을 포함한다. 수집기 단위의 사용자가 이 파일들을 읽는다"
+depends_on = "Linux 커널(이 PC 7.0, PSI 켜짐)"
+basis = "이 PC(2026-12-08): /proc/pressure 세 파일의 some·full 줄과 total=(CPU full total=0), /proc/vmstat oom_kill 43을 개발자 계정으로 읽음. 2026-12-01..08에 연구 단위의 MemoryMax 강제 종료 19번과 전역 4번(스펙의 journalctl -k)"
+if_broken = "VmalertIterationMissed의 문자가 원인 정보 없음이나 틀린 원인을 적는다. D3의 '이 PC가 무엇 때문에 멈췄나'가 빈다. 알림 자체와 수집은 그대로다(읽기 실패는 그 값만 뺌)"
+detection = "D3 패널이 수집기가 살아 있는데 비어 있음. curl -G 127.0.0.1:8428/api/v1/series --data-urlencode 'match[]=host_pressure_stall_seconds_total'"
+checked = "개발자 계정으로 읽었다. 수집기 사용자로, 단위 안에서 읽은 적은 없다(설치 X1에서 D3 패널로 확인)"

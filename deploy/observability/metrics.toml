@@ -99,6 +99,16 @@ labels = ["host", "mode"]
 source = "crates/md-collector/src/host.rs"
 
 [[metric]]
+name = "host_pressure_stall_seconds_total"
+labels = ["host", "resource", "kind"]
+source = "crates/md-collector/src/host.rs"
+
+[[metric]]
+name = "host_oom_kills_total"
+labels = ["host"]
+source = "crates/md-collector/src/host.rs"
+
+[[metric]]
 name = "md_spread_bp"
 labels = ["venue", "market", "symbol", "channel"]
 source = "crates/md-collector/src/telemetry.rs"

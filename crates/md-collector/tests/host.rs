@@ -5,8 +5,8 @@
 use std::collections::BTreeMap;
 
 use md_collector::host::{
-    MemInfo, ProcFiles, cgroup_bytes, cgroup_path, cpu_modes, load1, meminfo, process_ticks,
-    samples,
+    MemInfo, ProcFiles, cgroup_bytes, cgroup_path, cpu_modes, load1, meminfo, oom_kills, pressure,
+    process_ticks, samples,
 };
 use obs_push::Sample;
 
@@ -17,6 +17,10 @@ const STAT: &str = "4242 (md coll) x) S 1 4242 4242 0 -1 4194560 2405 0 0 0 731 
 const MEMINFO: &str = "MemTotal:       31825444 kB\nMemFree:         1234567 kB\nMemAvailable:   21443388 kB\nBuffers:          123456 kB\nSwapCached:       100000 kB\nSwapTotal:       8388604 kB\nSwapFree:         644488 kB\n";
 const LOADAVG: &str = "2.84 1.92 1.96 1/4357 1984407\n";
 const PROC_STAT: &str = "cpu  1304614074 14713085 177351243 3203206132 12101184 0 189838 0 1332082 0\ncpu0 1 2 3 4 5 6 7 8 9 10\nintr 1 2 3\n";
+const PRESSURE_CPU: &str = "some avg10=40.35 avg60=15.73 avg300=9.87 total=181744785922\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0\n";
+const PRESSURE_MEMORY: &str = "some avg10=0.00 avg60=0.00 avg300=0.00 total=6639326707\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=6442128028\n";
+const PRESSURE_IO: &str = "some avg10=0.00 avg60=0.16 avg300=0.36 total=22371430855\nfull avg10=0.00 avg60=0.15 avg300=0.30 total=16790761202\n";
+const VMSTAT: &str = "nr_free_pages 123456\npgmajfault 987\noom_kill 43\nnuma_hit 5\n";
 
 #[test]
 fn cgroup_v2_path_is_the_0_line() {
@@ -111,6 +115,41 @@ fn cpu_modes_of_the_first_line_and_a_missing_one() {
     assert_eq!(cpu_modes(""), Vec::new());
 }
 
+#[test]
+fn pressure_totals_of_some_and_full() {
+    assert_eq!(
+        pressure(PRESSURE_IO),
+        vec![("some", 22_371_430_855), ("full", 16_790_761_202)]
+    );
+    // No `full` line (the CPU file before kernel 5.13): `some` only.
+    assert_eq!(
+        pressure("some avg10=0.00 avg60=0.00 avg300=0.00 total=77\n"),
+        vec![("some", 77)]
+    );
+    // A line without a readable total is left out, the other stays.
+    assert_eq!(
+        pressure("some avg10=0.00 total=x\nfull avg10=0.00 total=9\n"),
+        vec![("full", 9)]
+    );
+    assert_eq!(pressure("some avg10=0.00\nfull total=-1\n"), Vec::new());
+    // Other words, garbage, nothing. `total` only as its own field.
+    assert_eq!(pressure("somewhat total=1\nsome subtotal=2\n"), Vec::new());
+    assert_eq!(pressure("\u{0}garbage=\n\n="), Vec::new());
+    assert_eq!(pressure(""), Vec::new());
+}
+
+#[test]
+fn oom_kills_is_the_oom_kill_line() {
+    assert_eq!(oom_kills(VMSTAT), Some(43));
+    // Another counter whose name starts the same, or no number.
+    assert_eq!(oom_kills("oom_kill_x 7\n"), None);
+    assert_eq!(oom_kills("oom_kill\n"), None);
+    assert_eq!(oom_kills("oom_kill x\n"), None);
+    // Before kernel 4.13, or nothing.
+    assert_eq!(oom_kills("nr_free_pages 1\n"), None);
+    assert_eq!(oom_kills(""), None);
+}
+
 struct Files {
     map: BTreeMap<String, String>,
     hz: u64,
@@ -125,6 +164,10 @@ impl Files {
             ("/proc/meminfo", MEMINFO),
             ("/proc/loadavg", LOADAVG),
             ("/proc/stat", PROC_STAT),
+            ("/proc/pressure/cpu", PRESSURE_CPU),
+            ("/proc/pressure/memory", PRESSURE_MEMORY),
+            ("/proc/pressure/io", PRESSURE_IO),
+            ("/proc/vmstat", VMSTAT),
         ] {
             map.insert(p.to_string(), t.to_string());
         }
@@ -228,7 +271,23 @@ fn one_period_pushes_the_collector_and_the_host() {
             "{mode}"
         );
     }
-    assert_eq!(m.len(), 4 + 5 + 4);
+    for (resource, kind, want) in [
+        ("cpu", "some", 181_744.785922),
+        ("cpu", "full", 0.0),
+        ("memory", "some", 6_639.326707),
+        ("memory", "full", 6_442.128028),
+        ("io", "some", 22_371.430855),
+        ("io", "full", 16_790.761202),
+    ] {
+        let l = [("host", "pc"), ("resource", resource), ("kind", kind)];
+        assert_eq!(
+            get(&m, "host_pressure_stall_seconds_total", &l),
+            Some(want),
+            "{resource} {kind}"
+        );
+    }
+    assert_eq!(get(&m, "host_oom_kills_total", &H), Some(43.0));
+    assert_eq!(m.len(), 4 + 5 + 4 + 6 + 1);
 }
 
 #[test]
@@ -285,6 +344,27 @@ fn a_failed_read_omits_only_its_samples() {
     assert_eq!(names(&f), minus(&["host_load1"]));
     let f = Files::full().without("/proc/stat");
     assert_eq!(names(&f), minus(&["host_cpu_seconds_total"]));
+    let f = Files::full().without("/proc/vmstat");
+    assert_eq!(names(&f), minus(&["host_oom_kills_total"]));
+    // One pressure file missing, one without its `full` line: only those
+    // series. A kernel without PSI has none of the three files.
+    let pressures = |f: &Files| -> Vec<String> {
+        samples(f, "bybit", "pc", 1_700_000_000_000)
+            .into_iter()
+            .filter(|s| s.name == "host_pressure_stall_seconds_total")
+            .map(|s| format!("{} {}", s.labels["resource"], s.labels["kind"]))
+            .collect()
+    };
+    let f = Files::full()
+        .without("/proc/pressure/memory")
+        .with("/proc/pressure/cpu", "some avg10=0.00 total=77\n");
+    assert_eq!(pressures(&f), ["cpu some", "io some", "io full"]);
+    assert_eq!(names(&f), all);
+    let f = Files::full()
+        .without("/proc/pressure/cpu")
+        .without("/proc/pressure/memory")
+        .without("/proc/pressure/io");
+    assert_eq!(names(&f), minus(&["host_pressure_stall_seconds_total"]));
     // USER_HZ unknown: no CPU seconds at all, rather than a wrong unit.
     let mut f = Files::full();
     f.hz = 0;

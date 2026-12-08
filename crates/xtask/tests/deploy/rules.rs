@@ -1,10 +1,11 @@
 //! Rule rules (ADR-035 D7, ADR-037): the vmalert rule files and the scrape
 //! config. R1 every metric name is in the catalogue, R3 every label is
-//! known, R4 every function is allowed, R5 every alert has a severity and a
+//! known, R4 every function is allowed (all three and R9's job names also in
+//! the `query` calls of the annotation templates, ADR-049), R5 every alert has a severity and a
 //! summary and one Watchdog exists, R6 the liveness, lake-gauge,
 //! audit-age and daily-goal rules of every configured venue and the OMS, projector,
 //! journal-gauge and watcher rules of every trading venue, R7 the design's
-//! lake, disk and journal rules, every watcher rule but `WatcherDown`, the host memory and swap alerts, and the intervals of the groups
+//! lake, disk and journal rules, every watcher rule but `WatcherDown`, the host memory and swap alerts, the missed-evaluation alert, and the intervals of the groups
 //! that hold the pinned rules, R8 log groups are `vlogs` and metric groups are not, R9 the scrape
 //! jobs, the job names the rules use and the memory alert's caps, R12 the
 //! hold alert classes, R13 the trading venues are the watcher's; U8 also
@@ -105,9 +106,9 @@ const TRADING_PER_VENUE: &[PerVenue] = &[
 /// series; a trading venue the watcher does not label has no watcher.
 const WATCHER_METRICS: &str = "crates/watcher/src/metrics.rs";
 
-/// R7: the design's lake, disk, journal and watcher rules and the host
-/// memory and swap alerts (ADR-047): (file, group, alert or record, expr,
-/// for, severity).
+/// R7: the design's lake, disk, journal and watcher rules, the host memory
+/// and swap alerts (ADR-047) and the one alert of a missed evaluation
+/// (ADR-049): (file, group, alert or record, expr, for, severity).
 type DesignRule = (
     &'static str,
     &'static str,
@@ -310,6 +311,16 @@ const DESIGN: &[DesignRule] = &[
         Some("30m"),
         Some("P3"),
     ),
+    // One alert whatever the number of rule groups that missed (ADR-049):
+    // the counter has a series per group and Telegram shows one line each.
+    (
+        "system.rules.json",
+        "system",
+        "VmalertIterationMissed",
+        "count(increase(vmalert_iteration_missed_total[10m]) > 0)",
+        None,
+        Some("P2"),
+    ),
 ];
 /// R7: the groups that hold an R6, R7 or Watchdog rule, and their
 /// interval. `None`: no interval, or the default it stands for.
@@ -422,6 +433,26 @@ impl<'a> Rule<'a> {
             .get("labels")
             .and_then(|l| l.get(k))
             .and_then(Value::as_str)
+    }
+    /// The scan of the expression and of each `query` of the annotation
+    /// templates, which vmalert runs against the same storage.
+    fn scans(&self) -> Vec<expr::Scan> {
+        let mut out = vec![expr::scan(self.expr().unwrap_or(""))];
+        for a in self
+            .v
+            .get("annotations")
+            .and_then(Value::as_object)
+            .into_iter()
+            .flat_map(|m| m.values())
+        {
+            let (queries, errors) = expr::template_queries(a.as_str().unwrap_or(""));
+            out.extend(queries.iter().map(|q| expr::scan(q)));
+            out.push(expr::Scan {
+                errors,
+                ..Default::default()
+            });
+        }
+        out
     }
     pub fn label_keys(&self) -> Vec<String> {
         self.v
@@ -545,8 +576,11 @@ pub fn check(t: &Tree, p: &Parsed, cat: &Catalogue, out: &mut Vec<Finding>) {
 }
 
 fn names_labels_functions(rules: &[Rule], cat: &Catalogue, out: &mut Vec<Finding>) {
-    for r in rules.iter().filter(|r| !r.vlogs) {
-        let s = expr::scan(r.expr().unwrap_or(""));
+    for (r, s) in rules
+        .iter()
+        .filter(|r| !r.vlogs)
+        .flat_map(|r| r.scans().into_iter().map(move |s| (r, s)))
+    {
         let name = r.name();
         for n in &s.names {
             if !cat.has(n) {
@@ -976,7 +1010,7 @@ fn r9_scrape(p: &Parsed, rules: &[Rule], out: &mut Vec<Finding>) {
     }
     // A job name no scrape writes would keep a rule silent.
     for r in rules.iter().filter(|r| !r.vlogs) {
-        for (label, op, value) in expr::scan(r.expr().unwrap_or("")).matchers {
+        for (label, op, value) in r.scans().into_iter().flat_map(|s| s.matchers) {
             if label != "job" || (op != "=" && op != "=~") {
                 continue;
             }
@@ -1187,6 +1221,55 @@ fn an_unknown_label_or_function_fails() {
         MD,
         UNPINNED,
         "sum by (venue, market, instance) (increase(md_gaps_total[10m])) > 20",
+        &[],
+    );
+}
+
+/// The real summary of `UNPINNED` followed by this template text.
+fn add_to_summary(text: &str, rules: &[&str]) -> Vec<Finding> {
+    let text = text.to_string();
+    plant_rule(
+        MD,
+        UNPINNED,
+        move |r| {
+            let s = format!("{} {text}", r["annotations"]["summary"].as_str().unwrap());
+            r["annotations"]["summary"] = Value::String(s);
+        },
+        rules,
+    )
+}
+
+#[test]
+fn an_annotation_query_passes_the_checks_of_an_expr() {
+    add_to_summary("{{ with query `max(host_memory_total_bytes{host='pc'})` }}{{ . | first | value }}{{ end }}", &[]);
+    for (text, rule, names) in [
+        ("{{ with query `max(host_no_such_metric)` }}x{{ end }}", "R1", "host_no_such_metric"),
+        (
+            "{{ with query \"max(up{job=\\\"alertmanager\\\"})\" }}x{{ end }}{{ query `host_no_such_metric` }}",
+            "R1",
+            "host_no_such_metric",
+        ),
+        ("{{ query `max(host_memory_total_bytes{hots='pc'})` }}", "R3", "hots"),
+        ("{{ query `increase_pure(host_load1[10m])` }}", "R4", "increase_pure"),
+        ("{{ query `max(host_load1{host=pc})` }}", "R4", "matcher"),
+        ("{{ $q := `host_load1` }}{{ query $q }}", "R4", "literal"),
+        ("{{ query `up{job='alertmanagr'}` }}", "R9", "alertmanagr"),
+    ] {
+        let f = add_to_summary(text, &[rule]);
+        assert!(f.iter().all(|x| x.text.contains(UNPINNED) && x.text.contains(names)), "{text}: {f:?}");
+    }
+    // Every annotation, not only the summary.
+    plant_rule(
+        MD,
+        UNPINNED,
+        |r| r["annotations"]["description"] = Value::String("{{ query `host_no_such_metric` }}".into()),
+        &["R1"],
+    );
+    // A log rule's query is LogsQL: not scanned.
+    plant_rule(
+        LOGS,
+        "MdErrorLogs",
+        |r| r["annotations"]["summary"] = Value::String("{{ query `no_such_field:=1` }}".into()),
         &[],
     );
 }
@@ -2053,6 +2136,48 @@ fn the_host_memory_and_swap_alerts_are_pinned() {
         g["interval"] = Value::String("1h".into());
     });
     assert_rules(&crate::check(&t), &["R7"]);
+}
+
+#[test]
+fn the_missed_evaluation_alert_is_one_alert() {
+    const NAME: &str = "VmalertIterationMissed";
+    // One alert per rule group, per vmalert, or without a missed group.
+    for e in [
+        "increase(vmalert_iteration_missed_total[10m]) > 0",
+        "count by (group) (increase(vmalert_iteration_missed_total[10m]) > 0)",
+        "count by (job) (increase(vmalert_iteration_missed_total[10m]) > 0)",
+        "count(increase(vmalert_iteration_missed_total[10m]))",
+    ] {
+        set_expr(SYSTEM, NAME, e, &["R7"]);
+    }
+    plant_rule(SYSTEM, NAME, |r| r["for"] = Value::String("5m".into()), &["R7"]);
+    plant_rule(
+        SYSTEM,
+        NAME,
+        |r| r["labels"]["severity"] = Value::String("P3".into()),
+        &["R7"],
+    );
+}
+
+#[test]
+fn the_missed_evaluation_alert_says_why_the_pc_stalled() {
+    // What the cause line reads (ADR-049); vmalert-tool, which renders it,
+    // is not in CI.
+    let t = Tree::real();
+    let mut v: Value = serde_json::from_str(&t.files[SYSTEM]).unwrap();
+    let summary = rule_mut(&mut v, "VmalertIterationMissed")["annotations"]["summary"].clone();
+    let (queries, errors) = expr::template_queries(summary.as_str().unwrap());
+    assert!(errors.is_empty(), "{errors:?}");
+    for want in [
+        "increase(host_pressure_stall_seconds_total{resource='memory',kind='full'}[10m])",
+        "increase(host_pressure_stall_seconds_total{resource='io',kind='full'}[10m])",
+        "increase(host_pressure_stall_seconds_total{resource='cpu',kind='some'}[10m])",
+        "increase(host_oom_kills_total[10m])",
+        "min_over_time(host_memory_available_bytes[20m])",
+        "min_over_time(host_swap_free_bytes[20m])",
+    ] {
+        assert!(queries.iter().any(|q| q.contains(want)), "{want}: {queries:?}");
+    }
 }
 
 #[test]

@@ -51,6 +51,8 @@ impl ProcFiles for FixedProc {
             "/proc/meminfo" => "MemTotal: 1000 kB\nMemAvailable: 400 kB\nSwapTotal: 100 kB\nSwapFree: 10 kB\n",
             "/proc/loadavg" => "1.5 1.0 0.5 1/100 77\n",
             "/proc/stat" => "cpu  100 0 50 800 50 0 0 0 0 0\n",
+            "/proc/pressure/memory" => "some avg10=0.00 total=3500000\nfull avg10=0.00 total=2500000\n",
+            "/proc/vmstat" => "nr_free_pages 1\noom_kill 4\n",
             p if p == format!("{unit}/memory.current") => "1000000\n",
             p if p == format!("{unit}/memory.max") => "4000000\n",
             _ => return None,
@@ -224,6 +226,8 @@ async fn collector_pushes_metrics_and_logs() {
         "host_swap_free_bytes",
         "host_load1",
         "host_cpu_seconds_total",
+        "host_pressure_stall_seconds_total",
+        "host_oom_kills_total",
     ]
     .into_iter()
     .collect();
@@ -271,6 +275,19 @@ async fn collector_pushes_metrics_and_logs() {
     one("host_swap_total_bytes", ("host", "test"), 102_400.0);
     one("host_swap_free_bytes", ("host", "test"), 10_240.0);
     one("host_load1", ("host", "test"), 1.5);
+    one("host_oom_kills_total", ("host", "test"), 4.0);
+    // Only the memory file is in the fixed files.
+    let stall = get("host_pressure_stall_seconds_total");
+    for v in &stall {
+        assert!(v["metric"]["host"] == "test" && v["metric"]["resource"] == "memory", "{v:?}");
+    }
+    for (kind, want) in [("some", 3.5), ("full", 2.5)] {
+        let of: Vec<_> = stall.iter().filter(|v| v["metric"]["kind"] == kind).collect();
+        assert!(
+            !of.is_empty() && of.iter().all(|v| v["values"][0].as_f64() == Some(want)),
+            "{kind}: {stall:?}"
+        );
+    }
     assert!(get("md_collector_memory_peak_bytes").is_empty());
     let cpu = get("host_cpu_seconds_total");
     for (mode, want) in [("user", 1.0), ("system", 0.5), ("idle", 8.0), ("iowait", 0.5)] {

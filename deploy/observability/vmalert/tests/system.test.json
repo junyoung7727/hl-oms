@@ -90,25 +90,134 @@
    "input_series": [
     {
      "series": "vmalert_iteration_missed_total{job=\"vmalert-metrics\",instance=\"127.0.0.1:8880\",group=\"lake\",file=\"x\"}",
-     "values": "0 0 1 1 1"
+     "values": "0+0x74 1+0x110"
+    },
+    {
+     "series": "vmalert_iteration_missed_total{job=\"vmalert-metrics\",instance=\"127.0.0.1:8880\",group=\"system\",file=\"x\"}",
+     "values": "0+0x74 1+0x110"
+    },
+    {
+     "series": "vmalert_iteration_missed_total{job=\"vmalert-logs\",instance=\"127.0.0.1:8881\",group=\"md-logs\",file=\"x\"}",
+     "values": "0+0x74 1+0x110"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"memory\",kind=\"full\"}",
+     "values": "100000+0x59 100000+10x14 100140+0x110"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"io\",kind=\"full\"}",
+     "values": "100000+0x59 100000+8.57143x14 100120+0x110"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"cpu\",kind=\"some\"}",
+     "values": "100000+0x59 100000+2.14286x14 100030+0x110"
+    },
+    {
+     "series": "host_memory_available_bytes{host=\"pc\"}",
+     "values": "10737418240+0x59 536870912+0x14 10737418240+0x110"
+    },
+    {
+     "series": "host_memory_total_bytes{host=\"pc\"}",
+     "values": "32212254720+0x190"
+    },
+    {
+     "series": "host_swap_free_bytes{host=\"pc\"}",
+     "values": "2147483648+0x59 0+0x14 2147483648+0x110"
+    },
+    {
+     "series": "host_oom_kills_total{host=\"pc\"}",
+     "values": "200+0x69 202+0x120"
     }
    ],
    "alert_rule_test": [
     {
-     "eval_time": "40s",
+     "eval_time": "12m",
+     "groupname": "system",
+     "alertname": "VmalertIterationMissed",
+     "exp_alerts": []
+    },
+    {
+     "eval_time": "13m",
      "groupname": "system",
      "alertname": "VmalertIterationMissed",
      "exp_alerts": [
       {
        "exp_labels": {
-        "severity": "P2",
-        "job": "vmalert-metrics",
-        "instance": "127.0.0.1:8880",
-        "group": "lake",
-        "file": "x"
+        "severity": "P2"
        },
        "exp_annotations": {
-        "summary": "vmalert가 규칙 평가 주기를 놓쳤다. 그동안 알림이 늦다. 저장소 응답 시간과 vmalert 메모리를 본다."
+        "summary": "vmalert가 규칙 그룹 3개를 제때 평가하지 못했다. 그동안 알림이 늦다. 할 일은 운영 문서 §4.2. 원인 추정(이 PC, 지난 20분 중 가장 나빴던 10분): 메모리 부족. 메모리 때문에 멈춘 시간 140초, 디스크 120초, CPU 30초. 남은 메모리 최저 0.5GiB(전체의 2%), 스왑 남은 최저 0.0GiB. 커널 강제 종료 2번(작업 상한에 걸린 것 포함)."
+       }
+      }
+     ]
+    },
+    {
+     "eval_time": "22m20s",
+     "groupname": "system",
+     "alertname": "VmalertIterationMissed",
+     "exp_alerts": [
+      {
+       "exp_labels": {
+        "severity": "P2"
+       },
+       "exp_annotations": {
+        "summary": "vmalert가 규칙 그룹 3개를 제때 평가하지 못했다. 그동안 알림이 늦다. 할 일은 운영 문서 §4.2. 원인 추정(이 PC, 지난 20분 중 가장 나빴던 10분): 메모리 부족. 메모리 때문에 멈춘 시간 140초, 디스크 120초, CPU 30초. 남은 메모리 최저 0.5GiB(전체의 2%), 스왑 남은 최저 0.0GiB. 커널 강제 종료 2번(작업 상한에 걸린 것 포함)."
+       }
+      }
+     ]
+    },
+    {
+     "eval_time": "24m",
+     "groupname": "system",
+     "alertname": "VmalertIterationMissed",
+     "exp_alerts": []
+    }
+   ]
+  },
+  {
+   "interval": "10s",
+   "input_series": [
+    {
+     "series": "vmalert_iteration_missed_total{job=\"vmalert-metrics\",instance=\"127.0.0.1:8880\",group=\"lake\",file=\"x\"}",
+     "values": "0+0x74 1+0x110"
+    },
+    {
+     "series": "vmalert_iteration_missed_total{job=\"vmalert-metrics\",instance=\"127.0.0.1:8880\",group=\"system\",file=\"x\"}",
+     "values": "0+0x74 1+0x110"
+    },
+    {
+     "series": "vmalert_iteration_missed_total{job=\"vmalert-logs\",instance=\"127.0.0.1:8881\",group=\"md-logs\",file=\"x\"}",
+     "values": "0+0x184"
+    },
+    {
+     "series": "host_memory_available_bytes{host=\"pc\"}",
+     "values": "10737418240+0x59 10737418240+0x14 10737418240+0x110"
+    },
+    {
+     "series": "host_memory_total_bytes{host=\"pc\"}",
+     "values": "32212254720+0x190"
+    },
+    {
+     "series": "host_swap_free_bytes{host=\"pc\"}",
+     "values": "2147483648+0x59 2147483648+0x14 2147483648+0x110"
+    },
+    {
+     "series": "host_oom_kills_total{host=\"pc\"}",
+     "values": "200+0x69 200+0x120"
+    }
+   ],
+   "alert_rule_test": [
+    {
+     "eval_time": "13m",
+     "groupname": "system",
+     "alertname": "VmalertIterationMissed",
+     "exp_alerts": [
+      {
+       "exp_labels": {
+        "severity": "P2"
+       },
+       "exp_annotations": {
+        "summary": "vmalert가 규칙 그룹 2개를 제때 평가하지 못했다. 그동안 알림이 늦다. 할 일은 운영 문서 §4.2. 원인 정보 없음(수집기가 PC 지표를 올리지 않음). 남은 메모리 최저 10.0GiB(전체의 33%), 스왑 남은 최저 2.0GiB. 커널 강제 종료 0번(작업 상한에 걸린 것 포함)."
        }
       }
      ]
@@ -120,15 +229,573 @@
    "input_series": [
     {
      "series": "vmalert_iteration_missed_total{job=\"vmalert-metrics\",instance=\"127.0.0.1:8880\",group=\"lake\",file=\"x\"}",
-     "values": "0+0x30"
+     "values": "0+0x184"
+    },
+    {
+     "series": "vmalert_iteration_missed_total{job=\"vmalert-metrics\",instance=\"127.0.0.1:8880\",group=\"system\",file=\"x\"}",
+     "values": "0+0x184"
+    },
+    {
+     "series": "vmalert_iteration_missed_total{job=\"vmalert-logs\",instance=\"127.0.0.1:8881\",group=\"md-logs\",file=\"x\"}",
+     "values": "0+0x184"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"memory\",kind=\"full\"}",
+     "values": "100000+0x59 100000+10x14 100140+0x110"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"io\",kind=\"full\"}",
+     "values": "100000+0x59 100000+8.57143x14 100120+0x110"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"cpu\",kind=\"some\"}",
+     "values": "100000+0x59 100000+2.14286x14 100030+0x110"
+    },
+    {
+     "series": "host_memory_available_bytes{host=\"pc\"}",
+     "values": "10737418240+0x59 10737418240+0x14 10737418240+0x110"
+    },
+    {
+     "series": "host_memory_total_bytes{host=\"pc\"}",
+     "values": "32212254720+0x190"
+    },
+    {
+     "series": "host_swap_free_bytes{host=\"pc\"}",
+     "values": "2147483648+0x59 2147483648+0x14 2147483648+0x110"
+    },
+    {
+     "series": "host_oom_kills_total{host=\"pc\"}",
+     "values": "200+0x69 200+0x120"
     }
    ],
    "alert_rule_test": [
     {
-     "eval_time": "4m",
+     "eval_time": "13m",
      "groupname": "system",
      "alertname": "VmalertIterationMissed",
      "exp_alerts": []
+    },
+    {
+     "eval_time": "20m",
+     "groupname": "system",
+     "alertname": "VmalertIterationMissed",
+     "exp_alerts": []
+    }
+   ]
+  },
+  {
+   "interval": "10s",
+   "input_series": [
+    {
+     "series": "vmalert_iteration_missed_total{job=\"vmalert-metrics\",instance=\"127.0.0.1:8880\",group=\"lake\",file=\"x\"}",
+     "values": "0+0x74 1+0x110"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"memory\",kind=\"full\"}",
+     "values": "100000+0x59 100000+2.85714x14 100040+0x110"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"io\",kind=\"full\"}",
+     "values": "100000+0x59 100000+6.42857x14 100090+0x110"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"cpu\",kind=\"some\"}",
+     "values": "100000+0x59 100000+2.14286x14 100030+0x110"
+    },
+    {
+     "series": "host_memory_available_bytes{host=\"pc\"}",
+     "values": "10737418240+0x59 10737418240+0x14 10737418240+0x110"
+    },
+    {
+     "series": "host_memory_total_bytes{host=\"pc\"}",
+     "values": "32212254720+0x190"
+    },
+    {
+     "series": "host_swap_free_bytes{host=\"pc\"}",
+     "values": "2147483648+0x59 2147483648+0x14 2147483648+0x110"
+    },
+    {
+     "series": "host_oom_kills_total{host=\"pc\"}",
+     "values": "200+0x69 200+0x120"
+    }
+   ],
+   "alert_rule_test": [
+    {
+     "eval_time": "13m",
+     "groupname": "system",
+     "alertname": "VmalertIterationMissed",
+     "exp_alerts": [
+      {
+       "exp_labels": {
+        "severity": "P2"
+       },
+       "exp_annotations": {
+        "summary": "vmalert가 규칙 그룹 1개를 제때 평가하지 못했다. 그동안 알림이 늦다. 할 일은 운영 문서 §4.2. 원인 추정(이 PC, 지난 20분 중 가장 나빴던 10분): 디스크가 느림. 메모리 때문에 멈춘 시간 40초, 디스크 90초, CPU 30초. 남은 메모리 최저 10.0GiB(전체의 33%), 스왑 남은 최저 2.0GiB. 커널 강제 종료 0번(작업 상한에 걸린 것 포함)."
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "interval": "10s",
+   "input_series": [
+    {
+     "series": "vmalert_iteration_missed_total{job=\"vmalert-metrics\",instance=\"127.0.0.1:8880\",group=\"lake\",file=\"x\"}",
+     "values": "0+0x74 1+0x110"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"memory\",kind=\"full\"}",
+     "values": "100000+0x59 100000+2.85714x14 100040+0x110"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"io\",kind=\"full\"}",
+     "values": "100000+0x59 100000+2.14286x14 100030+0x110"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"cpu\",kind=\"some\"}",
+     "values": "100000+0x59 100000+6.42857x14 100090+0x110"
+    },
+    {
+     "series": "host_memory_available_bytes{host=\"pc\"}",
+     "values": "10737418240+0x59 10737418240+0x14 10737418240+0x110"
+    },
+    {
+     "series": "host_memory_total_bytes{host=\"pc\"}",
+     "values": "32212254720+0x190"
+    },
+    {
+     "series": "host_swap_free_bytes{host=\"pc\"}",
+     "values": "2147483648+0x59 2147483648+0x14 2147483648+0x110"
+    },
+    {
+     "series": "host_oom_kills_total{host=\"pc\"}",
+     "values": "200+0x69 200+0x120"
+    }
+   ],
+   "alert_rule_test": [
+    {
+     "eval_time": "13m",
+     "groupname": "system",
+     "alertname": "VmalertIterationMissed",
+     "exp_alerts": [
+      {
+       "exp_labels": {
+        "severity": "P2"
+       },
+       "exp_annotations": {
+        "summary": "vmalert가 규칙 그룹 1개를 제때 평가하지 못했다. 그동안 알림이 늦다. 할 일은 운영 문서 §4.2. 원인 추정(이 PC, 지난 20분 중 가장 나빴던 10분): CPU 부족. 메모리 때문에 멈춘 시간 40초, 디스크 30초, CPU 90초. 남은 메모리 최저 10.0GiB(전체의 33%), 스왑 남은 최저 2.0GiB. 커널 강제 종료 0번(작업 상한에 걸린 것 포함)."
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "interval": "10s",
+   "input_series": [
+    {
+     "series": "vmalert_iteration_missed_total{job=\"vmalert-metrics\",instance=\"127.0.0.1:8880\",group=\"lake\",file=\"x\"}",
+     "values": "0+0x74 1+0x110"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"memory\",kind=\"full\"}",
+     "values": "100000+0x59 100000+6.42857x14 100090+0x110"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"io\",kind=\"full\"}",
+     "values": "100000+0x59 100000+6.42857x14 100090+0x110"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"cpu\",kind=\"some\"}",
+     "values": "100000+0x59 100000+6.42857x14 100090+0x110"
+    },
+    {
+     "series": "host_memory_available_bytes{host=\"pc\"}",
+     "values": "10737418240+0x59 10737418240+0x14 10737418240+0x110"
+    },
+    {
+     "series": "host_memory_total_bytes{host=\"pc\"}",
+     "values": "32212254720+0x190"
+    },
+    {
+     "series": "host_swap_free_bytes{host=\"pc\"}",
+     "values": "2147483648+0x59 2147483648+0x14 2147483648+0x110"
+    },
+    {
+     "series": "host_oom_kills_total{host=\"pc\"}",
+     "values": "200+0x69 200+0x120"
+    }
+   ],
+   "alert_rule_test": [
+    {
+     "eval_time": "13m",
+     "groupname": "system",
+     "alertname": "VmalertIterationMissed",
+     "exp_alerts": [
+      {
+       "exp_labels": {
+        "severity": "P2"
+       },
+       "exp_annotations": {
+        "summary": "vmalert가 규칙 그룹 1개를 제때 평가하지 못했다. 그동안 알림이 늦다. 할 일은 운영 문서 §4.2. 원인 추정(이 PC, 지난 20분 중 가장 나빴던 10분): 메모리 부족. 메모리 때문에 멈춘 시간 90초, 디스크 90초, CPU 90초. 남은 메모리 최저 10.0GiB(전체의 33%), 스왑 남은 최저 2.0GiB. 커널 강제 종료 0번(작업 상한에 걸린 것 포함)."
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "interval": "10s",
+   "input_series": [
+    {
+     "series": "vmalert_iteration_missed_total{job=\"vmalert-metrics\",instance=\"127.0.0.1:8880\",group=\"lake\",file=\"x\"}",
+     "values": "0+0x74 1+0x110"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"memory\",kind=\"full\"}",
+     "values": "100000+0x59 100000+0.4x14 100005+0x110"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"io\",kind=\"full\"}",
+     "values": "100000+0x59 100000+0x14 100000+0x110"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"cpu\",kind=\"some\"}",
+     "values": "100000+0x59 100000+0x14 100000+0x110"
+    },
+    {
+     "series": "host_memory_available_bytes{host=\"pc\"}",
+     "values": "10737418240+0x59 10737418240+0x14 10737418240+0x110"
+    },
+    {
+     "series": "host_memory_total_bytes{host=\"pc\"}",
+     "values": "32212254720+0x190"
+    },
+    {
+     "series": "host_swap_free_bytes{host=\"pc\"}",
+     "values": "2147483648+0x59 2147483648+0x14 2147483648+0x110"
+    },
+    {
+     "series": "host_oom_kills_total{host=\"pc\"}",
+     "values": "200+0x69 200+0x120"
+    }
+   ],
+   "alert_rule_test": [
+    {
+     "eval_time": "13m",
+     "groupname": "system",
+     "alertname": "VmalertIterationMissed",
+     "exp_alerts": [
+      {
+       "exp_labels": {
+        "severity": "P2"
+       },
+       "exp_annotations": {
+        "summary": "vmalert가 규칙 그룹 1개를 제때 평가하지 못했다. 그동안 알림이 늦다. 할 일은 운영 문서 §4.2. 원인 추정(이 PC, 지난 20분 중 가장 나빴던 10분): 메모리 부족. 메모리 때문에 멈춘 시간 6초, 디스크 0초, CPU 0초. 남은 메모리 최저 10.0GiB(전체의 33%), 스왑 남은 최저 2.0GiB. 커널 강제 종료 0번(작업 상한에 걸린 것 포함)."
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "interval": "10s",
+   "input_series": [
+    {
+     "series": "vmalert_iteration_missed_total{job=\"vmalert-metrics\",instance=\"127.0.0.1:8880\",group=\"lake\",file=\"x\"}",
+     "values": "0+0x74 1+0x110"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"memory\",kind=\"full\"}",
+     "values": "100000+0x59 100000+0.3x14 100004+0x110"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"io\",kind=\"full\"}",
+     "values": "100000+0x59 100000+0x14 100000+0x110"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"cpu\",kind=\"some\"}",
+     "values": "100000+0x59 100000+0.2x14 100002+0x110"
+    },
+    {
+     "series": "host_memory_available_bytes{host=\"pc\"}",
+     "values": "10737418240+0x59 10737418240+0x14 10737418240+0x110"
+    },
+    {
+     "series": "host_memory_total_bytes{host=\"pc\"}",
+     "values": "32212254720+0x190"
+    },
+    {
+     "series": "host_swap_free_bytes{host=\"pc\"}",
+     "values": "2147483648+0x59 2147483648+0x14 2147483648+0x110"
+    },
+    {
+     "series": "host_oom_kills_total{host=\"pc\"}",
+     "values": "200+0x69 200+0x120"
+    }
+   ],
+   "alert_rule_test": [
+    {
+     "eval_time": "13m",
+     "groupname": "system",
+     "alertname": "VmalertIterationMissed",
+     "exp_alerts": [
+      {
+       "exp_labels": {
+        "severity": "P2"
+       },
+       "exp_annotations": {
+        "summary": "vmalert가 규칙 그룹 1개를 제때 평가하지 못했다. 그동안 알림이 늦다. 할 일은 운영 문서 §4.2. 원인 추정(이 PC, 지난 20분 중 가장 나빴던 10분): 이 PC는 멈추지 않았다: VictoriaMetrics·VictoriaLogs 자체를 본다. 메모리 때문에 멈춘 시간 4초, 디스크 0초, CPU 3초. 남은 메모리 최저 10.0GiB(전체의 33%), 스왑 남은 최저 2.0GiB. 커널 강제 종료 0번(작업 상한에 걸린 것 포함)."
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "interval": "10s",
+   "input_series": [
+    {
+     "series": "vmalert_iteration_missed_total{job=\"vmalert-metrics\",instance=\"127.0.0.1:8880\",group=\"lake\",file=\"x\"}",
+     "values": "0+0x74 1+0x110"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"memory\",kind=\"full\"}",
+     "values": "100000+0x59 100000+0x14 100000+0x110"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"io\",kind=\"full\"}",
+     "values": "100000+0x59 100000+0x14 100000+0x110"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"cpu\",kind=\"some\"}",
+     "values": "100000+0x59 100000+0x14 100000+0x110"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"memory\",kind=\"some\"}",
+     "values": "100000+0x59 100000+10x14 100140+0x110"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"io\",kind=\"some\"}",
+     "values": "100000+0x59 100000+10x14 100140+0x110"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"cpu\",kind=\"full\"}",
+     "values": "100000+0x59 100000+10x14 100140+0x110"
+    },
+    {
+     "series": "host_memory_available_bytes{host=\"pc\"}",
+     "values": "10737418240+0x59 10737418240+0x14 10737418240+0x110"
+    },
+    {
+     "series": "host_memory_total_bytes{host=\"pc\"}",
+     "values": "32212254720+0x190"
+    },
+    {
+     "series": "host_swap_free_bytes{host=\"pc\"}",
+     "values": "2147483648+0x59 2147483648+0x14 2147483648+0x110"
+    },
+    {
+     "series": "host_oom_kills_total{host=\"pc\"}",
+     "values": "200+0x69 200+0x120"
+    }
+   ],
+   "alert_rule_test": [
+    {
+     "eval_time": "13m",
+     "groupname": "system",
+     "alertname": "VmalertIterationMissed",
+     "exp_alerts": [
+      {
+       "exp_labels": {
+        "severity": "P2"
+       },
+       "exp_annotations": {
+        "summary": "vmalert가 규칙 그룹 1개를 제때 평가하지 못했다. 그동안 알림이 늦다. 할 일은 운영 문서 §4.2. 원인 추정(이 PC, 지난 20분 중 가장 나빴던 10분): 이 PC는 멈추지 않았다: VictoriaMetrics·VictoriaLogs 자체를 본다. 메모리 때문에 멈춘 시간 0초, 디스크 0초, CPU 0초. 남은 메모리 최저 10.0GiB(전체의 33%), 스왑 남은 최저 2.0GiB. 커널 강제 종료 0번(작업 상한에 걸린 것 포함)."
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "interval": "10s",
+   "input_series": [
+    {
+     "series": "vmalert_iteration_missed_total{job=\"vmalert-metrics\",instance=\"127.0.0.1:8880\",group=\"lake\",file=\"x\"}",
+     "values": "0+0x74 1+0x110"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"memory\",kind=\"full\"}",
+     "values": "100000+0x59 100000+0x14 100000+0x110"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"io\",kind=\"full\"}",
+     "values": "100000+0x59 100000+0x14 100000+0x110"
+    },
+    {
+     "series": "host_memory_available_bytes{host=\"pc\"}",
+     "values": "10737418240+0x59 10737418240+0x14 10737418240+0x110"
+    },
+    {
+     "series": "host_memory_total_bytes{host=\"pc\"}",
+     "values": "32212254720+0x190"
+    },
+    {
+     "series": "host_swap_free_bytes{host=\"pc\"}",
+     "values": "2147483648+0x59 2147483648+0x14 2147483648+0x110"
+    },
+    {
+     "series": "host_oom_kills_total{host=\"pc\"}",
+     "values": "200+0x69 200+0x120"
+    }
+   ],
+   "alert_rule_test": [
+    {
+     "eval_time": "13m",
+     "groupname": "system",
+     "alertname": "VmalertIterationMissed",
+     "exp_alerts": [
+      {
+       "exp_labels": {
+        "severity": "P2"
+       },
+       "exp_annotations": {
+        "summary": "vmalert가 규칙 그룹 1개를 제때 평가하지 못했다. 그동안 알림이 늦다. 할 일은 운영 문서 §4.2. 원인 정보 없음(수집기가 PC 지표를 올리지 않음). 남은 메모리 최저 10.0GiB(전체의 33%), 스왑 남은 최저 2.0GiB. 커널 강제 종료 0번(작업 상한에 걸린 것 포함)."
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "interval": "10s",
+   "input_series": [
+    {
+     "series": "vmalert_iteration_missed_total{job=\"vmalert-metrics\",instance=\"127.0.0.1:8880\",group=\"lake\",file=\"x\"}",
+     "values": "0+0x74 1+0x110"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"memory\",kind=\"full\"}",
+     "values": "100000+0x59 100000+0x14 100000+0x110"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"io\",kind=\"full\"}",
+     "values": "100000+0x59 100000+6.42857x14 100090+0x110"
+    },
+    {
+     "series": "host_memory_available_bytes{host=\"pc\"}",
+     "values": "10737418240+0x59 10737418240+0x14 10737418240+0x110"
+    },
+    {
+     "series": "host_memory_total_bytes{host=\"pc\"}",
+     "values": "32212254720+0x190"
+    },
+    {
+     "series": "host_swap_free_bytes{host=\"pc\"}",
+     "values": "2147483648+0x59 2147483648+0x14 2147483648+0x110"
+    },
+    {
+     "series": "host_oom_kills_total{host=\"pc\"}",
+     "values": "200+0x69 200+0x120"
+    }
+   ],
+   "alert_rule_test": [
+    {
+     "eval_time": "13m",
+     "groupname": "system",
+     "alertname": "VmalertIterationMissed",
+     "exp_alerts": [
+      {
+       "exp_labels": {
+        "severity": "P2"
+       },
+       "exp_annotations": {
+        "summary": "vmalert가 규칙 그룹 1개를 제때 평가하지 못했다. 그동안 알림이 늦다. 할 일은 운영 문서 §4.2. 원인 추정(이 PC, 지난 20분 중 가장 나빴던 10분): 디스크가 느림. 메모리 때문에 멈춘 시간 0초, 디스크 90초, CPU 모름. 남은 메모리 최저 10.0GiB(전체의 33%), 스왑 남은 최저 2.0GiB. 커널 강제 종료 0번(작업 상한에 걸린 것 포함)."
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "interval": "10s",
+   "input_series": [
+    {
+     "series": "vmalert_iteration_missed_total{job=\"vmalert-metrics\",instance=\"127.0.0.1:8880\",group=\"lake\",file=\"x\"}",
+     "values": "0+0x74 1+0x110"
+    }
+   ],
+   "alert_rule_test": [
+    {
+     "eval_time": "13m",
+     "groupname": "system",
+     "alertname": "VmalertIterationMissed",
+     "exp_alerts": [
+      {
+       "exp_labels": {
+        "severity": "P2"
+       },
+       "exp_annotations": {
+        "summary": "vmalert가 규칙 그룹 1개를 제때 평가하지 못했다. 그동안 알림이 늦다. 할 일은 운영 문서 §4.2. 원인 정보 없음(수집기가 PC 지표를 올리지 않음)."
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "interval": "10s",
+   "input_series": [
+    {
+     "series": "vmalert_iteration_missed_total{job=\"vmalert-metrics\",instance=\"127.0.0.1:8880\",group=\"lake\",file=\"x\"}",
+     "values": "0+0x74 1+0x110"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"memory\",kind=\"full\"}",
+     "values": "100000+0x50"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"io\",kind=\"full\"}",
+     "values": "100000+0x50"
+    },
+    {
+     "series": "host_pressure_stall_seconds_total{host=\"pc\",resource=\"cpu\",kind=\"some\"}",
+     "values": "100000+0x50"
+    },
+    {
+     "series": "host_memory_available_bytes{host=\"pc\"}",
+     "values": "10737418240+0x50"
+    },
+    {
+     "series": "host_memory_total_bytes{host=\"pc\"}",
+     "values": "32212254720+0x50"
+    },
+    {
+     "series": "host_swap_free_bytes{host=\"pc\"}",
+     "values": "2147483648+0x50"
+    },
+    {
+     "series": "host_oom_kills_total{host=\"pc\"}",
+     "values": "200+0x50"
+    }
+   ],
+   "alert_rule_test": [
+    {
+     "eval_time": "13m",
+     "groupname": "system",
+     "alertname": "VmalertIterationMissed",
+     "exp_alerts": [
+      {
+       "exp_labels": {
+        "severity": "P2"
+       },
+       "exp_annotations": {
+        "summary": "vmalert가 규칙 그룹 1개를 제때 평가하지 못했다. 그동안 알림이 늦다. 할 일은 운영 문서 §4.2. 원인 정보 없음(수집기가 PC 지표를 올리지 않음). 남은 메모리 최저 10.0GiB(전체의 33%), 스왑 남은 최저 2.0GiB. 커널 강제 종료 0번(작업 상한에 걸린 것 포함)."
+       }
+      }
+     ]
     }
    ]
   },
