@@ -256,7 +256,7 @@ fn a_name_in_no_part_of_the_catalogue_fails() {
     let mut t = Tree::real();
     t.replace(
         SYSTEM,
-        "increase(vmalert_iteration_missed_total[10m]) > 0",
+        "increase(alertmanager_notifications_failed_total{integration=\\\"telegram\\\"}[10m]) > 0",
         "increase(lake_audit_runs_total[10m]) > 0",
     );
     let f = check(&t);

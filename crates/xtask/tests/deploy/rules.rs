@@ -5,7 +5,7 @@
 //! summary and one Watchdog exists, R6 the liveness, lake-gauge,
 //! audit-age and daily-goal rules of every configured venue and the OMS, projector,
 //! journal-gauge and watcher rules of every trading venue, R7 the design's
-//! lake, disk and journal rules, every watcher rule but `WatcherDown`, the host memory and swap alerts, and the intervals of the groups
+//! lake, disk and journal rules, every watcher rule but `WatcherDown`, the host memory and swap alerts, the missed-evaluation alert, and the intervals of the groups
 //! that hold the pinned rules, R8 log groups are `vlogs` and metric groups are not, R9 the scrape
 //! jobs, the job names the rules use and the memory alert's caps, R12 the
 //! hold alert classes, R13 the trading venues are the watcher's; U8 also
@@ -106,9 +106,9 @@ const TRADING_PER_VENUE: &[PerVenue] = &[
 /// series; a trading venue the watcher does not label has no watcher.
 const WATCHER_METRICS: &str = "crates/watcher/src/metrics.rs";
 
-/// R7: the design's lake, disk, journal and watcher rules and the host
-/// memory and swap alerts (ADR-047): (file, group, alert or record, expr,
-/// for, severity).
+/// R7: the design's lake, disk, journal and watcher rules, the host memory
+/// and swap alerts (ADR-047) and the one alert of a missed evaluation
+/// (ADR-049): (file, group, alert or record, expr, for, severity).
 type DesignRule = (
     &'static str,
     &'static str,
@@ -310,6 +310,16 @@ const DESIGN: &[DesignRule] = &[
         "host_swap_total_bytes - host_swap_free_bytes > 0.8 * host_swap_total_bytes",
         Some("30m"),
         Some("P3"),
+    ),
+    // One alert whatever the number of rule groups that missed (ADR-049):
+    // the counter has a series per group and Telegram shows one line each.
+    (
+        "system.rules.json",
+        "system",
+        "VmalertIterationMissed",
+        "count(increase(vmalert_iteration_missed_total[10m]) > 0)",
+        None,
+        Some("P2"),
     ),
 ];
 /// R7: the groups that hold an R6, R7 or Watchdog rule, and their
@@ -2126,6 +2136,48 @@ fn the_host_memory_and_swap_alerts_are_pinned() {
         g["interval"] = Value::String("1h".into());
     });
     assert_rules(&crate::check(&t), &["R7"]);
+}
+
+#[test]
+fn the_missed_evaluation_alert_is_one_alert() {
+    const NAME: &str = "VmalertIterationMissed";
+    // One alert per rule group, per vmalert, or without a missed group.
+    for e in [
+        "increase(vmalert_iteration_missed_total[10m]) > 0",
+        "count by (group) (increase(vmalert_iteration_missed_total[10m]) > 0)",
+        "count by (job) (increase(vmalert_iteration_missed_total[10m]) > 0)",
+        "count(increase(vmalert_iteration_missed_total[10m]))",
+    ] {
+        set_expr(SYSTEM, NAME, e, &["R7"]);
+    }
+    plant_rule(SYSTEM, NAME, |r| r["for"] = Value::String("5m".into()), &["R7"]);
+    plant_rule(
+        SYSTEM,
+        NAME,
+        |r| r["labels"]["severity"] = Value::String("P3".into()),
+        &["R7"],
+    );
+}
+
+#[test]
+fn the_missed_evaluation_alert_says_why_the_pc_stalled() {
+    // What the cause line reads (ADR-049); vmalert-tool, which renders it,
+    // is not in CI.
+    let t = Tree::real();
+    let mut v: Value = serde_json::from_str(&t.files[SYSTEM]).unwrap();
+    let summary = rule_mut(&mut v, "VmalertIterationMissed")["annotations"]["summary"].clone();
+    let (queries, errors) = expr::template_queries(summary.as_str().unwrap());
+    assert!(errors.is_empty(), "{errors:?}");
+    for want in [
+        "increase(host_pressure_stall_seconds_total{resource='memory',kind='full'}[10m])",
+        "increase(host_pressure_stall_seconds_total{resource='io',kind='full'}[10m])",
+        "increase(host_pressure_stall_seconds_total{resource='cpu',kind='some'}[10m])",
+        "increase(host_oom_kills_total[10m])",
+        "min_over_time(host_memory_available_bytes[20m])",
+        "min_over_time(host_swap_free_bytes[20m])",
+    ] {
+        assert!(queries.iter().any(|q| q.contains(want)), "{want}: {queries:?}");
+    }
 }
 
 #[test]
