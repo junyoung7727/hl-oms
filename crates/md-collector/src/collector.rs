@@ -362,6 +362,7 @@ impl Inner {
         let mut fc = FeedConfig::new(m.cfg.name.clone(), ws_url, m.ids.clone());
         fc.rest_base = Some(m.rest_base.clone());
         fc.loopback_only = self.cfg.loopback_only;
+        fc.silence_timeout = m.cfg.silence_ms.map(Duration::from_millis);
         fc
     }
 

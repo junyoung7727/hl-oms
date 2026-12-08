@@ -235,3 +235,15 @@ fn market_slots_pinned() {
     assert_eq!(registry::slot_of_conn_id((2 << 28) + 7), 2);
     assert!(registry::venue("nope").is_none());
 }
+
+#[test]
+fn silence_ms_is_read_and_checked() {
+    let c = Config::from_toml(EXAMPLE).expect("example");
+    assert_eq!(c.markets[0].silence_ms, None);
+    let text = EXAMPLE.replace("conn_budget = 100", "conn_budget = 100\nsilence_ms = 10000");
+    let c = Config::from_toml(&text).expect("silence_ms");
+    assert_eq!(c.markets[0].silence_ms, Some(10_000));
+    assert_eq!(c.markets[1].silence_ms, None);
+    let e = err(&EXAMPLE.replace("conn_budget = 100", "conn_budget = 100\nsilence_ms = 999"));
+    assert!(e.contains("silence_ms"), "{e}");
+}

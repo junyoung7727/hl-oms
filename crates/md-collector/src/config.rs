@@ -133,6 +133,10 @@ pub struct Extra {
     pub symbols: Vec<String>,
 }
 
+/// The smallest `silence_ms` (판단(모델 아님)): below 1 s an ordinary pause
+/// between two messages of a busy topic would close the connection.
+pub const MIN_SILENCE_MS: u64 = 1000;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MarketConfig {
     pub name: String,
@@ -143,6 +147,13 @@ pub struct MarketConfig {
     pub max_topics_per_conn: Option<usize>,
     pub ws_url: Option<String>,
     pub rest_base: Option<String>,
+    /// Nothing received for this long closes the connection and reconnects
+    /// (`FeedConfig::silence_timeout`). `None`: the feed's default, twice the
+    /// venue's keepalive interval plus 5 s (45 s on Bybit).
+    /// It covers every connection of the market, traded and extra ones too;
+    /// below the keepalive interval (Bybit 20 s) only market data keeps a
+    /// connection open, since a pong comes only after a ping.
+    pub silence_ms: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
@@ -190,6 +201,7 @@ struct RawMarket {
     max_topics_per_conn: Option<usize>,
     ws_url: Option<String>,
     rest_base: Option<String>,
+    silence_ms: Option<u64>,
 }
 
 #[derive(Deserialize)]
@@ -302,6 +314,12 @@ impl Config {
                 }
                 RawSymbols::List(l) => Symbols::List(l),
             };
+            if m.silence_ms.is_some_and(|v| v < MIN_SILENCE_MS) {
+                return Err(format!(
+                    "market {}: silence_ms must be at least {MIN_SILENCE_MS}",
+                    m.name
+                ));
+            }
             markets.push(MarketConfig {
                 name: m.name,
                 symbols,
@@ -311,6 +329,7 @@ impl Config {
                 max_topics_per_conn: m.max_topics_per_conn,
                 ws_url: m.ws_url,
                 rest_base: m.rest_base,
+                silence_ms: m.silence_ms,
             });
         }
         if budget > u64::from(venue.max_conn_budget()) {
