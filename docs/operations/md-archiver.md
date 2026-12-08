@@ -31,7 +31,7 @@ md-archiver version     # crate 버전과 parser_ver
 |---|---|---|
 | 0 | 끝남(만들 날짜가 없어도). 봉인 전이라 기다리는 날짜는 로그에만 남긴다 | — |
 | 1 | 나중 실행이 고칠 수 있는 실패: 입출력, 읽기 무결성(프레이밍 오류, 레코드 수 불일치), 디스크 하한, 다른 실행이 잠금을 쥠, `--rebuild` 안의 날짜가 봉인 전, VictoriaMetrics가 지표를 받지 않음(날짜는 모두 확정한 뒤, 6절) | 다음 타이머가 다시 한다(받지 못한 날짜의 지표는 다음 `--vm` 실행이 대기 파일에서 먼저 보냄, 6절) |
-| 2 | 거절(아무것도 쓰지 않음): 모르는 거래소, 잘못된 인자(루프백이 아닌 `--vm` 포함), 더 새 계약(`contract_ver` > 1), `by_connection` 배치, 미래 `--now-ns` | 사람이 고친다 |
+| 2 | 거절(아무것도 쓰지 않음): 모르는 거래소, 잘못된 인자(루프백이 아닌 `--vm` 포함), 더 새 계약(`contract_ver` > 2), `by_connection` 배치, 미래 `--now-ns` | 사람이 고친다 |
 
 ## 2. 무엇을 만드나
 
@@ -39,6 +39,7 @@ md-archiver version     # crate 버전과 parser_ver
 - **어떻게.** 전날을 다시 재생해 00:00 호가 상태를 얻고(행은 안 씀) 그날을 재생한다. 파서는 수집기와 같은 md-bybit다.
 - **어디에.** `crypto/l1/<table>/venue=V/market=M/channel=C/date=D/hour=HH.parquet`(작은 채널은 `day.parquet`), `crypto/l1/gap/venue=V/date=D/day.parquet`, `crypto/l1/instrument/venue=V/market=M/date=D/day.parquet`. zstd 9, 메타데이터 `contract_ver`, `parser_ver`, `table`(`book_msg`는 `first_update_id`·`last_update_id`도).
 - **원자적 교체.** 모두 `.tmp`로 쓰고 fsync → 그 날짜의 옛 파일 중 새로 안 만든 것 삭제, 나머지 이름 바꾸기, 폴더 fsync → gap 파일 이름 바꾸기, fsync. `--rebuild`는 먼저 gap 파일을 지운다. 어디서 멈추든 gap 파일이 없으니 다음 실행이 그 날짜를 처음부터 다시 만든다.
+- **호가의 두 거래소 시각.** `book_msg`의 `venue_ts_ns`는 Bybit `ts`(메시지를 만든 시각), `venue_cts_ns`는 `cts`(매칭 엔진의 시각, 체결의 `T`와 견줄 수 있음)다. `cts`가 없는 메시지와 체크포인트 행은 null이고, 0 이상의 정수가 아닌 `cts`는 `parse_error`다. `contract_ver` 2(`parser_ver` `bybit-2`)부터 있는 열이라 그 전에 만든 파일에는 없다. 그런 파일은 그대로 유효하고, 채우려면 그 날짜를 `--rebuild`한다(3절).
 - **결정성.** 같은 L0와 같은 `parser_ver`면 같은 바이트다(시험 `second_run_and_rebuild_are_identical`). L0는 읽기만 한다.
 
 로그는 표준 오류에 날짜마다 JSON 한 줄이다: 파일 수, 표별 행 수, 종류별 gap 행 수, 걸린 초, 짝 핸드오버가 없는데 버린 체결 행 수. `--vm`이면 같은 사실과 그 밖의 내용 지표를 VictoriaMetrics에도 보낸다(6절). 지표를 보내지 못하면 `{"date": …, "metrics_not_pushed": …}` 줄이, 마지막 줄 `"run": "done"`에 `metrics_not_pushed` 수가 있다.
@@ -53,7 +54,7 @@ md-archiver version     # crate 버전과 parser_ver
 | 종료 1, `ends inside a record` / `records, the manifest says` | 봉인 파일 읽기 무결성 실패 | `md-lake verify --json`과 감사 결과(qdp)를 본다. L0를 고치지 않는다 |
 | 종료 2, `by_connection` | 그 날짜가 연결별 배치로 봉인됨 | U7은 읽지 않는다. 그 날짜는 L1 없이 둔다 |
 | 종료 2, `contract_ver` | 더 새 계약의 파일 | 계약을 다시 반입하고 아카이버를 올린다 |
-| 파서를 고쳤다 | `parser_ver`를 올렸다 | `--rebuild FROM..TO` |
+| 파서를 고쳤다 | `parser_ver`를 올렸다 | `--rebuild FROM..TO`. 그 날짜의 표 다섯을 모두 제자리에서 바꾼다(표나 출력 폴더를 고르는 인자는 없다). 운영 L1은 root 것이라 `sudo`로, 일일 작업 잠금 아래서, `--vm` 없이(있으면 그 날짜의 지표가 한 번 더 남는다, A-29) |
 | 종료 1, `VictoriaMetrics did not take their metrics` | 날짜는 모두 확정했고 지표만 빠졌다(문장에 날짜) | 할 일은 VictoriaMetrics를 살리는 것뿐이다. 다음 실행(타이머나 손)이 `crypto/l1/.md-archiver-<거래소>.metrics-pending`의 묶음을 먼저 같은 시각·같은 값으로 보내고 받은 것을 지운다(6절). 문장에 "not kept"나 "could not write"가 있으면 그 날짜만 `--rebuild D..D --vm 127.0.0.1:8428` |
 | `unattributed_trade_drops` > 0 | 같은 체결 ID가 핸드오버가 아닌 곳(같은 연결, 재연결)에서 또 왔다 | 행은 한 번만 남았다. 잦으면 수집기 쪽을 본다 |
 
@@ -62,7 +63,7 @@ md-archiver version     # crate 버전과 parser_ver
 날짜 D < (UTC 오늘) − N이고 L1이 있으면, 아래가 모두 맞을 때만 그 날짜의 `book_msg`·`trade`·`ticker` 폴더를 지운다.
 
 - D의 L0가 일별 봉인 상태다.
-- `crypto/audit/venue=V/date=D.json`이 온전한 JSON이고, `contract_ver` ≤ 1, `venue`·`date`가 맞고, `status = "clean"`이다(`not_audited`, `fail`, 없음은 남김).
+- `crypto/audit/venue=V/date=D.json`이 온전한 JSON이고, `contract_ver` ≤ 2, `venue`·`date`가 맞고, `status = "clean"`이다(`not_audited`, `fail`, 없음은 남김).
 
 `gap`과 `instrument` 일 파일은 남는다. gap 파일이 남아 있어야 다음 실행이 그 날짜를 다시 만들지 않는다. 되살리려면 `--rebuild`. `crypto/l0/`과 `crypto/audit/`은 건드리지 않는다.
 
