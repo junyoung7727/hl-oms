@@ -406,6 +406,55 @@ pub fn keeping(expr: &str, label: &str) -> Vec<(String, Vec<Matcher>)> {
     out
 }
 
+/// The text inside each `{{ … }}` of a vmalert template; `None` when one is
+/// not closed. A `}}` inside a string does not close it.
+fn actions(text: &str) -> Option<Vec<&str>> {
+    let mut out = Vec::new();
+    let mut rest = text;
+    while let Some((_, after)) = rest.split_once("{{") {
+        let mut quote = None;
+        let mut escaped = false;
+        let end = after.char_indices().find_map(|(i, c)| {
+            match quote {
+                _ if escaped => escaped = false,
+                Some(q) if c == q => quote = None,
+                Some(q) => escaped = c == '\\' && q != '`',
+                None if "\"'`".contains(c) => quote = Some(c),
+                None if after[i..].starts_with("}}") => return Some(i),
+                None => {}
+            }
+            None
+        })?;
+        out.push(&after[..end]);
+        rest = &after[end + 2..];
+    }
+    Some(out)
+}
+
+/// The MetricsQL of every `query "…"` of a vmalert annotation template, and
+/// the calls that cannot be read: a `query` whose argument is not a string
+/// literal right after it (rule R4).
+pub fn template_queries(text: &str) -> (Vec<String>, Vec<String>) {
+    let (mut queries, mut errors) = (Vec::new(), Vec::new());
+    let Some(actions) = actions(text) else {
+        return (queries, vec!["a {{ is not closed".to_string()]);
+    };
+    for a in actions {
+        let t = tokens(a, &mut errors);
+        for (i, tok) in t.iter().enumerate() {
+            let field = i > 0 && t[i - 1] == Tok::Op(".".to_string());
+            if *tok != Tok::Ident("query".to_string()) || field {
+                continue;
+            }
+            match t.get(i + 1) {
+                Some(Tok::Str(q)) => queries.push(q.clone()),
+                _ => errors.push("the argument of query must be a string literal".to_string()),
+            }
+        }
+    }
+    (queries, errors)
+}
+
 /// (expr, names, labels, functions, error count).
 type Case = (
     &'static str,
@@ -552,4 +601,37 @@ fn the_selectors_that_keep_a_label_are_those_outside_an_aggregation_dropping_it(
             ),
         ]
     );
+}
+
+#[test]
+fn the_queries_of_a_template_are_the_literals_after_query() {
+    let cases: &[(&str, &[&str], usize)] = &[
+        ("no template, only the word query \"x\"", &[], 0),
+        ("{{ $value }} and query \"x\" outside", &[], 0),
+        ("{{ query \"up == 0\" | first | value }}", &["up == 0"], 0),
+        ("{{query `up{job='a'}`}}", &["up{job='a'}"], 0),
+        (
+            "{{ with query \"a{b=\\\"c\\\"}\" }}{{ . | first }}{{ else if query `d` }}x{{ end }}",
+            &["a{b=\"c\"}", "d"],
+            0,
+        ),
+        ("{{ $q := (query `a`) }}{{ if and (query `b`) $q }}y{{ end }}", &["a", "b"], 0),
+        // `}}` inside a string does not end the action.
+        ("{{ printf `}}` }}{{ query \"x}}\" }}", &["x}}"], 0),
+        // Not a call: a string, a variable, a field, another function.
+        ("{{ `query` }}{{ $query }}{{ .query }}{{ queryEscape `x` }}", &[], 0),
+        // A query that is not a literal cannot be checked.
+        ("{{ query $q }}", &[], 1),
+        ("{{ `up` | query }}", &[], 1),
+        ("{{ query (printf `up{job='%s'}` $labels.job) }}", &[], 1),
+        ("{{ query `a` }}{{ query }}", &["a"], 1),
+        // An action that is not closed.
+        ("{{ query `a`", &[], 1),
+        ("{{ query \"a }}", &[], 1),
+    ];
+    for &(text, queries, errors) in cases {
+        let (q, e) = template_queries(text);
+        assert_eq!(q, queries, "queries of {text}");
+        assert_eq!(e.len(), errors, "errors of {text}: {e:?}");
+    }
 }

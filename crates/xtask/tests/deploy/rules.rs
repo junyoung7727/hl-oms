@@ -1,6 +1,7 @@
 //! Rule rules (ADR-035 D7, ADR-037): the vmalert rule files and the scrape
 //! config. R1 every metric name is in the catalogue, R3 every label is
-//! known, R4 every function is allowed, R5 every alert has a severity and a
+//! known, R4 every function is allowed (all three and R9's job names also in
+//! the `query` calls of the annotation templates, ADR-049), R5 every alert has a severity and a
 //! summary and one Watchdog exists, R6 the liveness, lake-gauge,
 //! audit-age and daily-goal rules of every configured venue and the OMS, projector,
 //! journal-gauge and watcher rules of every trading venue, R7 the design's
@@ -423,6 +424,26 @@ impl<'a> Rule<'a> {
             .and_then(|l| l.get(k))
             .and_then(Value::as_str)
     }
+    /// The scan of the expression and of each `query` of the annotation
+    /// templates, which vmalert runs against the same storage.
+    fn scans(&self) -> Vec<expr::Scan> {
+        let mut out = vec![expr::scan(self.expr().unwrap_or(""))];
+        for a in self
+            .v
+            .get("annotations")
+            .and_then(Value::as_object)
+            .into_iter()
+            .flat_map(|m| m.values())
+        {
+            let (queries, errors) = expr::template_queries(a.as_str().unwrap_or(""));
+            out.extend(queries.iter().map(|q| expr::scan(q)));
+            out.push(expr::Scan {
+                errors,
+                ..Default::default()
+            });
+        }
+        out
+    }
     pub fn label_keys(&self) -> Vec<String> {
         self.v
             .get("labels")
@@ -545,8 +566,11 @@ pub fn check(t: &Tree, p: &Parsed, cat: &Catalogue, out: &mut Vec<Finding>) {
 }
 
 fn names_labels_functions(rules: &[Rule], cat: &Catalogue, out: &mut Vec<Finding>) {
-    for r in rules.iter().filter(|r| !r.vlogs) {
-        let s = expr::scan(r.expr().unwrap_or(""));
+    for (r, s) in rules
+        .iter()
+        .filter(|r| !r.vlogs)
+        .flat_map(|r| r.scans().into_iter().map(move |s| (r, s)))
+    {
         let name = r.name();
         for n in &s.names {
             if !cat.has(n) {
@@ -976,7 +1000,7 @@ fn r9_scrape(p: &Parsed, rules: &[Rule], out: &mut Vec<Finding>) {
     }
     // A job name no scrape writes would keep a rule silent.
     for r in rules.iter().filter(|r| !r.vlogs) {
-        for (label, op, value) in expr::scan(r.expr().unwrap_or("")).matchers {
+        for (label, op, value) in r.scans().into_iter().flat_map(|s| s.matchers) {
             if label != "job" || (op != "=" && op != "=~") {
                 continue;
             }
@@ -1187,6 +1211,55 @@ fn an_unknown_label_or_function_fails() {
         MD,
         UNPINNED,
         "sum by (venue, market, instance) (increase(md_gaps_total[10m])) > 20",
+        &[],
+    );
+}
+
+/// The real summary of `UNPINNED` followed by this template text.
+fn add_to_summary(text: &str, rules: &[&str]) -> Vec<Finding> {
+    let text = text.to_string();
+    plant_rule(
+        MD,
+        UNPINNED,
+        move |r| {
+            let s = format!("{} {text}", r["annotations"]["summary"].as_str().unwrap());
+            r["annotations"]["summary"] = Value::String(s);
+        },
+        rules,
+    )
+}
+
+#[test]
+fn an_annotation_query_passes_the_checks_of_an_expr() {
+    add_to_summary("{{ with query `max(host_memory_total_bytes{host='pc'})` }}{{ . | first | value }}{{ end }}", &[]);
+    for (text, rule, names) in [
+        ("{{ with query `max(host_no_such_metric)` }}x{{ end }}", "R1", "host_no_such_metric"),
+        (
+            "{{ with query \"max(up{job=\\\"alertmanager\\\"})\" }}x{{ end }}{{ query `host_no_such_metric` }}",
+            "R1",
+            "host_no_such_metric",
+        ),
+        ("{{ query `max(host_memory_total_bytes{hots='pc'})` }}", "R3", "hots"),
+        ("{{ query `increase_pure(host_load1[10m])` }}", "R4", "increase_pure"),
+        ("{{ query `max(host_load1{host=pc})` }}", "R4", "matcher"),
+        ("{{ $q := `host_load1` }}{{ query $q }}", "R4", "literal"),
+        ("{{ query `up{job='alertmanagr'}` }}", "R9", "alertmanagr"),
+    ] {
+        let f = add_to_summary(text, &[rule]);
+        assert!(f.iter().all(|x| x.text.contains(UNPINNED) && x.text.contains(names)), "{text}: {f:?}");
+    }
+    // Every annotation, not only the summary.
+    plant_rule(
+        MD,
+        UNPINNED,
+        |r| r["annotations"]["description"] = Value::String("{{ query `host_no_such_metric` }}".into()),
+        &["R1"],
+    );
+    // A log rule's query is LogsQL: not scanned.
+    plant_rule(
+        LOGS,
+        "MdErrorLogs",
+        |r| r["annotations"]["summary"] = Value::String("{{ query `no_such_field:=1` }}".into()),
         &[],
     );
 }
