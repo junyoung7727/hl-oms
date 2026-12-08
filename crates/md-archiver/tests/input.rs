@@ -7,9 +7,10 @@ use std::fs;
 
 use common::lake::{EXTRA_INSTRUMENTS_ID, golden_lake, golden_segments};
 use md_archiver::input::{
-    ConnKey, DateState, InputError, InstrumentsInEffect, L0File, LaterHours, Pass1, RecRef,
+    CONTRACT_VER, ConnKey, DateState, InputError, InstrumentsInEffect, L0File, LaterHours, Pass1, RecRef,
     Response, date_state, for_each_record, has_l1, l0_dates,
 };
+use md_archiver::table::Table;
 use md_core::adapter::Instrument;
 use md_lake::fs::RealFs;
 use md_lake::qraw::{self, Src};
@@ -132,11 +133,35 @@ fn day_sealed_rules() {
     }
 }
 
+/// Lake contract 6: a reader takes every version up to its own, which is the
+/// one of the vendored contract.
+#[test]
+fn every_contract_version_up_to_the_vendored_one_is_read() {
+    for table in Table::ALL {
+        assert_eq!(table.schema().contract_ver, CONTRACT_VER, "{table:?}");
+    }
+    let dir = common::test_dir("contract_versions");
+    golden_lake(&dir);
+    let manifest = dir.join("crypto/l0/_manifest/venue=bybit/date=2026-01-02.jsonl");
+    let text = fs::read_to_string(&manifest).expect("r");
+    let from = "\"contract_ver\":1";
+    assert!(text.contains(from), "the golden manifest is of version 1");
+    let files = |text: &str| {
+        fs::write(&manifest, text).expect("w");
+        sealed(date_state(RealFs::new(&dir).as_ref(), "bybit", "2026-01-02").expect("state"))
+    };
+    let old = files(&text);
+    for v in 1..=CONTRACT_VER {
+        let new = files(&text.replace(from, &format!("\"contract_ver\":{v}")));
+        assert_eq!(new.len(), old.len(), "contract_ver {v}");
+    }
+}
+
 #[test]
 fn refusals() {
     let manifest = "crypto/l0/_manifest/venue=bybit/date=2026-01-02.jsonl";
     for (name, from, to) in [
-        ("contract_ver 2", "\"contract_ver\":1", "\"contract_ver\":2"),
+        ("contract_ver 3", "\"contract_ver\":1", "\"contract_ver\":3"),
         (
             "by_connection",
             "\"layout\":\"by_symbol\"",

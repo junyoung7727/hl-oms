@@ -73,6 +73,8 @@ pub struct BookRow {
     /// 0 snapshot, 1 delta, 2 checkpoint.
     pub kind: i64,
     pub venue_ts_ns: i64,
+    /// Null on a checkpoint row.
+    pub venue_cts_ns: Option<i64>,
     pub recv_ns: i64,
     pub update_id: Option<i64>,
     pub prev_update_id: Option<i64>,
@@ -109,6 +111,7 @@ impl L1Row for BookRow {
             "depth" => Cell::Int(self.depth),
             "kind" => Cell::Int(self.kind),
             "venue_ts_ns" => Cell::Int(self.venue_ts_ns),
+            "venue_cts_ns" => opt(self.venue_cts_ns),
             "recv_ns" => Cell::Int(self.recv_ns),
             "update_id" => opt(self.update_id),
             "prev_update_id" => opt(self.prev_update_id),
