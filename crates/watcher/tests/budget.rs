@@ -16,6 +16,7 @@ use common::ev;
 use common::rig::*;
 use serde_json::{Value, json};
 use std::collections::VecDeque;
+use watcher::config::Config;
 use watcher::engine::{Action, Check};
 use watcher::rest::Guard;
 use watcher::w2::W2;
@@ -56,8 +57,11 @@ struct Sim {
 
 impl Sim {
     fn new(name: &str) -> Sim {
-        let mut r = Rig::new(name);
-        let cfg = config();
+        Sim::with_config(name, &config())
+    }
+
+    fn with_config(name: &str, cfg: &Config) -> Sim {
+        let mut r = Rig::with_config(name, cfg);
         let w4 = W4::new(&cfg.rules, r.log.clone());
         r.engine
             .add_check(Box::new(W2::with_exec_times(w4.exec_times())), 1000);
@@ -241,6 +245,69 @@ fn at_100_executions_per_5_s_the_rate_is_about_3_1_and_w4_keeps_up() {
     }
 }
 
+/// The guard held (never more than 60 requests in any 10 s) and the W1
+/// and W2 ages at every heartbeat of the minute after the first stay below
+/// the OMS gate's 10 s; the worst of them.
+fn worst_age(s: &Sim) -> u64 {
+    for (k, (at, _)) in s.sent.iter().enumerate() {
+        let n = s.sent[k..]
+            .iter()
+            .take_while(|(u, _)| *u < at + 10_000)
+            .count();
+        assert!(n <= 60, "{n} requests in the 10 s from {at}");
+    }
+    let beats = &s.r.heartbeats;
+    assert_eq!(beats.len(), 12);
+    assert!(beats[0].1.iter().all(|(_, t)| t.is_none()));
+    let mut worst = 0;
+    for (at, checks) in &beats[1..] {
+        for c in [Check::W1, Check::W2] {
+            let t = checks.iter().find(|x| x.0 == c).unwrap().1;
+            let age = at - t.unwrap_or_else(|| panic!("{c:?} null at {at}"));
+            worst = worst.max(age);
+            assert!(age < 10_000, "{c:?} {age} ms old at {at}");
+        }
+    }
+    worst
+}
+
+#[test]
+fn at_200_symbols_with_a_position_and_an_open_order_each_w1_and_w2_stay_below_10_s() {
+    // The largest config. W1 reads 5 pages a round (4 full ones and an
+    // empty last one), W2 2 (a full one and an empty last one).
+    let names: Vec<String> = (0..200).map(|i| format!("S{i}USDT")).collect();
+    let symbols: Vec<&str> = names.iter().map(String::as_str).collect();
+    let mut s = Sim::with_config("budget-200", &config_of(&symbols));
+    let at = T0 - 3_600_000;
+    for (id, symbol) in (1..).zip(&symbols) {
+        let held = ev(
+            "external_fill_booked",
+            json!({"fill": {"fee": "0", "instrument": symbol, "key": format!("{symbol}:e{id}"),
+                "order_id": null, "px": "100", "qty": "1", "side": "buy",
+                "venue_oid": null, "venue_ts": at * 1000}}),
+        );
+        s.r.write(at, &[held, accepted(id, symbol, "buy"), acked(id)]);
+        s.r.venue.positions.push(pos(symbol, "Buy", "1", Some(at)));
+        s.r.venue.orders.push(ours(id, symbol, "Buy"));
+    }
+    let mut t = T0;
+    while t < T0 + MINUTE {
+        s.step(t);
+        t += STEP;
+    }
+    let worst = worst_age(&s);
+    let rate = report(&s, "200 positions and 200 open orders");
+    println!(
+        "200 positions and 200 open orders: {rate:.1} per second, {} W1 rounds, W1/W2 worst age at a heartbeat {worst} ms",
+        s.w1_rounds.len()
+    );
+    assert!(s.r.mismatches.is_empty(), "{:?}", s.r.mismatches);
+    assert!(s.r.confirmed.is_empty(), "{:?}", s.r.confirmed);
+    for c in ["W1", "W2", "W3", "W4"] {
+        assert_eq!(s.r.lines_with(&format!("{c} round failed")), 0, "{c}");
+    }
+}
+
 #[test]
 fn at_500_open_orders_the_guard_stretches_w1_rounds_below_10_s() {
     let mut s = Sim::new("budget-500");
@@ -255,28 +322,7 @@ fn at_500_open_orders_the_guard_stretches_w1_rounds_below_10_s() {
         s.step(t);
         t += STEP;
     }
-    // The guard held: never more than 60 requests in any 10 s.
-    for (k, (at, _)) in s.sent.iter().enumerate() {
-        let n = s.sent[k..]
-            .iter()
-            .take_while(|(u, _)| *u < at + 10_000)
-            .count();
-        assert!(n <= 60, "{n} requests in the 10 s from {at}");
-    }
-    // The W1 and W2 ages at every heartbeat after the first stay below
-    // the OMS gate's 10 s.
-    let beats = &s.r.heartbeats;
-    assert_eq!(beats.len(), 12);
-    assert!(beats[0].1.iter().all(|(_, t)| t.is_none()));
-    let mut worst = 0;
-    for (at, checks) in &beats[1..] {
-        for c in [Check::W1, Check::W2] {
-            let t = checks.iter().find(|x| x.0 == c).unwrap().1;
-            let age = at - t.unwrap_or_else(|| panic!("{c:?} null at {at}"));
-            worst = worst.max(age);
-            assert!(age < 10_000, "{c:?} {age} ms old at {at}");
-        }
-    }
+    let worst = worst_age(&s);
     let rounds: Vec<u64> = s.w1_rounds.iter().map(|(a, b)| b - a).collect();
     let mean = rounds.iter().sum::<u64>() / rounds.len() as u64;
     println!(

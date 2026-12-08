@@ -11,6 +11,11 @@ use serde::Deserialize;
 
 use crate::rest::ClientConfig;
 
+/// The most `symbols` a config may list. Only the start checks read the
+/// list, one request per symbol behind the request guard: at this many a
+/// start takes at least 30 s.
+pub const SYMBOLS_MAX: usize = 200;
+
 /// The venue network. Only these two exist.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -538,8 +543,8 @@ impl Config {
     }
 
     fn check_symbols(&self) -> Result<(), String> {
-        if self.symbols.is_empty() || self.symbols.len() > 50 {
-            return Err("symbols must list 1 to 50 names".into());
+        if !(1..=SYMBOLS_MAX).contains(&self.symbols.len()) {
+            return Err(format!("symbols must list 1 to {SYMBOLS_MAX} names"));
         }
         let mut seen = std::collections::BTreeSet::new();
         for s in &self.symbols {
