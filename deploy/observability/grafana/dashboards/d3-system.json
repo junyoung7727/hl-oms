@@ -323,6 +323,88 @@
       }
     },
     {
+      "id": 20,
+      "type": "timeseries",
+      "title": "이 PC가 무엇 때문에 멈췄나",
+      "description": "**무엇**: 이 PC의 작업이 메모리, 디스크, CPU를 기다리느라 1분에 몇 초나 멈췄는지예요(최근 5분 평균, 커널이 재요). 메모리와 디스크는 일하려던 작업이 모두 멈춘 시간, CPU는 하나라도 차례를 기다린 시간이라 평소에도 0이 아니에요. 오른쪽 축은 최근 5분에 커널이 메모리 부족으로 강제로 끝낸 프로그램 수예요(작업 자신의 메모리 상한에 걸린 것도 들어가요).\n\n**정상**: 메모리와 디스크는 0초 가까이, 강제 종료는 0이에요. CPU는 연구 작업이 돌 때 올라가요.\n\n**이상할 때**: 메모리가 수십 초로 오르면 메모리가 모자라 이 PC 전체가 멈춘 것이에요. 위 '이 PC 메모리와 스왑이 남았나' 패널을 함께 봐요. 멈춘 동안 알림 검사도 늦어져 텔레그램 알림(소리 없음)이 오고, 그 글 끝에 원인이 적혀 있어요(VmalertIterationMissed). 메모리가 10분 넘게 모자라면 따로 알림이 와요(HostMemoryLow). 할 일은 운영 문서 §4.2예요. 수집기가 죽어 있으면 선이 끊겨요.\n\n(알림 이름: VmalertIterationMissed, HostMemoryLow)",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 24
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "increase(host_pressure_stall_seconds_total{resource=\"memory\", kind=\"full\"}[5m]) / 5",
+          "legendFormat": "메모리 때문에 {{host}}"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "increase(host_pressure_stall_seconds_total{resource=\"io\", kind=\"full\"}[5m]) / 5",
+          "legendFormat": "디스크 때문에 {{host}}"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "increase(host_pressure_stall_seconds_total{resource=\"cpu\", kind=\"some\"}[5m]) / 5",
+          "legendFormat": "CPU 때문에 {{host}}"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "increase(host_oom_kills_total[5m])",
+          "legendFormat": "강제 종료 (5분) {{host}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "D"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "id": 4,
       "type": "timeseries",
       "title": "시세 저장 디스크 남은 용량",
@@ -331,7 +413,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 24
+        "y": 32
       },
       "datasource": {
         "type": "prometheus",
@@ -364,7 +446,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 24
+        "y": 32
       },
       "datasource": {
         "type": "prometheus",
@@ -415,7 +497,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 32
+        "y": 40
       },
       "datasource": {
         "type": "prometheus",
@@ -466,7 +548,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 32
+        "y": 40
       },
       "datasource": {
         "type": "prometheus",
@@ -499,7 +581,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 40
+        "y": 48
       },
       "datasource": {
         "type": "prometheus",
@@ -532,7 +614,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 40
+        "y": 48
       },
       "datasource": {
         "type": "prometheus",
@@ -583,7 +665,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 48
+        "y": 56
       },
       "datasource": {
         "type": "prometheus",
@@ -629,7 +711,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 48
+        "y": 56
       },
       "datasource": {
         "type": "prometheus",
@@ -662,7 +744,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 56
+        "y": 64
       },
       "datasource": {
         "type": "prometheus",
@@ -695,7 +777,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 56
+        "y": 64
       },
       "datasource": {
         "type": "prometheus",
@@ -728,7 +810,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 64
+        "y": 72
       },
       "datasource": {
         "type": "prometheus",
@@ -761,7 +843,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 64
+        "y": 72
       },
       "datasource": {
         "type": "prometheus",
@@ -822,7 +904,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 72
+        "y": 80
       },
       "datasource": {
         "type": "prometheus",
@@ -912,7 +994,7 @@
         "h": 9,
         "w": 24,
         "x": 0,
-        "y": 80
+        "y": 88
       },
       "options": {
         "mode": "markdown",
