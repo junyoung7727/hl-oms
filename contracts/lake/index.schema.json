@@ -5,7 +5,7 @@
   "description": "contract_ver and the SHA-256 of every contract file except index.json and .gitattributes. Written by python -m quant_data.crypto write-index.",
   "type": "object",
   "properties": {
-    "contract_ver": {"type": "integer", "const": 1},
+    "contract_ver": {"type": "integer", "const": 2},
     "files": {
       "type": "array",
       "items": {

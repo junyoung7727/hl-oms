@@ -20,7 +20,7 @@
    "frame_no": 9,
    "l0_file_id": "venue=bybit/market=linear/channel=publicTrade/date=2026-01-02/BTCUSDT",
    "rec_no": 0,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -42,7 +42,7 @@
    "frame_no": 3,
    "l0_file_id": "venue=bybit/market=linear/channel=publicTrade/date=2026-01-02/BTCUSDT",
    "rec_no": 2,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -64,7 +64,7 @@
    "frame_no": 3,
    "l0_file_id": "venue=bybit/market=linear/channel=publicTrade/date=2026-01-02/BTCUSDT",
    "rec_no": 2,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -86,7 +86,7 @@
    "frame_no": 0,
    "l0_file_id": "venue=bybit/market=linear/channel=publicTrade/date=2026-01-02/BTCUSDT",
    "rec_no": 3,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -108,7 +108,7 @@
    "frame_no": 1,
    "l0_file_id": "venue=bybit/market=linear/channel=publicTrade/date=2026-01-02/BTCUSDT",
    "rec_no": 4,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -130,7 +130,7 @@
    "frame_no": 2,
    "l0_file_id": "venue=bybit/market=linear/channel=publicTrade/date=2026-01-02/BTCUSDT",
    "rec_no": 5,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -152,7 +152,7 @@
    "frame_no": 3,
    "l0_file_id": "venue=bybit/market=linear/channel=publicTrade/date=2026-01-02/BTCUSDT",
    "rec_no": 6,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -174,7 +174,7 @@
    "frame_no": 4,
    "l0_file_id": "venue=bybit/market=linear/channel=publicTrade/date=2026-01-02/BTCUSDT",
    "rec_no": 7,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   },
   {
    "venue": "bybit",
@@ -196,7 +196,7 @@
    "frame_no": 5,
    "l0_file_id": "venue=bybit/market=linear/channel=publicTrade/date=2026-01-02/BTCUSDT",
    "rec_no": 8,
-   "parser_ver": "bybit-1"
+   "parser_ver": "bybit-2"
   }
  ]
 }

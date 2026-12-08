@@ -1,6 +1,6 @@
 {
  "table": "fills",
- "contract_ver": 1,
+ "contract_ver": 2,
  "description": "One row per fill of an order the journal knows (contract 4.2).",
  "key": [
   "venue",

@@ -52,7 +52,10 @@
         },
         "contract_ver": {
           "type": "integer",
-          "const": 1
+          "enum": [
+            1,
+            2
+          ]
         },
         "layout": {
           "const": "by_symbol"
@@ -155,7 +158,10 @@
         },
         "contract_ver": {
           "type": "integer",
-          "const": 1
+          "enum": [
+            1,
+            2
+          ]
         },
         "layout": {
           "enum": [

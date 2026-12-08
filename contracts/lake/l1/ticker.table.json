@@ -1,6 +1,6 @@
 {
   "table": "ticker",
-  "contract_ver": 1,
+  "contract_ver": 2,
   "description": "One row per ticker message of every connection; a delta row holds only the fields the message carried (contract 3.4).",
   "key": [
     "venue",

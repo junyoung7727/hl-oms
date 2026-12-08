@@ -1,6 +1,6 @@
 {
  "table": "orders",
- "contract_ver": 1,
+ "contract_ver": 2,
  "description": "One row per order, written once from the creating journal record (contract 4.1).",
  "key": [
   "order_id"

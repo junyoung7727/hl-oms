@@ -1,6 +1,6 @@
 {
   "table": "instrument",
-  "contract_ver": 1,
+  "contract_ver": 2,
   "description": "One row per symbol in each instruments response (contract 3.6).",
   "key": [
     "venue",
