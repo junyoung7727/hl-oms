@@ -53,7 +53,7 @@ oms_unit = "oms-node.service"                     # 워처가 멈출 수 있는 
 | `mainnet_confirmed` | `false` | `mainnet`이면 `true`여야 함 |
 | `credentials_file` | 필수 | 절대 경로, `..` 없음, `data_dir` 밖 |
 | `sub_account_uid` | 필수 | 1 이상 |
-| `symbols` | 필수 | 1~50개, 각각 `A-Z`·`0-9` 1~32자, 중복 없음 |
+| `symbols` | 필수 | 1~200개(기호 수가 시작 시간을 정한다, 아래 "시작 확인과 거부"), 각각 `A-Z`·`0-9` 1~32자, 중복 없음 |
 | `ip_echo_url` | 필수 | `https://…`, 사용자·비밀번호 없음, 공백·제어 문자 없음 |
 | `data_dir` | 필수 | 절대 경로 |
 | `status_url` | 필수 | `http://127.0.0.1:<port>/api/status`, `http://[::1]:<port>/api/status`(포트 1~65535, 80 제외) |
@@ -188,6 +188,8 @@ $EDITOR /etc/hl-oms/watcher-telegram.json
 | 키(〃) | 〃 | `query-api: the API key has the Withdraw permission (Wallet); the watcher's key must not be able to withdraw` | 출금 권한이 없는 새 키를 만든다 |
 | 기호 | 기호마다 `GET /v5/market/instruments-info?category=linear&symbol=<s>` | `BTCPERP settles in USDC; the watcher's scope is linear/USDT` | `symbols`에서 USDT로 정산되지 않는 기호를 뺀다 |
 | 기호 | 〃 | `BTCUSDT is not in instruments-info for category linear; the watcher's scope is linear/USDT` | 기호 이름을 확인한다 |
+
+기호는 하나씩 묻고 요청 가드(10초에 60개)를 지나므로 시작 시간은 기호 수에 따라 는다: 200개면 요청이 202개라 답이 바로 와도 30초다(`start::a_start_of_200_symbols_asks_each_once_and_ends_30_s_later_at_the_guards_pace`). 그동안 하트비트가 없고 W5는 꺼져 있다(`watcher_w5_armed` 0): 하트비트 없이 30초가 넘으면 OMS가 감시 없음으로 일반 주문을 거절하고(런북 7.16), 60초 더 가면 걸린 일반 주문의 취소를 요청한다. 그래서 200개 설정의 워처를 거래 중에 다시 띄우면 일반 주문이 잠깐 막힌다.
 
 거부가 아닌 경우:
 
