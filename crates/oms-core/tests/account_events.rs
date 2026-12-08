@@ -85,9 +85,9 @@ fn adjusted(ledger: Ledger, instrument: &str) -> Event {
     }
 }
 
-/// Funding, all four venue position changes, an external fill and an
-/// adjustment of the unattributed ledger are facts of the shared account:
-/// they concern every strategy that may trade the instrument, and no other.
+/// Funding, all four venue position changes and an external fill are facts
+/// of the shared account: they concern every strategy that may trade the
+/// instrument, and no other.
 #[test]
 fn an_account_wide_event_concerns_the_strategies_of_its_instrument() {
     let h = H::configured(config_on_two_instruments());
@@ -96,7 +96,6 @@ fn an_account_wide_event_concerns_the_strategies_of_its_instrument() {
     kinds.push(|i| change(VenueChangeKind::Takeover, i));
     kinds.push(|i| change(VenueChangeKind::Delivery, i));
     kinds.push(|i| change(VenueChangeKind::Settle, i));
-    kinds.push(|i| adjusted(Ledger::Unattributed, i));
     for make in kinds {
         for (i, want) in [("X", vec!["a", "c"]), ("Y", vec!["b", "c"]), ("Z", vec![])] {
             let ev = make(i);
@@ -117,6 +116,79 @@ fn an_adjustment_of_a_strategy_ledger_concerns_only_that_strategy() {
         assert_eq!(ev.account_instrument(), Some(&iid(i)));
         assert_eq!(concerned(&h.core, &ev), ["a"], "{ev:?}");
     }
+}
+
+/// An adjustment of the unattributed ledger changes no strategy's book, so it
+/// concerns none: not one that may trade the instrument, nor one that holds a
+/// position on it.
+#[test]
+fn an_adjustment_of_the_unattributed_ledger_concerns_no_strategy() {
+    let mut h = H::ready_with(config_on_two_instruments());
+    h.long("a", "k1", "2");
+    for i in ["X", "Y"] {
+        let ev = adjusted(Ledger::Unattributed, i);
+        assert_eq!(ev.account_instrument(), Some(&iid(i)));
+        assert!(concerned(&h.core, &ev).is_empty(), "{ev:?}");
+    }
+}
+
+/// A strategy that adds the adjustments it is sent to its position has what
+/// the OMS has in its book. After a delivery the operator moves the change
+/// from the unattributed ledger to the strategy's, which takes one adjustment
+/// of each; after another change the next position answer settles the rest
+/// on the unattributed ledger by itself.
+#[test]
+fn the_adjustments_a_strategy_is_sent_add_up_to_its_book() {
+    let mut h = H::ready();
+    h.long("a", "k1", "2");
+    let mut own = h.book("a").pos;
+    let from = h.log.len();
+    let delivered = |h: &mut H, key: &str, qty: &str| {
+        h.advance(SEC);
+        let venue_ts = h.log.last().unwrap().at;
+        h.venue(VenueInput::PositionChange(VenuePositionChangeIn {
+            key: fkey(key),
+            kind: VenueChangeKind::Delivery,
+            instrument: iid("X"),
+            qty: sq(qty),
+            px: px("100"),
+            venue_ts,
+        }));
+    };
+    delivered(&mut h, "d1", "-2");
+    for (ledger, delta) in [
+        (Ledger::Strategy(sid("a")), "-2"),
+        (Ledger::Unattributed, "2"),
+    ] {
+        h.op(OperatorCmd::AdjustPosition {
+            instrument: iid("X"),
+            ledger,
+            delta: sq(delta),
+            note: "n".into(),
+        })
+        .unwrap();
+    }
+    delivered(&mut h, "d2", "-1");
+    h.advance(SEC);
+    let (session, queried_at) = (h.core.link.session, h.now);
+    h.advance(1);
+    h.venue(VenueInput::Positions {
+        session,
+        queried_at,
+        positions: vec![],
+    });
+    let mut reasons = Vec::new();
+    for ev in h.log[from..].iter().flat_map(|r| &r.events) {
+        if let Event::PositionAdjusted { delta, reason, .. } = ev {
+            reasons.push(*reason);
+            if h.core.account_event_concerns(ev, &sid("a")) {
+                own = own.checked_add(*delta).unwrap();
+            }
+        }
+    }
+    use AdjustReason::*;
+    assert_eq!(reasons, [Operator, Operator, SnapshotAfterVenueChange]);
+    assert_eq!((h.book("a").pos, own), (sq("0"), sq("0")));
 }
 
 /// A strategy that holds a book on an instrument still hears of it after

@@ -425,8 +425,9 @@ fn account_events_reach_a_strategy_that_asks_in_journal_order() {
 
 /// ADR-050. Account events are not replayed, as order events are not: after
 /// a disconnect or a restart the client subscribes, then asks `status`, whose
-/// books hold every record up to `durable_seq`; the messages that follow have
-/// higher numbers.
+/// books hold every record up to `durable_seq`. It drops a message at or
+/// below that number (a reply leaves before its record is sent to the
+/// subscribers, so the missed one may still come) and misses none above it.
 #[test]
 fn a_returning_account_subscriber_takes_what_it_missed_from_status() {
     let mut env = Env::started("account-resume");
@@ -456,8 +457,15 @@ fn a_returning_account_subscriber_takes_what_it_missed_from_status() {
 
         adjust(&mut admin, "a", "1");
         pos += 1;
-        let next = a.next_account_event().unwrap();
-        assert!(next.seq > durable, "the missed event came again: {next:?}");
+        let next = loop {
+            let m = a.next_account_event().unwrap();
+            if m.seq > durable {
+                break m;
+            }
+        };
+        let after = env.journal_records().into_iter().filter(|r| r.seq > durable);
+        let adjusted: Vec<u64> = after.filter(|r| r.events.iter().any(|e| e.name() == "position_adjusted")).map(|r| r.seq).collect();
+        assert_eq!([next.seq], adjusted[..], "the one after status: {next:?}");
         last_seen = next.seq;
     }
 }

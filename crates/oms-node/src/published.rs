@@ -453,10 +453,11 @@ mod tests {
         }
     }
 
-    fn adjusted(strategy: &str) -> Event {
+    /// An adjustment of the ledger of a strategy, or of the unattributed one.
+    fn adjusted(strategy: Option<&str>) -> Event {
         Event::PositionAdjusted {
             instrument: iid("X"),
-            ledger: Ledger::Strategy(sid(strategy)),
+            ledger: strategy.map_or(Ledger::Unattributed, |s| Ledger::Strategy(sid(s))),
             delta: SQty::parse("-1").unwrap(),
             note: "n".into(),
             reason: AdjustReason::Operator,
@@ -493,13 +494,20 @@ mod tests {
         r.record(vec![recheck(1)]); // 5: an order of a
         assert_eq!(r.record(vec![funding("f1", "X"), funding("f2", "Y")]), (4, 0)); // 6
         r.record(vec![delivery("d1", "Y")]); // 7
-        r.record(vec![adjusted("a")]); // 8
+        r.record(vec![adjusted(Some("a"))]); // 8
+        // No strategy's book changes: the admin connection alone.
+        assert_eq!(r.record(vec![adjusted(None)]), (1, 0)); // 9
         assert_eq!(drain(&mut a), ["6:$funding_booked", "8:$position_adjusted"]);
         assert_eq!(drain(&mut b), ["6:$funding_booked"]);
         assert_eq!(drain(&mut c), ["6:$funding_booked", "7:$venue_position_changed"]);
         assert_eq!(
             drain(&mut admin),
-            ["6:$funding_booked+funding_booked", "7:$venue_position_changed", "8:$position_adjusted"]
+            [
+                "6:$funding_booked+funding_booked",
+                "7:$venue_position_changed",
+                "8:$position_adjusted",
+                "9:$position_adjusted"
+            ]
         );
     }
 
@@ -532,7 +540,7 @@ mod tests {
         assert_eq!(r.p.add_topic(id, Topic::Orders), Some(false));
         r.record(vec![recheck(1)]); // 6
         r.record(vec![funding("f1", "X")]); // 7
-        r.record(vec![adjusted("a"), recheck(1)]); // 8
+        r.record(vec![adjusted(Some("a")), recheck(1)]); // 8
         r.record(vec![delivery("d1", "X")]); // 9
         r.record(vec![recheck(2)]); // 10: an order of b
         r.record(vec![recheck(1)]); // 11
@@ -556,7 +564,7 @@ mod tests {
         let mut r = rig();
         let (_, mut a) = r.p.subscribe(Some(sid("a")), Topic::Orders, 16);
         let (_, mut admin) = r.p.subscribe(None, Topic::Orders, 16);
-        assert_eq!(r.record(vec![funding("f1", "X"), adjusted("a"), delivery("d1", "X")]), (0, 0));
+        assert_eq!(r.record(vec![funding("f1", "X"), adjusted(Some("a")), delivery("d1", "X")]), (0, 0));
         r.record(vec![recheck(1)]);
         assert_eq!(drain(&mut a), ["6:order_recheck"]);
         assert_eq!(drain(&mut admin), ["6:order_recheck"]);

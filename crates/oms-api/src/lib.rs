@@ -215,10 +215,11 @@ pub struct EventMsg {
 /// takeover, delivery, settlement), `external_fill_booked` and
 /// `position_adjusted`.
 ///
-/// Amounts and quantities are the whole account's, not the strategy's share.
-/// Only a `position_adjusted` whose ledger is the strategy's own changes its
-/// book; the others are booked to the account and the unattributed ledger,
-/// and must not be added to the strategy's position.
+/// A strategy is sent a `position_adjusted` only of its own ledger, and only
+/// that changes its book. The other three carry the whole account's amount or
+/// quantity, not the strategy's share; they must not be added to its
+/// position. An admin connection without a strategy is sent the adjustments
+/// of every ledger.
 ///
 /// Nothing is replayed. After a reconnect: `hello`, `subscribe_account`,
 /// then `status`; its books hold every record up to `journal.durable_seq`,
