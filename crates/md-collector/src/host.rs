@@ -1,7 +1,8 @@
-//! The collector's own memory and CPU, and the host's (ADR-047): read from
-//! `/proc` and the collector's cgroup v2 every slow period and pushed with
-//! the other metrics. No node_exporter. A read that fails omits its samples
-//! (as `lake_disk_free_bytes` before the first free-space reading); it never
+//! The collector's own memory and CPU, and the host's (ADR-047), with the
+//! host's stall time and OOM kills (ADR-049): read from `/proc` and the
+//! collector's cgroup v2 every slow period and pushed with the other
+//! metrics. No node_exporter. A read that fails omits its samples (as
+//! `lake_disk_free_bytes` before the first free-space reading); it never
 //! stops collection.
 
 use obs_push::Sample;
@@ -116,6 +117,33 @@ pub fn cpu_modes(text: &str) -> Vec<(&'static str, u64)> {
         .collect()
 }
 
+/// The `total=` of the `some` and `full` lines of `/proc/pressure/<resource>`
+/// (PSI), in microseconds since boot. A line that is missing or has no
+/// readable total is left out.
+pub fn pressure(text: &str) -> Vec<(&'static str, u64)> {
+    ["some", "full"]
+        .into_iter()
+        .filter_map(|kind| {
+            let total = text.lines().find_map(|l| {
+                let mut f = l.split_whitespace();
+                (f.next()? == kind)
+                    .then(|| f.find_map(|x| x.strip_prefix("total=")))
+                    .flatten()
+            })?;
+            Some((kind, total.parse().ok()?))
+        })
+        .collect()
+}
+
+/// `oom_kill` of `/proc/vmstat`: every process the kernel's OOM killer ended
+/// since boot, also at a unit's own `MemoryMax`.
+pub fn oom_kills(text: &str) -> Option<u64> {
+    text.lines().find_map(|l| {
+        let mut f = l.split_whitespace();
+        (f.next()? == "oom_kill").then(|| f.next()?.parse().ok())?
+    })
+}
+
 /// Every sample of one slow period: the collector's with label `venue`, the
 /// host's with label `host` (one series per host, as `node_clock_offset_ms`).
 pub fn samples(files: &dyn ProcFiles, venue: &str, host: &str, ts_ms: i64) -> Vec<Sample> {
@@ -180,6 +208,22 @@ pub fn samples(files: &dyn ProcFiles, venue: &str, host: &str, ts_ms: i64) -> Ve
                 ));
             }
         }
+    }
+    for resource in ["cpu", "memory", "io"] {
+        let Some(text) = files.read(&format!("/proc/pressure/{resource}")) else {
+            continue;
+        };
+        for (kind, us) in pressure(&text) {
+            out.push(sample(
+                "host_pressure_stall_seconds_total",
+                &[("host", host), ("resource", resource), ("kind", kind)],
+                us as f64 / 1e6,
+                ts_ms,
+            ));
+        }
+    }
+    if let Some(n) = files.read("/proc/vmstat").as_deref().and_then(oom_kills) {
+        out.push(sample("host_oom_kills_total", &h, n as f64, ts_ms));
     }
     out
 }
