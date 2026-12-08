@@ -1,9 +1,9 @@
 # 검증 주장과 결과
 
 > 자동 생성 문서다. 고치려면 `registry/*.toml`을 고치고 `cargo run -p xtask -- docs`를 실행한다.
-> 소스 다이제스트 `376b9bb8652dfa6e`, 검증 결과의 다이제스트 `7f76e9bbc5ac8483`.
+> 소스 다이제스트 `ef6a482202d7a22d`, 검증 결과의 다이제스트 `7f76e9bbc5ac8483`.
 
-주장 138건: 통과 0, 실패 0, 미실행 138. 결과는 현재 소스(다이제스트 `376b9bb8652dfa6e`)에서 돌린 것만 센다. 다른 소스의 결과는 미실행으로 센다.
+주장 139건: 통과 0, 실패 0, 미실행 139. 결과는 현재 소스(다이제스트 `ef6a482202d7a22d`)에서 돌린 것만 센다. 다른 소스의 결과는 미실행으로 센다.
 
 | ID | 주장 | 수준 | 상태 | 재현 |
 |---|---|---|---|---|
@@ -58,6 +58,7 @@
 | V-COMMIT-5 | 실제 디스크에 둔 저널로 강제 종료를 60회 반복해도 V-COMMIT-2의 성질이 유지된다 | 프로세스 | 미실행 | `cargo run --release -p xtask -- verify --extended <실제 디스크의 디렉터리>` |
 | V-BOOT-2 | 저널이 여러 세그먼트에 걸쳐 있어도 강제 종료 뒤 스냅샷과 저널로 같은 상태로 돌아오고, `verify --re-decide`는 입력과 맞지 않는 기록을 잡아내며, 종료 중의 저널 실패는 정상 종료로 보고되지 않는다 | 프로세스 | 미실행 | `cargo test -p oms-node --test review_node` |
 | V-API-3 | 거래 소켓의 연결이 아무리 많아도 운영 소켓은 열리고, 끊긴 구독자는 연결 자리를 돌려주며, 한 연결은 구독을 하나만 가진다 | 프로세스 | 미실행 | `cargo test -p oms-node --test review_node` |
+| V-API-4 | subscribe_account를 보낸 연결은 자기 전략에 관련된 계좌 사건(펀딩, 거래소 포지션 변경, 외부 체결, 포지션 조정)을 받는다. 한 전략 장부의 조정은 그 전략만, 나머지는 그 종목에 한도나 장부가 있는 전략만 받고, 전략 없는 운영 소켓 연결은 전부 받는다. 주문 구독과 함께 쓰면 두 가지가 저널 순서로 온다. 느린 구독자는 끊고, 다시 보내지 않으며, 다시 붙은 연결의 status는 놓친 조정을 장부에 담고 그 뒤의 메시지는 status의 내구 순번보다 크다. subscribe만 보낸 연결은 계좌 사건을 받지 않는다 | 프로세스 | 미실행 | `cargo test -p oms-node --lib published && cargo test -p oms-node --test e2e account` |
 | V-DASH-1 | 대시보드의 문서 열람 경로는 docs/, crates/, registry/ 아래의 .md, .rs, .toml만 읽는다 | 단위 | 미실행 | `cargo test -p oms-node --lib http` |
 | V-PERF-4 | 커밋 스레드 구성과 인라인 구성을 같은 조건에서 잰 결과가 보관돼 있다(ADR-012의 비교) | 측정 | 미실행 | `xtask perf --label nvme-compare-thread --rates 200,2000,8000 --seconds 10  /  같은 명령에 --inline --label nvme-compare-inline` |
 | V-PERF-5 | 저장 장치의 동기 쓰기 시간과 코어의 판단 시간을 잰 결과가 보관돼 있다 | 측정 | 미실행 | `xtask fsync-probe --dir <디렉터리> --label nvme  /  xtask core-bench` |
@@ -1233,6 +1234,37 @@
 | `e2e/idle_trading_connections_do_not_lock_the_operator_out` | 미실행 | result of another source, not counted (last result: passed) |
 | `e2e/a_departed_subscriber_gives_its_connection_slot_back` | 미실행 | result of another source, not counted (last result: passed) |
 | `e2e/one_connection_cannot_register_thousands_of_subscriptions` | 미실행 | result of another source, not counted (last result: passed) |
+
+## V-API-4 — subscribe_account를 보낸 연결은 자기 전략에 관련된 계좌 사건(펀딩, 거래소 포지션 변경, 외부 체결, 포지션 조정)을 받는다. 한 전략 장부의 조정은 그 전략만, 나머지는 그 종목에 한도나 장부가 있는 전략만 받고, 전략 없는 운영 소켓 연결은 전부 받는다. 주문 구독과 함께 쓰면 두 가지가 저널 순서로 온다. 느린 구독자는 끊고, 다시 보내지 않으며, 다시 붙은 연결의 status는 놓친 조정을 장부에 담고 그 뒤의 메시지는 status의 내구 순번보다 크다. subscribe만 보낸 연결은 계좌 사건을 받지 않는다
+
+- 상태: **미실행**
+- 왜 중요한가: 모르면 전략이 상장폐지 정산이나 운영자의 장부 조정 뒤에도 옛 포지션으로 주문을 계산한다
+- 수준: 프로세스
+- 전제와 범위: 코어 시험 4개(종목 둘, 전략 셋), 프로토콜 예 1개, 구독 전달 시험 6개, 노드 프로세스 시험 3개(운영자 조정, 외부 체결, 끊김과 재시작, Bybit 개인 스트림의 펀딩과 인도)
+- 실제 구성요소: oms-core의 판정 함수, oms-api 타입, oms-node의 구독 전달과 프로세스·소켓·저널
+- 모의·시뮬레이션: 거래소(가상 거래소, loopback 가짜 Bybit)
+- 주입한 장애: 구독자 버퍼 넘침, 떠난 구독자, 연결 끊김, 노드 재시작, 같은 실행 행의 재전달
+- 판정 기준과 근거: 받은 메시지의 순번·종류·이벤트 이름 목록과 저널 기록의 같음, 전달·끊김 수, status의 장부와 내구 순번
+- 재현: `cargo test -p oms-node --lib published && cargo test -p oms-node --test e2e account`
+- 뒷받침하는 것: C-API, ADR-050
+- 확인하지 않은 범위: 실제 Bybit의 펀딩·인도 행(모양을 확인하지 못했다, ADR-023). 프로세스 수준의 느린 구독자(전달 시험만). 끊긴 동안의 펀딩은 다시 받을 길이 없다
+
+| 시험 | 결과 | 비고 |
+|---|---|---|
+| `core/an_account_wide_event_concerns_the_strategies_of_its_instrument` | 미실행 |  |
+| `core/an_adjustment_of_a_strategy_ledger_concerns_only_that_strategy` | 미실행 |  |
+| `core/a_strategy_with_a_book_on_the_instrument_is_concerned_without_a_limit` | 미실행 |  |
+| `core/other_events_are_not_account_events` | 미실행 |  |
+| `api/tests::wire_examples_of_the_account_subscription` | 미실행 |  |
+| `node-unit/published::tests::an_account_subscriber_gets_the_account_events_that_concern_it` | 미실행 |  |
+| `node-unit/published::tests::an_account_message_is_the_journal_record` | 미실행 |  |
+| `node-unit/published::tests::order_and_account_events_of_one_subscription_come_in_journal_order` | 미실행 |  |
+| `node-unit/published::tests::an_order_subscriber_gets_no_account_event` | 미실행 |  |
+| `node-unit/published::tests::an_account_subscriber_that_is_too_slow_is_dropped` | 미실행 |  |
+| `node-unit/published::tests::an_account_subscriber_that_left_is_not_counted_as_dropped` | 미실행 |  |
+| `e2e/account_events_reach_a_strategy_that_asks_in_journal_order` | 미실행 |  |
+| `e2e/a_returning_account_subscriber_takes_what_it_missed_from_status` | 미실행 |  |
+| `pipeline/a_funding_payment_and_a_delivery_reach_an_account_subscriber` | 미실행 |  |
 
 ## V-DASH-1 — 대시보드의 문서 열람 경로는 docs/, crates/, registry/ 아래의 .md, .rs, .toml만 읽는다
 

@@ -469,3 +469,13 @@ alternatives = ["식을 count()로 묶고 알림 문구의 query가 평가 때 �
 chosen = "count(increase(vmalert_iteration_missed_total[10m]) > 0)(P2, for 없음, R7 고정). 수집기가 slow_ms마다 host_pressure_stall_seconds_total{host,resource,kind}(/proc/pressure의 total=)와 host_oom_kills_total{host}(/proc/vmstat의 oom_kill)를 올림. summary 끝의 원인 줄: 메모리 full·디스크 full·CPU some의 max_over_time(increase([10m])[10m:10s]) 중 가장 큰 것이 5초 이상이면 메모리 부족·디스크가 느림·CPU 부족, 셋 다 아래이고 표본이 2분 안이면 이 PC는 멈추지 않았다, 아니면 원인 정보 없음; 남은 메모리·스왑 최저(20분), 강제 종료 수. 배치 검사 R1·R3·R4·R9가 문구 속 query 글자도 검사(글자가 아닌 인자는 R4). D3 패널 '이 PC가 무엇 때문에 멈췄나'"
 gives_up = "어느 그룹이 놓쳤는지는 문자에 없음; CPU some은 평소에도 10분에 평균 61초라 짧은 멈춤의 원인이 CPU 부족으로 적힐 수 있음(U-28); 질의가 실패한 평가의 문구는 오류 글; 수집기가 죽으면 원인 모름; 5초는 판단(모델 아님)"
 revisit = "원인 낱말이 실제와 다른 문자가 왔을 때, vmalert나 커널의 판을 올릴 때(A-32), node_exporter를 들일 때"
+
+[[adr]]
+id = "ADR-050"
+title = "전략의 계좌 사건 구독"
+file = "docs/adr/ADR-050-account-event-subscription.md"
+problem = "거래 소켓의 subscribe는 주문에 딸린 이벤트만 보내서, 전략은 펀딩, 상장폐지 정산, ADL, 외부 체결, 운영자의 장부 조정을 모른다"
+alternatives = ["새 요청 subscribe_account와 새 메시지, 연결의 구독 하나에 주제를 더함", "subscribe가 계좌 사건도 보냄", "전략이 1분마다 status를 물음", "주문 구독과 다른 채널"]
+chosen = "subscribe_account. 계좌 사건 넷(funding_booked, venue_position_changed, external_fill_booked, position_adjusted)을 {seq, at, account}로 보낸다. 한 전략 장부의 조정은 그 전략만, 나머지는 그 종목에 한도나 장부가 있는 전략, 전략 없는 운영 소켓 연결은 전부. 주문 이벤트와 채널 하나를 써서 저널 순서, 느리면 끊고 재전송은 없다(status의 내구 순번과 장부로 맞춘다). 저널의 모양은 그대로"
+gives_up = "놓친 계좌 사건의 재전송(끊긴 동안의 펀딩은 소켓으로 알 수 없다); 펀딩과 변경 수량은 계좌 전체의 값이라 같은 종목의 전략끼리 몫이 섞여 보인다"
+revisit = "펀딩이나 포지션 변경을 전략에 나눠 귀속할 때, 전략이 놓친 펀딩을 소켓으로 알아야 할 때, 계좌의 현금이나 포지션을 바꾸는 새 이벤트를 더할 때"

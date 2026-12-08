@@ -150,11 +150,11 @@ claims = ["V-API-1", "V-CANCEL-1"]
 [[contract]]
 id = "C-API"
 title = "로컬 API"
-summary = "프로토콜, 권한, 입력 검증, 연결별 상한"
+summary = "프로토콜, 권한, 입력 검증, 연결별 상한, 주문 이벤트와 계좌 사건의 구독"
 events = []
-adr = ["ADR-015"]
-code = ["crates/oms-api/src/lib.rs", "crates/oms-node/src/server.rs"]
-claims = ["V-API-1", "V-API-2", "V-API-3", "V-DASH-1"]
+adr = ["ADR-015", "ADR-050"]
+code = ["crates/oms-api/src/lib.rs", "crates/oms-node/src/server.rs", "crates/oms-node/src/published.rs"]
+claims = ["V-API-1", "V-API-2", "V-API-3", "V-API-4", "V-DASH-1"]
 
 [[contract]]
 id = "C-GW"
