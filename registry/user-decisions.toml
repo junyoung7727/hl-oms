@@ -242,3 +242,12 @@ recommendation = "기본값: grafana.ini [metrics] enabled = false(G2), Grafana�
 alternatives = ["/metrics에 basic auth(암호 파일)를 두고 Tailscale 주소를 설치본에서만 바꾸는 긁기 작업(U8 예외)", "수집기가 grafana.service의 cgroup memory.current도 읽어 올림(수집기가 다른 단위를 읽음)", "Grafana의 MemoryMax를 올림(범위 밖)"]
 impact = "결정 전까지 Grafana가 상한에 닿아 강제 종료되면 화면만 끊기고(알림은 vmalert·Alertmanager가 그대로) 미리 보이지 않는다"
 defer_until = "Grafana가 상한에 걸려 끝나는 일이 생기기 전"
+
+[[decision]]
+id = "U-28"
+title = "VmalertIterationMissed의 원인에서 CPU를 언제 적나"
+why = "원인은 메모리 full·디스크 full·CPU some 중 가장 큰 것이고 문턱값은 셋 다 5초다(ADR-049). CPU some은 작업 하나만 기다려도 늘어 이 PC에서 평소에도 10분에 평균 61초다(2026-12-08, 부팅 뒤 20일 평균). 메모리나 디스크 때문에 60초보다 짧게 멈추면 문자가 CPU 부족이라고 적을 수 있고, 이 PC는 멈추지 않았다는 말은 거의 나오지 않는다"
+recommendation = "기본값: 스펙대로 셋을 같은 문턱값으로 견준다. 문자에 세 초가 모두 있고 §4.2가 CPU보다 메모리·디스크를 먼저 보라고 적는다"
+alternatives = ["CPU는 메모리와 디스크가 모두 5초 아래일 때만 원인으로 적음", "CPU의 문턱값만 올림(예: 10분에 300초)"]
+impact = "결정 전까지 짧은 멈춤의 첫 낱말이 틀릴 수 있다. 알림이 울리는 조건과 나머지 숫자는 그대로다"
+defer_until = "첫 낱말이 실제와 다른 문자가 왔을 때"

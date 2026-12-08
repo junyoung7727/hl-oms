@@ -459,3 +459,13 @@ alternatives = ["남은 레코드와 아직 적용하지 않은 시간 시작이
 chosen = "레코드마다 시간 h < min(남은 레코드의 가장 이른 hour_of(recv_ns), 아직 적용하지 않은 다음 시간 시작의 시간)이면 완성: 정렬해 그 파일(시간 파일, 작은 채널은 날짜 파일에 시간 순서로)에 넣고 버린다. 남은 레코드의 시간은 Pass1::later_hours(파일마다 접미 최솟값의 계단, LaterHours). 호가·체결·시세 모두; 체결은 ID를 끝까지 두고, 쓴 행은 recv_ns가 더 큰 나중 레코드에 밀리지 않으며, 버린 행의 연결 쌍은 끝에서 센다. 이미 쓴 시간에 행이 오면 BuildError::Defect. --threads > 1이면 토픽은 같은 (market, channel)의 앞 토픽이 그 파일에 더 쓸 것이 없을 때만 쓰고(시간 파일은 앞 토픽이 그 시간을 넘김, 날짜 파일은 앞 토픽이 끝남), 차례가 아닌 완성 시간이 둘을 넘으면 기다린다. 바이트·확정 기록·지표는 옛 코드와 같음(골든 해시). Built::max_rows_held, 시험 전용 MD_ARCHIVER_TEST_HOLD_DATE"
 gives_up = "체결 ID 표(ID마다 약 100 B, D−1과 D)와 가장 바쁜 시간의 행은 여전히 날과 함께 커짐; (market, channel)마다 시간 파일 24개의 행 그룹 버퍼(각 16 MiB 아래)는 그대로; --threads > 1에서 뒤 토픽이 기다릴 수 있음; 두 시간과 1/6은 판단(모델 아님)"
 revisit = "봉인이나 레이크 계약이 날짜 파일 안의 순서를 바꿀 때, 정렬 키가 recv_ns로 시작하지 않거나 행의 시간이 recv_ns가 아닌 것으로 정해질 때, 체결 ID 표가 상한의 큰 몫이 될 때, --threads > 1을 운영에 쓸 때"
+
+[[adr]]
+id = "ADR-049"
+title = "규칙 평가를 놓친 알림은 하나이고, 이 PC가 멈춘 원인을 함께 적는다"
+file = "docs/adr/ADR-049-stall-cause-in-the-alert.md"
+problem = "2026-12-08 이 PC의 메모리와 스왑이 다 차 두 번 2~3분씩 멈췄을 때 VmalertIterationMissed가 규칙 그룹마다 하나씩 울려 Telegram에 같은 줄 여섯이 왔고, 왜 멈췄는지(메모리)는 문자에 없었다"
+alternatives = ["식을 count()로 묶고 알림 문구의 query가 평가 때 원인을 물음", "원인마다 알림 하나", "Alertmanager 문자 틀이 같은 줄을 합침", "원인의 창을 지난 10분으로"]
+chosen = "count(increase(vmalert_iteration_missed_total[10m]) > 0)(P2, for 없음, R7 고정). 수집기가 slow_ms마다 host_pressure_stall_seconds_total{host,resource,kind}(/proc/pressure의 total=)와 host_oom_kills_total{host}(/proc/vmstat의 oom_kill)를 올림. summary 끝의 원인 줄: 메모리 full·디스크 full·CPU some의 max_over_time(increase([10m])[10m:10s]) 중 가장 큰 것이 5초 이상이면 메모리 부족·디스크가 느림·CPU 부족, 셋 다 아래이고 표본이 2분 안이면 이 PC는 멈추지 않았다, 아니면 원인 정보 없음; 남은 메모리·스왑 최저(20분), 강제 종료 수. 배치 검사 R1·R3·R4·R9가 문구 속 query 글자도 검사(글자가 아닌 인자는 R4). D3 패널 '이 PC가 무엇 때문에 멈췄나'"
+gives_up = "어느 그룹이 놓쳤는지는 문자에 없음; CPU some은 평소에도 10분에 평균 61초라 짧은 멈춤의 원인이 CPU 부족으로 적힐 수 있음(U-28); 질의가 실패한 평가의 문구는 오류 글; 수집기가 죽으면 원인 모름; 5초는 판단(모델 아님)"
+revisit = "원인 낱말이 실제와 다른 문자가 왔을 때, vmalert나 커널의 판을 올릴 때(A-32), node_exporter를 들일 때"
