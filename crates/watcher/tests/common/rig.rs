@@ -32,18 +32,23 @@ pub const INSTANCE: u64 = 7;
 pub type Beat = (u64, Vec<(Check, Option<u64>)>);
 
 pub fn config() -> Config {
-    Config::from_toml(
+    config_of(&["BTCUSDT"])
+}
+
+/// The config of `symbols`.
+pub fn config_of(symbols: &[&str]) -> Config {
+    Config::from_toml(&format!(
         r#"name = "w"
 network = "testnet"
 credentials_file = "/nonexistent-watcher-engine/creds.toml"
 sub_account_uid = 1
-symbols = ["BTCUSDT"]
+symbols = {symbols:?}
 ip_echo_url = "https://ip.example/"
 data_dir = "/nonexistent-watcher-engine/data"
 status_url = "http://127.0.0.1:8188/api/status"
 host = "h"
-"#,
-    )
+"#
+    ))
     .unwrap()
 }
 

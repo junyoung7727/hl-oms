@@ -15,7 +15,9 @@ use serde_json::{Value, json};
 use watcher::clock::{Clock, ManualClock};
 use watcher::config::Config;
 use watcher::metrics::Metrics;
-use watcher::rest::{Client, ClientConfig, Credentials, IP_BAN_PAUSE_MS, OWN_RULE_CODE, RestError};
+use watcher::rest::{
+    Client, ClientConfig, Credentials, Guard, IP_BAN_PAUSE_MS, OWN_RULE_CODE, RestError,
+};
 use watcher::start::{
     DAYS_LEFT, INSTRUMENTS, IpCheck, PUBLIC_IP_OK, QUERY_API, RETRY_MS, Request, Start, Step,
     apply, send,
@@ -484,6 +486,49 @@ async fn a_traded_symbol_that_does_not_settle_in_usdt_refuses_the_start() {
         asks_nothing(&mut s.start, &[T0 + RETRY_MS, T0 + 600_000], coin);
         assert!(s.start.ip_check().is_none(), "{coin}");
     }
+}
+
+/// The largest config (200 symbols) through the real request guard, each
+/// answer at once (the fastest a start can be): 202 requests, 60 in any
+/// 10 s, so the start ends 30 s after it began.
+#[test]
+fn a_start_of_200_symbols_asks_each_once_and_ends_30_s_later_at_the_guards_pace() {
+    let names: Vec<String> = (0..200).map(|i| format!("S{i}USDT")).collect();
+    let symbols: Vec<&str> = names.iter().map(String::as_str).collect();
+    let mut s = start_of(&symbols);
+    let mut guard = Guard::default();
+    let mut now = T0;
+    let mut sent: Vec<(u64, Request)> = Vec::new();
+    let end = loop {
+        assert!(sent.len() < 250, "the start does not end");
+        let req = s.start.poll(now).expect("a request");
+        if let Err(at) = guard.admit(now) {
+            now = at;
+            guard.admit(now).unwrap();
+        }
+        let a = match &req {
+            Request::Echo => json!(IP),
+            Request::Venue { params, .. } => match params.iter().find(|p| p.0 == "symbol") {
+                Some((_, symbol)) => instrument(symbol, "USDT"),
+                None => good_key(),
+            },
+        };
+        sent.push((now, req));
+        match s.start.on_answer(now, Ok(a)) {
+            Step::Next => {}
+            end => break end,
+        }
+    };
+    assert_eq!(end, Step::Done);
+    let want: Vec<Request> = [query_api(), Request::Echo]
+        .into_iter()
+        .chain(symbols.iter().map(|x| instruments(x)))
+        .collect();
+    assert_eq!(sent.iter().map(|x| x.1.clone()).collect::<Vec<_>>(), want);
+    let at = |ms: u64| sent.iter().filter(|x| x.0 == T0 + ms).count();
+    assert_eq!([at(0), at(10_000), at(20_000), at(30_000)], [60, 60, 60, 22]);
+    assert!(s.start.ip_check().is_some());
+    assert!(lines(&s.lines).is_empty(), "{:?}", lines(&s.lines));
 }
 
 /// Gives a retried answer at `at` to the request in flight: one line, a

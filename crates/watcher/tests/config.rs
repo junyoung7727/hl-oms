@@ -198,7 +198,7 @@ fn the_config_is_validated_and_mainnet_needs_confirmation() {
     refused(&set("sub_account_uid", Some("-1")), "sub_account_uid");
     assert_eq!(ok(&set("sub_account_uid", Some("1"))).sub_account_uid, 1);
 
-    // symbols: 1–50 names, each 1–32 of [A-Z0-9], none twice.
+    // symbols: 1–200 names, each 1–32 of [A-Z0-9], none twice.
     refused(&set("symbols", Some("[]")), "symbols");
     let names = |n: usize| {
         (0..n)
@@ -207,14 +207,14 @@ fn the_config_is_validated_and_mainnet_needs_confirmation() {
             .join(", ")
     };
     assert_eq!(
-        ok(&set("symbols", Some(&format!("[{}]", names(50)))))
+        ok(&set("symbols", Some(&format!("[{}]", names(200)))))
             .symbols
             .len(),
-        50
+        200
     );
     refused(
-        &set("symbols", Some(&format!("[{}]", names(51)))),
-        "symbols",
+        &set("symbols", Some(&format!("[{}]", names(201)))),
+        "symbols must list 1 to 200 names",
     );
     assert_eq!(
         ok(&set("symbols", Some(&format!("[\"{}\"]", "A".repeat(32))))).symbols[0].len(),
