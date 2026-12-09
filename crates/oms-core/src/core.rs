@@ -166,6 +166,23 @@ impl Core {
             .unwrap_or_default()
     }
 
+    /// Whether `ev` is an account event that concerns strategy `s` (ADR-050):
+    /// an adjustment of the strategy's own ledger, or funding, a venue
+    /// position change or an external fill on an instrument the strategy may
+    /// trade or has a book on. An adjustment of another strategy's ledger or
+    /// of the unattributed one never does, so a strategy may add every
+    /// adjustment it is sent to its position.
+    pub fn account_event_concerns(&self, ev: &Event, s: &StrategyId) -> bool {
+        let Some(i) = ev.account_instrument() else {
+            return false;
+        };
+        if let Event::PositionAdjusted { ledger, .. } = ev {
+            return matches!(ledger, Ledger::Strategy(owner) if owner == s);
+        }
+        self.config.strategies.get(s).is_some_and(|c| c.limits.contains_key(i))
+            || self.strategy_books.get(s).is_some_and(|m| m.contains_key(i))
+    }
+
     pub fn strategy_open_orders(&self, s: &StrategyId) -> u32 {
         self.strategy_books
             .get(s)

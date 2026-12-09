@@ -457,6 +457,19 @@ impl Event {
         }
     }
 
+    /// The instrument of an account event (ADR-050): an event that moves the
+    /// shared account's cash or position without being about an order of a
+    /// strategy. Which strategies it concerns is `Core::account_event_concerns`.
+    pub fn account_instrument(&self) -> Option<&InstrumentId> {
+        match self {
+            Event::FundingBooked { funding } => Some(&funding.instrument),
+            Event::VenuePositionChanged { change } => Some(&change.instrument),
+            Event::ExternalFillBooked { fill } => Some(&fill.instrument),
+            Event::PositionAdjusted { instrument, .. } => Some(instrument),
+            _ => None,
+        }
+    }
+
     /// Short stable name, used by tools and the dashboard to link an event to
     /// its contract.
     pub fn name(&self) -> &'static str {

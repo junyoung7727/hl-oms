@@ -38,6 +38,10 @@ _Avoid_: snapshot id, book ref
 An execution the venue reports in the same stream as fills that is not a fill of an order of ours: a funding payment (cash only), a venue position change (auto-deleveraging, takeover of a liquidated position, delivery, settlement) or an execution the gateway could not classify. A trade of someone else's order is not one: it is an external fill (ADR-023).
 _Avoid_: system trade, non-trade fill
 
+**Account event** (계좌 사건):
+A journal event that moves the account's cash or position without being about an order of a strategy: a funding payment, a venue position change, an external fill or a position adjustment. A strategy receives those that concern it after `subscribe_account` (ADR-050).
+_Avoid_: account update, balance event
+
 **Wire id form** (고객 주문번호 형식):
 How a gateway writes the client order id (`instance_id` with `order_id`) for its venue: `Hex128` (`0x` + 32 hex, Hyperliquid and the simulated venue) or `Base32Pair` (27 characters, Bybit `orderLinkId`). Each gateway declares one as `WIRE_ID`; decoding accepts only that exact form (ADR-022).
 _Avoid_: cloid (Hyperliquid's word for one form), link id

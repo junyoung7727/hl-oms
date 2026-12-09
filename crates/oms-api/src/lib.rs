@@ -5,7 +5,8 @@
 //! [`Request`]s and receives [`ServerMsg`]s. Each request carries an `id` that
 //! the matching response repeats; responses to different requests on one
 //! connection may arrive in any order. Unsolicited [`ServerMsg::Event`]s
-//! arrive after `subscribe`.
+//! arrive after `subscribe`, [`ServerMsg::Account`]s after
+//! `subscribe_account`.
 //!
 //! Two sockets exist, and a third with the monitoring gate. The trading
 //! socket accepts the strategy operations. The admin socket additionally
@@ -79,6 +80,11 @@ pub enum Op {
     Status,
     /// Start receiving order events for this strategy.
     Subscribe,
+    /// Start receiving the account events that concern this strategy
+    /// ([`AccountMsg`], ADR-050; every account event on an admin connection
+    /// without a strategy). Independent of `subscribe`; with both, the
+    /// messages of the two arrive in journal order.
+    SubscribeAccount,
 
     // ---- admin socket only ------------------------------------------------
     Halt {
@@ -156,6 +162,7 @@ pub enum Op {
 pub enum ServerMsg {
     Response(Response),
     Event(EventMsg),
+    Account(AccountMsg),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -201,6 +208,29 @@ pub struct EventMsg {
     pub at: Ts,
     pub order_id: OrderId,
     pub events: Vec<Event>,
+}
+
+/// The account events of one durable journal record that concern the
+/// subscriber (ADR-050): `funding_booked`, `venue_position_changed` (ADL,
+/// takeover, delivery, settlement), `external_fill_booked` and
+/// `position_adjusted`.
+///
+/// A strategy is sent a `position_adjusted` only of its own ledger, and only
+/// that changes its book. The other three carry the whole account's amount or
+/// quantity, not the strategy's share; they must not be added to its
+/// position. An admin connection without a strategy is sent the adjustments
+/// of every ledger.
+///
+/// Nothing is replayed. After a reconnect: `hello`, `subscribe_account`,
+/// then `status`; its books hold every record up to `journal.durable_seq`,
+/// so a message with `seq` at or below that is dropped.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AccountMsg {
+    /// Journal sequence of the record. The order events of the same record
+    /// carry the same number.
+    pub seq: u64,
+    pub at: Ts,
+    pub account: Vec<Event>,
 }
 
 impl Response {
@@ -313,6 +343,28 @@ mod tests {
         ] {
             assert!(serde_json::from_str::<Request>(bad).is_err(), "{bad}");
         }
+    }
+
+    /// ADR-050. The account subscription's request and message; an order
+    /// event line and a response still read as before, and each of the three
+    /// server lines reads as its own kind.
+    #[test]
+    fn wire_examples_of_the_account_subscription() {
+        let r: Request = serde_json::from_str(r#"{"id":4,"op":"subscribe_account"}"#).unwrap();
+        assert_eq!((r.id, r.op), (4, Op::SubscribeAccount));
+
+        let line = r#"{"seq":12,"at":1700000000000000,"account":[{"funding_booked":{"funding":{"key":"BTCUSDT:f1","instrument":"BTCUSDT","amount":"0.25","rate":"0.0001","venue_ts":1700000000000000}}}]}"#;
+        let ServerMsg::Account(m) = serde_json::from_str(line).unwrap() else {
+            panic!("not read as an account message")
+        };
+        assert_eq!((m.seq, m.at, m.account.len()), (12, 1_700_000_000_000_000, 1));
+        assert_eq!(m.account[0].name(), "funding_booked");
+        assert_eq!(serde_json::to_string(&ServerMsg::Account(m)).unwrap(), line);
+
+        let order = r#"{"seq":13,"at":1,"order_id":3,"events":[{"order_recheck":{"order_id":3}}]}"#;
+        assert!(matches!(serde_json::from_str(order).unwrap(), ServerMsg::Event(EventMsg { seq: 13, .. })));
+        let resp = r#"{"id":7,"ok":true,"result":"subscribed"}"#;
+        assert!(matches!(serde_json::from_str(resp).unwrap(), ServerMsg::Response(Response { id: 7, .. })));
     }
 
     /// U13c. A new order may carry the order book state it was decided on;

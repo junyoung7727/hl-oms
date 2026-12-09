@@ -37,6 +37,10 @@ pub struct Client {
     writer: UnixStream,
     next_id: u64,
     pub events: VecDeque<EventMsg>,
+    /// Account messages that arrived while waiting for something else. Their
+    /// place among `events` is given by `seq`; `read_msg` alone keeps the
+    /// order of arrival.
+    pub account_events: VecDeque<AccountMsg>,
 }
 
 impl Client {
@@ -49,6 +53,7 @@ impl Client {
             writer,
             next_id: 1,
             events: VecDeque::new(),
+            account_events: VecDeque::new(),
         };
         let strategy = match strategy {
             Some(s) => Some(StrategyId::new(s).map_err(|e| ClientError::Protocol(e.to_string()))?),
@@ -92,6 +97,7 @@ impl Client {
             match self.read_msg()? {
                 ServerMsg::Response(r) => return Ok(r),
                 ServerMsg::Event(e) => self.events.push_back(e),
+                ServerMsg::Account(a) => self.account_events.push_back(a),
             }
         }
     }
@@ -142,8 +148,25 @@ impl Client {
             return Ok(e);
         }
         loop {
-            if let ServerMsg::Event(e) = self.read_msg()? {
-                return Ok(e);
+            match self.read_msg()? {
+                ServerMsg::Event(e) => return Ok(e),
+                ServerMsg::Account(a) => self.account_events.push_back(a),
+                ServerMsg::Response(_) => {}
+            }
+        }
+    }
+
+    /// Waits for the next message of `subscribe_account`, up to the read
+    /// timeout.
+    pub fn next_account_event(&mut self) -> Result<AccountMsg, ClientError> {
+        if let Some(a) = self.account_events.pop_front() {
+            return Ok(a);
+        }
+        loop {
+            match self.read_msg()? {
+                ServerMsg::Account(a) => return Ok(a),
+                ServerMsg::Event(e) => self.events.push_back(e),
+                ServerMsg::Response(_) => {}
             }
         }
     }

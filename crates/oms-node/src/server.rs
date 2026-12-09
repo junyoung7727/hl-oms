@@ -3,7 +3,8 @@
 //! Trust boundary: the sockets are files; who may open them is decided by
 //! file permissions, and the peer's user id is checked again on accept. A
 //! strategy connection may act only for the strategy it named in `hello` and
-//! sees only that strategy's orders. Operator operations exist only on the
+//! sees only that strategy's orders, and on request the account events that
+//! concern it (ADR-050). Operator operations exist only on the
 //! admin socket. The monitor socket (only with the monitoring gate, C-LIVE
 //! part 2) takes `hello`, `ping` and the watcher's `heartbeat`, nothing
 //! else, and `heartbeat` exists only there. Every request line is parsed into typed values before
@@ -21,6 +22,7 @@ use crate::config::{ApiConfig, IngressLimits};
 use crate::liveness::{HelloOutcome, Liveness};
 use crate::monitor::{HeartbeatPace, MONITOR_MAX_CONNECTIONS};
 use crate::pipeline::Shared;
+use crate::published::{SubId, Topic};
 use crate::queues::{CoreMsg, Lane};
 use crate::status;
 use crate::{info, warn};
@@ -269,7 +271,7 @@ struct Session {
     window: Arc<Semaphore>,
     closing: Arc<Notify>,
     /// The event forwarder of this connection, if it subscribed. At most one.
-    subscription: Option<tokio::task::JoinHandle<()>>,
+    subscription: Option<(SubId, tokio::task::JoinHandle<()>)>,
     /// The strategy this connection counts for in the liveness table: a
     /// trading connection after its `hello` (C-LIVE).
     link: Option<StrategyId>,
@@ -372,7 +374,7 @@ async fn connection(stream: UnixStream, kind: SocketKind, ctx: Arc<ApiCtx>) {
     // The forwarder holds a sender of the output channel and waits for
     // events that may never come; end it, or the writer below never finishes
     // and the connection slot is never returned.
-    if let Some(h) = s.subscription.take() {
+    if let Some((_, h)) = s.subscription.take() {
         h.abort();
     }
     if let Some(st) = s.link.take() {
@@ -540,6 +542,42 @@ fn trading_hello(
     None
 }
 
+/// `subscribe` and `subscribe_account`. A connection holds one subscription;
+/// the second of the two adds its topic to it, so that one channel carries
+/// both in journal order.
+fn subscribe(s: &mut Session, ctx: &Arc<ApiCtx>, id: u64, topic: Topic) -> Response {
+    const TOO_SLOW: &str = "subscriber too slow: events were dropped; reconnect and query";
+    if let Some((sub, h)) = &s.subscription {
+        if !h.is_finished() {
+            return match ctx.shared.published.add_topic(*sub, topic) {
+                Some(true) => Response::ok(id, "subscribed"),
+                Some(false) => Response::ok(id, "already subscribed"),
+                // Dropped, and the connection is about to end.
+                None => Response::err(id, ErrorCode::Overloaded, TOO_SLOW),
+            };
+        }
+    }
+    let (sub, mut rx) = ctx.shared.published.subscribe(s.strategy.clone(), topic, ctx.cfg.subscriber_buffer);
+    let out = s.out.clone();
+    let closing = s.closing.clone();
+    let forwarder = tokio::spawn(async move {
+        while let Some(msg) = rx.recv().await {
+            if out.send(msg).await.is_err() {
+                return;
+            }
+        }
+        // The publisher dropped this subscriber because its buffer
+        // was full. Say so and end the connection; the client must
+        // reconnect and query to resynchronise.
+        let _ = out
+            .send(ServerMsg::Response(Response::err(0, ErrorCode::Overloaded, TOO_SLOW)))
+            .await;
+        closing.notify_one();
+    });
+    s.subscription = Some((sub, forwarder));
+    Response::ok(id, "subscribed")
+}
+
 async fn dispatch(
     s: &mut Session,
     ctx: &Arc<ApiCtx>,
@@ -675,33 +713,8 @@ async fn dispatch(
             Some(Response::ok(id, list))
         }
         Op::Status => Some(Response::ok(id, status::status(ctx, s.strategy.as_ref()))),
-        Op::Subscribe => {
-            if s.subscription.as_ref().is_some_and(|h| !h.is_finished()) {
-                return Some(Response::ok(id, "already subscribed"));
-            }
-            let mut rx = ctx.shared.published.subscribe(s.strategy.clone(), ctx.cfg.subscriber_buffer);
-            let out = s.out.clone();
-            let closing = s.closing.clone();
-            s.subscription = Some(tokio::spawn(async move {
-                while let Some(ev) = rx.recv().await {
-                    if out.send(ServerMsg::Event(ev)).await.is_err() {
-                        return;
-                    }
-                }
-                // The publisher dropped this subscriber because its buffer
-                // was full. Say so and end the connection; the client must
-                // reconnect and query to resynchronise.
-                let _ = out
-                    .send(ServerMsg::Response(Response::err(
-                        0,
-                        ErrorCode::Overloaded,
-                        "subscriber too slow: events were dropped; reconnect and query",
-                    )))
-                    .await;
-                closing.notify_one();
-            }));
-            Some(Response::ok(id, "subscribed"))
-        }
+        Op::Subscribe => Some(subscribe(s, ctx, id, Topic::Orders)),
+        Op::SubscribeAccount => Some(subscribe(s, ctx, id, Topic::Account)),
         Op::Halt { strategy, note } => operator_only(s).or_else(|| {
             let input = Input::Operator(OperatorCmd::Halt {
                 scope: scope_of(strategy),
