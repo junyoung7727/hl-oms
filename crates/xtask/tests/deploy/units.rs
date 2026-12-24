@@ -130,6 +130,8 @@ const AUDIT_DIR: &str = "/mnt/nvme/lake/crypto/audit";
 const KR_CHECKOUT: &str = "/mnt/nvme/gitproject/quant-data-platform";
 /// The auditor's state file in the script: the unit's state directory.
 const AUDIT_STATE: &str = "--state \"$STATE_DIRECTORY/audit-$venue.json\"";
+/// The value check's state file, beside it (ADR-054).
+const VALUES_STATE: &str = "--state \"$STATE_DIRECTORY/values-$venue.json\"";
 /// The auditor pushes to the local VictoriaMetrics only.
 const AUDIT_VM_URL: &str = "--vm-url http://127.0.0.1:8428";
 /// The script lines that decide which dates are verified again and what the
@@ -141,6 +143,13 @@ const AUDIT_SCRIPT_LINES: &[&str] = &[
     "if ! changed=$(sealed \"$d\" -cnewer \"$stamp\"); then",
     "rm -f \"$stamp.new\"",
     "exit 5",
+    // The value check (ADR-054): public files over HTTPS only, its result in
+    // the exit status.
+    "if mkdir \"$files\" && wanted=$(values --wanted); then",
+    "curl -fsS --proto =https --retry 3 --max-time 900 -o \"$file.part\" \"$url\" && mv \"$file.part\" \"$file\"",
+    "values --files \"$files\" || values_failed=1",
+    "[ \"$status\" -eq 0 ] || exit \"$status\"",
+    "exit 6",
     // The two DAG tasks' results (ADR-051), to the loopback only.
     "\"$MD_LAKE\" task --venue \"$venue\" --vm 127.0.0.1:8428 --task \"$1\" --result \"$2\" --value \"$3\" --seconds \"$(($(date -u +%s) - $4))\" ||",
     "damaged=$([ -z \"$results\" ] || grep -lE '\"framing_errors\":[1-9]|\"error\":\"' $results)",
@@ -930,12 +939,13 @@ fn u12_audit_checkout_and_state(t: &Tree, p: &Parsed, out: &mut Vec<Finding>) {
                 .match_indices("--state")
                 .map(|(i, _)| &text[i..])
                 .collect();
-            if states.is_empty() || !states.iter().all(|r| r.starts_with(AUDIT_STATE)) {
+            let own = |s: &str| states.iter().filter(|r| r.starts_with(s)).count();
+            if (states.len(), own(AUDIT_STATE), own(VALUES_STATE)) != (2, 1, 1) {
                 finding(
                     out,
                     &script,
                     "U12",
-                    format!("every --state must be {AUDIT_STATE}, outside the lake"),
+                    format!("the --state options must be {AUDIT_STATE} and {VALUES_STATE}, outside the lake"),
                 );
             }
             if text.contains("STATE_DIRECTORY=") {
@@ -3222,6 +3232,11 @@ fn the_audit_script_keeps_its_verify_rules() {
         ("\tsleep 1\n", "\tsleep 1\n\trm -f \"$stamp.new\"\n"),
         // A failed verify leaves the unit green.
         ("\texit 5\n", "\texit 0\n"),
+        // The same for a failed value check, and a check that never runs.
+        ("\texit 6\n", "\texit 0\n"),
+        ("|| values_failed=1\n", "|| true\n"),
+        ("--proto =https", "--proto =http"),
+        ("/values-$venue.json", "/../../../mnt/nvme/lake/values.json"),
         // A stamp from the future hides the files sealed since.
         ("-newermt \"@$now\"", "-newermt \"@0\""),
         // Pushes off loopback.

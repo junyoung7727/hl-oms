@@ -19,12 +19,12 @@
 | `systemd/md-collector@.service` | 거래소마다 수집기 하나(인스턴스 = 거래소) |
 | `systemd/md-lake-seal@.service`, `.timer` | 매시 5분 봉인 |
 | `systemd/md-archiver@.service`, `.timer` | 매일 01:10 L1 만들기 |
-| `systemd/crypto-lake-audit@.service`, `.timer` | 매일 02:30 레이크 감사: 최근 9일 중 바뀐 날짜의 verify, 그다음 qdp 감사기(§4.1) |
+| `systemd/crypto-lake-audit@.service`, `.timer` | 매일 02:30 레이크 감사: 최근 9일 중 바뀐 날짜의 verify, qdp 감사기, Bybit 체결 파일과의 값 비교(§4.1) |
 | `systemd/oms-node.service`, `watcher.service`, `oms-projector.service` | OMS(사람만 시작), 워처(부팅 때 시작), 프로젝터(§13) |
 | `systemd/oms-export.service`, `.timer` | 매일 03:30 저널의 끝난 날짜를 레이크 `crypto/trading/`에(§13.7) |
 | `systemd/daily-job-alert@.service`, `daily-job-resolve@.service` | 일일 작업 넷(봉인, 아카이버, 감사, 내보내기)의 `OnFailure=`·`OnSuccess=` 처리기(인스턴스 = 작업 단위의 전체 이름). 실패하면 Alertmanager에 `DailyJobFailed`(P2)를 올리고 다음 성공에 해소한다(§4, §9, ADR-043). 그 뒤 둘 다 작업의 결과·걸린 시간·메모리·CPU를 VictoriaMetrics에 올린다(D6, §12.11, ADR-045). 실행 파일은 이 저장소의 crate `daily-job-alert` |
 | `polkit/50-hl-oms-watcher-stop.rules` | 워처의 사용자 `hloms`가 `oms-node.service`를 멈추는 것만 허락(§13.1, ADR-036) |
-| `bin/crypto-lake-audit.sh` | 감사 단위가 돌리는 스크립트(POSIX `sh`, GNU `find`·`date` 필요) |
+| `bin/crypto-lake-audit.sh` | 감사 단위가 돌리는 스크립트(POSIX `sh`, GNU `find`·`date`, `curl` 필요) |
 | `install.toml` | 저장소 파일 → 설치 경로와 권한, 그리고 이 저장소에서 빌드해 스택 단위가 돌리는 실행 파일(`[[binary]]`)(§8) |
 | `venues.toml` | 이 PC가 수집하는 거래소 `venues`와 OMS가 거래하는 거래소 `trading`(둘 다 `bybit`). 거래소마다 생존 규칙이 있어야 한다(§9) |
 | `vmalert/metrics/market-data.rules.json`, `lake.rules.json`, `system.rules.json`, `oms.rules.json`, `watcher.rules.json` | 지표 알림 규칙(vmalert-metrics). 알림마다 등급과 할 일(§9) |
@@ -115,7 +115,7 @@ Grafana는 `grafana.ini`의 자리 표시 주소 `192.0.2.1`을 이 PC의 Tailsc
 |---|---|---|---|
 | `md-lake-seal@.timer` | 매시 5분 | `md-lake seal`: 닫힌 시간 봉인, 날짜가 끝났으면 일별 봉인 | 1G, 시작 6시간 |
 | `md-archiver@.timer` | 매일 01:10 | `md-archiver run`: 일별 봉인된 날짜 중 L1이 없는 것을 오래된 순으로, 날짜마다 내용 지표를 VictoriaMetrics에(ADR-046) | 4G, 시작 6시간 |
-| `crypto-lake-audit@.timer` | 매일 02:30 | `crypto-lake-audit.sh`: 최근 9일 중 바뀐 날짜 verify → qdp 감사기 | 4G, 시작 6시간 |
+| `crypto-lake-audit@.timer` | 매일 02:30 | `crypto-lake-audit.sh`: 최근 9일 중 바뀐 날짜 verify → qdp 감사기 → 값 비교 | 4G, 시작 6시간 |
 
 - 하루 순서: 00:05 23시 봉인과 일별 봉인 → 01:10 아카이버(여유 65분, 판단(모델 아님)) → 02:30 최근 9일 중 바뀐 날짜의 `md-lake verify` → 감사(02:30은 판단(모델 아님)).
 - **매일 볼 때는 D6를 먼저 본다**(§12.11): 계보 글이 이 순서와 단계마다의 경로·패널을, 작업 표가 작업마다 마지막 결과(성공/실패)·마지막 성공 뒤 지난 시간·걸린 시간·메모리 최대치와 상한·CPU를, 아래 패널이 하루치 원본 양·검증 안 된 파일·L0 쓰기 오류를 보인다. 처리기가 작업이 끝날 때마다 이 값을 올린다(ADR-045). 계보 글 아래의 통계가 "어제 데이터 완료"(L1이 어제까지 있고 오늘 00:00 UTC 뒤 감사가 돎)와 단계마다의 나이를, 맨 아래 행 "내용 (날짜별)"이 날짜마다 표별 행 수·빈 구간 종류·중복·원본 크기·가격 폭을 7일 중앙값과 함께 보인다(ADR-046). 표에 실패가 있거나 줄이 비면 아래의 `DailyJobFailed`와 확인 명령으로 간다. 12:00 KST까지 어제가 L1에 없으면 `LakeDailyIncomplete`(P2, §9)가 온다.
@@ -151,6 +151,7 @@ Grafana는 `grafana.ini`의 자리 표시 주소 `192.0.2.1`을 이 PC의 Tailsc
    - 도장과 파일의 ctime은 둘 다 벽시계 시각이다. 한 verify 실행 **도중** 시계가 뒤로 가면(운영자, 또는 재시작 뒤 chrony의 `makestep 1 3`) 그 실행 중 봉인된 파일의 ctime이 도장보다 앞설 수 있고, 그 날짜를 다시 고르지 않는다. 위의 "지금보다 뒤인 도장" 검사는 이 경우를 잡지 못한다. 02:30 UTC 무렵에 `clock_step`이 보이면 9개 날짜를 손으로 verify한다(아래 명령).
    - 도장은 거래소·날짜마다 빈 파일 하나이고 지우지 않는다(거래소마다 1년 약 365개, 판단(모델 아님)).
 4. `cd /opt/qdp-crypto`(실패하면 종료 코드 2, 감사기를 돌리지 않음) 뒤 `uv run --no-sync python -m quant_data.crypto audit --lake /mnt/nvme/lake --venue <v> --state /var/lib/qdp-crypto-audit/audit-<v>.json --vm-url http://127.0.0.1:8428`. 상태 파일은 레이크 밖이다(감사기의 조건). 감사기는 근거가 있는 모든 날짜를 감사하고 날짜마다 verify 결과를 읽는다. verify 결과가 없는 날짜의 봉인 파일은 `lake_audit_not_audited_files`에 센다.
+5. 값 비교([ADR-054](../adr/ADR-054-lake-values-against-the-venue-file.md)). 감사기가 실패해도 돈다. `values --wanted`가 적은 Bybit 체결 파일(`https://public.bybit.com/trading/…`)을 `curl`로 `/var/lib/qdp-crypto-audit/venue-files/`에 받고, `values --files`가 `lake_house`의 체결과 호가를 비교한 뒤, 받은 파일을 지운다. 한 번에 오래된 것부터 7일치, 날짜마다 약 250 MB와 1분이다. 결과는 `/var/lib/qdp-crypto-audit/values-<v>.json`과 저널에 남는다. 결과의 뜻은 qdp `docs/crypto/values.md`에 있다.
 
 **9일인 이유.** 일별 봉인의 되돌아보기는 `last_closed`의 날부터 7일이다. N일 00:05 봉인은 N−8일을, 02:30 뒤의 봉인은 N−7일을 아직 봉인할 수 있다. 9일 창이면 N일 감사가 N−1…N−9, N+1일 감사가 N…N−8을 보므로, 보통의 봉인 실행이 닿는 날짜는 모두 어떤 다음 감사의 창에 든다.
 
@@ -174,6 +175,7 @@ md-lake verify --venue <v> --lake /mnt/nvme/lake --date <YYYY-MM-DD> --json
 | 3 | 날짜 하나의 쓰기 오류. 감사기는 `lake_audit_last_run_ts`를 보내고 그 날짜를 상태에서 지운다 | `DailyJobFailed`(P2)와 D6 작업 표만(§4). 알림이 오지 않을 때는 `systemctl list-units --failed` |
 | 4 | 지표 보내기 실패 | 36시간 뒤 `LakeAuditStale` |
 | 5 | 감사기는 성공, verify 하나 이상이 돌지 못함(`md-lake verify`의 오류 종료, 나열·도장 쓰기 실패; 감사기는 5를 쓰지 않음). verify가 손상(예: `framing_errors`)을 찾으면 verify는 0으로 끝나고 손상은 감사기의 `fail`(코드 1)과 D7의 `verify_raw` FAIL로 보인다 | `DailyJobFailed`(P2)와 D6 작업 표만(§4). 다음 실행이 그 날짜를 다시 verify하고, 성공하면 알림이 풀린다. 단 그 날짜가 9일 창 안에 있는 동안만이다(위의 "창보다 오래된 날짜") |
+| 6 | 감사기와 verify는 성공, 값 비교가 차이를 찾았거나 돌지 못했거나, 3일이 넘은 날짜의 Bybit 파일이 없음 | `DailyJobFailed`(P2). `journalctl -u crypto-lake-audit@<v>`의 `"status": "fail"` 줄에 날짜와 종류가 있다. 비교한 날짜는 다시 비교하지 않으므로 다음 날 알림이 풀려도 차이는 남아 있다 |
 | 그 밖 | `uv` 자신의 오류 코드를 그대로 넘김 | 36시간 뒤 `LakeAuditStale` |
 
 0이 아닌 코드는 모두 단위를 실패로 남기고, 그래서 모두 `DailyJobFailed`(P2)도 보낸다(위 표의 다른 알림과 함께). 모두 실제로 볼 일이다.

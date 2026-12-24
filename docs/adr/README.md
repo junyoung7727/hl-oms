@@ -61,3 +61,4 @@
 | [ADR-051](ADR-051-lake-dag-from-code.md) | 레이크 DAG를 코드에서 만든다: 작업 표 하나(`crates/lake-dag`)로 봉인·아카이버·감사가 작업별 결과를 올리고, `xtask docs`가 상태 규칙(OK·SKIPPED·WARN·FAIL)과 화면 D7과 문서를 만들며, CI가 다르면 실패하고 규칙 시험을 돌린다. 수집기는 그대로 | 운영 |
 | [ADR-052](ADR-052-lake-versions-account-and-empty-days.md) | 레이크의 버전은 모두 숫자로 쓴다(`parser_ver` int32, 프로그램은 커밋 수). 수집기·봉인·아카이버·감사는 `hllake` 계정으로 돈다. 하루 종일 수집이 없던 날은 `gap`에 `collector_down`, 감사에 `no_data`로 남는다 | 운영 |
 | [ADR-053](ADR-053-archiver-typed-frames-and-recent-ids.md) | 아카이버는 호가와 체결의 정해진 칸만 읽고 최근 1시간의 체결 ID만 든다. 30분 넘게 늦은 체결이 있으면 모든 ID로 그 날짜를 다시 만든다 | 시장 데이터 |
+| [ADR-054](ADR-054-lake-values-against-the-venue-file.md) | 매일 감사 뒤에 `lake_house`의 체결을 Bybit의 공개 체결 파일과, 호가를 `ticker`의 최우선 호가와 비교한다. `gap`에 없는 누락이나 다른 값이 있으면 감사 단위가 종료 코드 6으로 실패한다 | 운영 |

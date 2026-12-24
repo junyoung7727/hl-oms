@@ -7,10 +7,13 @@
 #    a sealed L0 file and no verify result, no verify stamp, a stamp later
 #    than now, or a sealed file whose status changed after the stamp.
 # 2. The qdp auditor, which reads those results.
+# 3. The qdp value check: downloads Bybit's public trade files of the dates
+#    not checked yet and compares lake_house with them (ADR-054).
 #
 # Exit: 2 = usage refused (an empty setting, or no qdp checkout); else the
-# auditor's status when it is not 0; else 5 when a verify failed; else 0.
-# Needs GNU find and date.
+# auditor's status when it is not 0; else 5 when a verify failed; else 6 when
+# the value check found a difference or could not run; else 0.
+# Needs GNU find and date, and curl.
 #
 # The results of the two DAG tasks, verify_raw and audit_tables, go to the
 # loopback VictoriaMetrics (md-lake task, ADR-051); one that is not taken
@@ -123,10 +126,37 @@ fi
 status=$?
 if [ "$status" -ne 0 ]; then
 	task audit_tables fail 0 "$audit_start"
-	exit "$status"
+else
+	task audit_tables ok 0 "$audit_start"
 fi
-task audit_tables ok 0 "$audit_start"
+
+# The value check runs also after a failed audit: a date the auditor calls
+# fail stays so for days. Its result is in the exit status and the journal.
+values() {
+	"$UV" run --no-sync python -m quant_data.crypto values --lake "$LAKE" --venue "$venue" --state "$STATE_DIRECTORY/values-$venue.json" "$@"
+}
+values_failed=
+files="$STATE_DIRECTORY/venue-files"
+rm -rf "$files"
+if mkdir "$files" && wanted=$(values --wanted); then
+	for url in $wanted; do
+		# A file that does not come is missing below: values says so, and
+		# fails only when its date is more than 3 days old.
+		file="$files/${url##*/}"
+		curl -fsS --proto =https --retry 3 --max-time 900 -o "$file.part" "$url" && mv "$file.part" "$file"
+	done
+	values --files "$files" || values_failed=1
+else
+	echo "crypto-lake-audit: the value check could not start" >&2
+	values_failed=1
+fi
+rm -rf "$files"
+
+[ "$status" -eq 0 ] || exit "$status"
 if [ -n "$verify_failed" ]; then
 	exit 5
+fi
+if [ -n "$values_failed" ]; then
+	exit 6
 fi
 exit 0
