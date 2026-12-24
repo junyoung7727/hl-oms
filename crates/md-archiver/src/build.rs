@@ -198,23 +198,78 @@ pub fn inputs(fs: &dyn Fs, venue: &str, d: &str) -> Result<(Vec<L0File>, Vec<L0F
     Ok((prev, cur))
 }
 
-/// The topics with records of the newest date before `d` that has any: what
-/// a `collector_down` note of `d` is about when neither `d` nor the date
-/// before has data (contract 3.5).
-fn last_topics(fs: &dyn Fs, venue: &str, d: &str) -> Result<BTreeSet<Topic>, BuildError> {
+/// The topics with records of the newest date before `d` that has any, and
+/// when the last record of each was received: what a `collector_down` note
+/// of `d` is about when neither `d` nor the date before has data (contract
+/// 3.5).
+fn last_topics(
+    fs: &dyn Fs,
+    venue: &str,
+    d: &str,
+) -> Result<BTreeMap<Topic, Option<i64>>, BuildError> {
     for p in l0_dates(fs, venue)?.iter().rev().filter(|p| p.as_str() < d) {
         if let DateState::Sealed(files) = date_state(fs, venue, p)? {
-            let topics: BTreeSet<Topic> = files
+            let topics: BTreeMap<Topic, Option<i64>> = files
                 .iter()
                 .filter(|f| f.records > 0)
-                .filter_map(L0File::topic)
+                .filter_map(|f| Some((f.topic()?, f.last_recv_ns)))
                 .collect();
             if !topics.is_empty() {
                 return Ok(topics);
             }
         }
     }
-    Ok(BTreeSet::new())
+    Ok(BTreeMap::new())
+}
+
+/// The `collector_down` rows of a restart after more than a whole date
+/// without data, when no note covers it: the seal looked back only 48 hours
+/// for the session before (until 2026-12-25), so a longer outage left
+/// nothing about the time between the last record and the next full hour.
+fn long_outage_rows(
+    ctx: &Ctx,
+    last: &BTreeMap<Topic, Option<i64>>,
+    noted: &[GapRow],
+) -> Vec<GapRow> {
+    let mut rows = Vec::new();
+    for (topic, carriers) in &ctx.carriers {
+        let first = carriers
+            .iter()
+            .map(|c| (&ctx.conn(c).topics[topic], c))
+            .min_by_key(|(ev, _)| ev.recv_ns);
+        let (Some((ev, conn)), Some(Some(from))) = (first, last.get(topic)) else {
+            continue;
+        };
+        let is_noted = noted.iter().any(|g| {
+            g.kind == "collector_down"
+                && (&g.market, &g.channel, &g.symbol)
+                    == (&topic.market, &topic.channel, &topic.symbol)
+                && g.start_recv_ns < ctx.day_start
+                && g.end_recv_ns.is_some()
+        });
+        if is_noted {
+            continue;
+        }
+        rows.push(GapRow {
+            conn_id: None,
+            start_recv_ns: *from,
+            end_recv_ns: Some(ev.recv_ns),
+            detail: compact(json!({ "next_session_ns": conn.session_ns })),
+            l0_file_id: Some(ev.l0_file_id.clone()),
+            rec_no: Some(ev.rec_no as i64),
+            ..gap(
+                topic,
+                "collector_down",
+                &Lineage {
+                    conn_id: 0,
+                    frame_no: 0,
+                    l0_file_id: String::new(),
+                    rec_no: 0,
+                },
+            )
+        });
+    }
+    rows
 }
 
 /// The instruments responses of `market` over the dates before `d` and `d`.
@@ -2026,11 +2081,18 @@ fn build_with(
         .collect();
     let ends = note_ends(&ctx, &topics);
     let down = if topics.is_empty() {
-        last_topics(fs, venue.name(), d)?
+        last_topics(fs, venue.name(), d)?.into_keys().collect()
     } else {
         topics.clone()
     };
     let mut gaps = note_and_reconnect_rows(&ctx, &down, &files);
+    let has_topic = |files: &[L0File]| files.iter().any(|f| f.records > 0 && f.topic().is_some());
+    // A date before without any L0 file is unknown, not an outage.
+    if has_topic(&cur) && !prev.is_empty() && !has_topic(&prev) {
+        let last = last_topics(fs, venue.name(), d)?;
+        let rows = long_outage_rows(&ctx, &last, &gaps);
+        gaps.extend(rows);
+    }
     let out = Out {
         root,
         venue: venue.name(),

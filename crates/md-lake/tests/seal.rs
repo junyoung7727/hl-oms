@@ -649,6 +649,35 @@ fn session_gap_across_runs_is_the_same_as_in_one_run() {
     }
 }
 
+/// The server was off for 66 hours from 2026-12-20: the note about the
+/// time between the sessions was missing.
+#[test]
+fn a_session_gap_of_days_is_noted() {
+    let fs = lake("seal-gap-days");
+    let back = T14 + 66 * time::HOUR_NS;
+    let first = [md(T14 + 10 * S, 1, 0, OB)];
+    kit::write_open(&fs, "md1", T14 - 5 * S, 1, &first, false);
+    // The first run after the restart closes the empty hours; the hour of
+    // the restart is sealed by a later run.
+    seal(&fs, settings(), back + S).expect("run 1");
+    kit::write_open(&fs, "md1", back + 5 * S, 1, &[md(back + 20 * S, 1, 0, OB)], false);
+    seal(&fs, settings(), back + time::HOUR_NS + S).expect("run 2");
+    let dir = format!("crypto/l0/venue=bybit/_session/date={}", time::date(back));
+    let mut notes: Vec<serde_json::Value> = Vec::new();
+    for name in fs.list(&dir).expect("list") {
+        if name.starts_with("md_sealer-") {
+            let (records, _) = kit::day_records(fs.as_ref(), &format!("{dir}/{name}"));
+            for r in records.iter().filter(|r| r.src == Src::Note) {
+                notes.push(serde_json::from_slice(&r.payload).expect("note json"));
+            }
+        }
+    }
+    notes.retain(|n| !n["end_recv_ns"].is_null());
+    assert_eq!(notes.len(), 1, "{notes:?}");
+    assert_eq!(notes[0]["start_recv_ns"], T14 + 10 * S);
+    assert_eq!(notes[0]["end_recv_ns"], back + 20 * S);
+}
+
 #[test]
 fn instruments_topics_must_use_the_all_symbol() {
     // The contract names one instruments file per market (symbol `_all`); a

@@ -642,6 +642,47 @@ fn collector_down_rows_on_every_day_of_a_long_outage() {
     }
 }
 
+/// The first date after days without data says from when nothing was
+/// received, unless a note already does (2026-12-20 17:26 to 18:00 was in
+/// no row).
+#[test]
+fn the_restart_after_a_long_outage_covers_it_from_the_last_record() {
+    for noted in [false, true] {
+        let dir = common::test_dir(&format!("restart_after_days_{noted}"));
+        let mut s = base();
+        let last = t0() + 17 * H_NS + 26 * MIN_NS;
+        let back = t0() + 72 * H_NS + 11 * H_NS + 33 * MIN_NS;
+        s.topic("publicTrade", S, vec![ws(last, 2, 1, trade_frame(last, &["a"]))]);
+        s.instruments(back, back);
+        s.topic("publicTrade", back, vec![ws(back, 1, 1, trade_frame(back, &["b"]))]);
+        for i in 1..4 {
+            let start = t0() + 24 * i * H_NS;
+            let mut notes = vec![note(
+                start,
+                json!({"note": "collector_down", "writer": "md_lake", "conn_id": null,
+                       "topics": null, "start_recv_ns": start, "end_recv_ns": null, "detail": {}}),
+            )];
+            if noted && i == 3 {
+                notes.push(note(
+                    back,
+                    json!({"note": "collector_down", "writer": "md_lake", "conn_id": null,
+                           "topics": null, "start_recv_ns": last, "end_recv_ns": back, "detail": {}}),
+                ));
+            }
+            s.session(&md_lake::time::date(start), "md_lake", start, notes);
+        }
+        s.write(&dir);
+        let all = build(&dir, &["2026-02-05"]);
+        let rows: Vec<_> = gaps(&all, "collector_down")
+            .into_iter()
+            .filter(|r| r["channel"] == "publicTrade" && !r["end_recv_ns"].is_null())
+            .collect();
+        assert_eq!(rows.len(), 1, "noted={noted}: {rows:?}");
+        assert_eq!(rows[0]["start_recv_ns"], last, "noted={noted}");
+        assert_eq!(rows[0]["end_recv_ns"], back, "noted={noted}");
+    }
+}
+
 #[test]
 fn note_topics_and_state_ends() {
     let dir = common::test_dir("note_topics");

@@ -1679,10 +1679,10 @@ impl Sealer {
     }
 
     /// The session tail before hour `h` when the run starts there: the
-    /// latest earlier hour with records, up to 48 hours back.
+    /// latest earlier hour with records.
     fn find_tail_before(&self, h: i64, tail: &mut Option<(String, i64, i64)>) -> io::Result<()> {
         let mut p = h - HOUR_NS;
-        while p >= self.s.first_hour_ns && p >= h - 48 * HOUR_NS {
+        while p >= self.s.first_hour_ns {
             let log = self.read_log(p)?;
             if let Some(done) = log.last() {
                 if done["entry"] == "done" && done["records"].as_u64().unwrap_or(0) > 0 {

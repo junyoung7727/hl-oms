@@ -91,6 +91,8 @@ pub struct L0File {
     pub kind: FileKind,
     pub bytes: u64,
     pub records: u64,
+    /// Of its last record, as the manifest has it.
+    pub last_recv_ns: Option<i64>,
     /// For topic and instruments files; empty for session files.
     pub sessions: Vec<SessionRun>,
 }
@@ -285,6 +287,7 @@ fn parse_line(line: &Value) -> Result<(String, L0File), String> {
             kind,
             bytes: u64::try_from(bytes).map_err(|_| "negative bytes")?,
             records: u64::try_from(records).map_err(|_| "negative records")?,
+            last_recv_ns: int(line, "last_recv_ns"),
             sessions,
         },
     ))
