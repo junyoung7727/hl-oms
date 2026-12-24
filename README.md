@@ -42,7 +42,7 @@ cargo run --release -p xtask -- mutants     # 고의로 고장 낸 코드를 시
 cargo run --release -p xtask -- perf --label nvme-final --seconds 60 --dir <실제 디스크의 디렉터리>
 cargo run --release -p xtask -- core-bench   # 코어의 판단 시간. 증거금 정책이 없는 경우와 있는 경우
 cargo run --release -p xtask -- recovery-time --dir <실제 디스크의 디렉터리>
-cargo run --release -p xtask -- docs        # 결과를 주장과 묶어 docs/generated/ 와 dashboard/data/ 를 다시 만든다
+cargo run --release -p xtask -- docs        # 결과를 주장과 묶어 docs/generated/requirements.md 와 dashboard/data/ 를 다시 만든다
 ```
 
 결과에는 소스 다이제스트가 들어간다. 소스를 고친 뒤 다시 실행하지 않으면 문서와 화면이 그 결과를 "이전 버전 결과"로 표시한다.

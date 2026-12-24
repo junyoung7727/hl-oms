@@ -175,7 +175,7 @@ adr = ["ADR-025"]
 code = ["crates/oms-journal/src/tail.rs", "crates/oms-core/src/event.rs"]
 claims = ["V-TAIL-1", "V-TAIL-2"]
 
-# 구현됨(티켓 01~12, .scratch/margin-rules/issues/). 실제 거래소에서는 확인하지 않았다.
+# 구현됨(margin-rules 티켓 01~12). 실제 거래소에서는 확인하지 않았다.
 [[contract]]
 id = "C-MARGIN"
 title = "증거금 규칙"

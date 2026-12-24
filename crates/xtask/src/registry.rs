@@ -3,8 +3,8 @@
 //! `cargo run -p xtask -- docs` loads `registry/*.toml`, checks that every
 //! cross-reference points at something that exists (an id, a file, a test, an
 //! event name), joins the claims with the latest verification results, and
-//! writes the generated tables under `docs/generated/` and the data files the
-//! dashboard reads under `dashboard/data/`.
+//! writes `docs/generated/requirements.md` and the data files the dashboard
+//! reads under `dashboard/data/`.
 //!
 //! A claim's status is computed, never written by hand:
 //!
@@ -576,147 +576,9 @@ pub fn run(root: &Path) -> i32 {
     write("perf.json", &json!(ev.perf));
     write("mutants.json", ev.mutants.as_ref().unwrap_or(&Value::Null));
 
-    // ---- generated documents ---------------------------------------------------
+    // ---- generated document ----------------------------------------------------
     let gen_dir = root.join("docs/generated");
     let _ = std::fs::create_dir_all(&gen_dir);
-    let header = format!(
-        "> 자동 생성 문서다. 고치려면 `registry/*.toml`을 고치고 `cargo run -p xtask -- docs`를 실행한다.\n> 소스 다이제스트 `{digest}`, 검증 결과의 다이제스트 `{}`.\n\n",
-        if ev.digest.is_empty() { "없음" } else { &ev.digest }
-    );
-
-    let mut md = format!("# 검토 항목 대응표\n\n{header}");
-    md += &format!(
-        "항목 {}건(일반 {}, Rust·LMAX·OMS {}, 프로젝트 {}).\n\n| 구분 | 값 |\n|---|---|\n| 적용 판단 | 적용 {} · 조건부 {} · 비적용 {} |\n| 설계 | 결정 {} · 미결 {} · 해당없음 {} |\n| 구현 | 구현 {} · 부분 {} · 미구현 {} · 해당없음 {} |\n| 검증 | 검증 {} · 부분 {} · 미검증 {} · 해당없음 {} |\n\n",
-        considerations.len(),
-        count("layer", "general"), count("layer", "domain"), count("layer", "project"),
-        count("applicability", "적용"), count("applicability", "조건부"), count("applicability", "비적용"),
-        count("design", "결정"), count("design", "미결"), count("design", "해당없음"),
-        count("impl", "구현"), count("impl", "부분"), count("impl", "미구현"), count("impl", "해당없음"),
-        count("verify", "검증"), count("verify", "부분"), count("verify", "미검증"), count("verify", "해당없음"),
-    );
-    md += "'검증'은 연결된 주장의 시험이 그 주장에 적힌 조건 안에서 통과했다는 뜻이다. 표준 준수를 뜻하지 않는다.\n\n";
-    if !inconsistent.is_empty() {
-        md += "**주의:** 다음 항목은 '검증'으로 적혀 있지만 연결된 주장이 현재 소스에서 모두 통과 상태는 아니다.\n\n| 항목 | 통과하지 않은 주장 |\n|---|---|\n";
-        for x in &inconsistent {
-            let claims: Vec<&str> = x["claims_not_passed"].as_array().map(|a| a.iter().filter_map(|c| c.as_str()).collect()).unwrap_or_default();
-            md += &format!("| {} | {} |\n", x["item"].as_str().unwrap_or(""), claims.join(", "));
-        }
-        md += "\n";
-    }
-    for (layer, title) in [("general", "1. 일반 소프트웨어"), ("domain", "2. Rust·LMAX·OMS 특성"), ("project", "3. 프로젝트 특성")] {
-        md += &format!("## {title}\n\n| ID | 영역 | 고려사항 | 필요성 | 출처 | 적용 | 설계 | 구현 | 검증 | 처리 방안 | 연결 | 미해결 |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n");
-        for i in considerations.iter().filter(|i| s(i, "layer") == layer) {
-            let mut links = Vec::new();
-            links.extend(list(i, "adr"));
-            links.extend(list(i, "contracts"));
-            links.extend(list(i, "claims"));
-            let reason = s(i, "reason");
-            md += &format!(
-                "| {} | {} | {} | {} | {} | {}{} | {} | {} | {} | {} | {} | {} |\n",
-                s(i, "id"), cell(s(i, "area")), cell(s(i, "consideration")), cell(s(i, "necessity")),
-                list(i, "sources").join(", "), s(i, "applicability"),
-                if reason.is_empty() { String::new() } else { format!(": {}", cell(reason)) },
-                s(i, "design"), s(i, "impl"), s(i, "verify"), cell(s(i, "handling")), links.join(", "), cell(s(i, "open")),
-            );
-        }
-        md += "\n";
-    }
-    let _ = std::fs::write(gen_dir.join("considerations.md"), md);
-
-    let mut md = format!("# 검증 주장과 결과\n\n{header}");
-    let st = &summary["claims_by_status"];
-    md += &format!(
-        "주장 {}건: 통과 {}, 실패 {}, 미실행 {}. 결과는 현재 소스(다이제스트 `{digest}`)에서 돌린 것만 센다. 다른 소스의 결과는 미실행으로 센다.\n\n",
-        claims.len(),
-        st["passed"],
-        st["failed"],
-        st["not_run"]
-    );
-    md += "| ID | 주장 | 수준 | 상태 | 재현 |\n|---|---|---|---|---|\n";
-    for c in &claims_out {
-        md += &format!("| {} | {} | {} | {} | `{}` |\n", s(c, "id"), cell(s(c, "statement")), s(c, "level"), ko_status(s(c, "status")), cell(s(c, "repro")));
-    }
-    md += "\n";
-    for c in &claims_out {
-        md += &format!(
-            "## {} — {}\n\n- 상태: **{}**\n- 왜 중요한가: {}\n- 수준: {}\n- 전제와 범위: {}\n- 실제 구성요소: {}\n- 모의·시뮬레이션: {}\n- 주입한 장애: {}\n- 판정 기준과 근거: {}\n- 재현: `{}`\n- 뒷받침하는 것: {}\n- 확인하지 않은 범위: {}\n\n| 시험 | 결과 | 비고 |\n|---|---|---|\n",
-            s(c, "id"), s(c, "statement"), ko_status(s(c, "status")), s(c, "why"), s(c, "level"), s(c, "scope"), s(c, "real"),
-            s(c, "simulated"), s(c, "faults"), s(c, "criterion"), s(c, "repro"), s(c, "supports"), s(c, "not_covered"),
-        );
-        for r in c["results"].as_array().into_iter().flatten() {
-            md += &format!("| `{}` | {} | {} |\n", s(r, "test"), ko_status(s(r, "result")), cell(s(r, "detail")));
-        }
-        md += "\n";
-    }
-    let _ = std::fs::write(gen_dir.join("claims.md"), md);
-
-    let mut md = format!("# 계약 추적표\n\n{header}| 계약 | 제목 | 상태 전이(이벤트) | 설계 결정 | 코드 | 주장 |\n|---|---|---|---|---|---|\n");
-    for c in &contracts {
-        let claims_with_state: Vec<String> = list(c, "claims")
-            .iter()
-            .map(|id| format!("{id}({})", ko_status(claim_state.get(id).map(String::as_str).unwrap_or(""))))
-            .collect();
-        md += &format!(
-            "| {} | {} | {} | {} | {} | {} |\n",
-            if s(c, "file").is_empty() { s(c, "id").to_string() } else { format!("[{}](../../{})", s(c, "id"), s(c, "file")) },
-            cell(s(c, "title")),
-            list(c, "events").iter().map(|e| format!("`{e}`")).collect::<Vec<_>>().join(" "),
-            list(c, "adr").join(", "),
-            list(c, "code").iter().map(|e| format!("`{e}`")).collect::<Vec<_>>().join("<br>"),
-            claims_with_state.join(", "),
-        );
-    }
-    md += "\n모든 저널 이벤트는 위 표의 어느 계약에 속한다(생성기가 확인한다).\n";
-    let _ = std::fs::write(gen_dir.join("traceability.md"), md);
-
-    let mut md = format!("# 사용자 결정이 필요한 항목\n\n{header}");
-    for d in &user_decisions {
-        md += &format!(
-            "## {} {}\n\n- 결정이 필요한 이유: {}\n- 추천안: {}\n- 대안: {}\n- 영향: {}\n- 미룰 수 있는 시점: {}\n\n",
-            s(d, "id"), s(d, "title"), s(d, "why"), s(d, "recommendation"),
-            if list(d, "alternatives").is_empty() { "—".to_string() } else { list(d, "alternatives").join(" / ") },
-            s(d, "impact"), s(d, "defer_until"),
-        );
-    }
-    let _ = std::fs::write(gen_dir.join("user-decisions.md"), md);
-
-    let mut md = format!("# 외부에 의존하는 가정\n\n{header}| ID | 가정 | 의존 대상 | 근거 | 깨졌을 때 | 드러내는 수단 | 확인 여부 |\n|---|---|---|---|---|---|---|\n");
-    for a in &assumptions {
-        md += &format!(
-            "| {} | {} | {} | {} | {} | {} | {} |\n",
-            s(a, "id"), cell(s(a, "statement")), cell(s(a, "depends_on")), cell(s(a, "basis")),
-            cell(s(a, "if_broken")), cell(s(a, "detection")), cell(s(a, "checked")),
-        );
-    }
-    let _ = std::fs::write(gen_dir.join("assumptions.md"), md);
-
-    let mut md = format!("# 검토 기준의 출처\n\n{header}| ID | 자료 | 판 | 역할 | 실제 접근한 범위 | 주의 |\n|---|---|---|---|---|---|\n");
-    for x in &sources {
-        md += &format!(
-            "| {} | {} | {} | {} | {} {} | {} |\n",
-            s(x, "id"), cell(s(x, "title")), cell(s(x, "version")), s(x, "role"), cell(s(x, "accessed")), cell(s(x, "secondary")), cell(s(x, "caution")),
-        );
-    }
-    let _ = std::fs::write(gen_dir.join("sources.md"), md);
-
-    let count_cov = |st: &str| coverage.iter().filter(|r| s(r, "status") == st).count();
-    let mut md = format!(
-        "# 출처 요소별 대응표\n\n{header}검토 기준의 모수다. 출처가 나누어 둔 요소마다 이 프로젝트가 어디에서 다뤘는지, 다루지 않았다면 왜인지를 적는다.\n\
-         요소 목록은 [조사 기록](../research/standards-sources.md) §3과 [Hyperliquid 조사](../research/hyperliquid-protocol.md) §2에서 왔다. 표준의 본문을 읽지 못한 요소는 제목만으로 판단했고 그렇게 적었다.\n\n\
-         요소 {}건: 다룸 {} · 비적용 {} · 보류 {} · 미검토 {}.\n\n\
-         | 뜻 | |\n|---|---|\n| 다룸 | 검토 항목이 있다. 그 항목의 설계·구현·검증 상태는 [검토 항목 대응표](considerations.md)에 있다. 다뤘다는 것이 구현했다는 뜻은 아니다 |\n\
-         | 비적용 | 이 프로젝트에 해당하지 않는다. 이유를 적는다 |\n| 보류 | 해당하지만 지금 다루지 않는다. 영향과 재개 조건을 적는다 |\n| 미검토 | 판단하지 못했다. 이유를 적는다 |\n\n\
-         | 출처 | 요소 | 상태 | 검토 항목 | 비고 |\n|---|---|---|---|---|\n",
-        coverage.len(), count_cov("다룸"), count_cov("비적용"), count_cov("보류"), count_cov("미검토"),
-    );
-    for r in &coverage {
-        md += &format!(
-            "| {} | {} | {} | {} | {} |\n",
-            s(r, "source"), cell(s(r, "element")), s(r, "status"), list(r, "items").join(", "), cell(s(r, "note")),
-        );
-    }
-    let _ = std::fs::write(gen_dir.join("coverage.md"), md);
-
     let _ = std::fs::write(gen_dir.join("requirements.md"), requirements_view(&requirements, &claims_out, &claim_state, &digest));
 
     println!("{}", serde_json::to_string_pretty(&summary).unwrap_or_default());
@@ -925,7 +787,7 @@ fn requirements_view(requirements: &[Value], claims_out: &[Value], claim_state: 
                 let statement = claims_out.iter().find(|x| s(x, "id") == c).map(|x| s(x, "statement")).unwrap_or("");
                 let st = ko_status(claim_state.get(c).map(String::as_str).unwrap_or(""));
                 let st = if st == "미실행" { "**■ 미실행**".to_string() } else { st.to_string() };
-                md += &format!("| [{c}](claims.md) | {col} | {st} | {} |\n", cell(statement));
+                md += &format!("| [{c}](../../registry/claims.toml) | {col} | {st} | {} |\n", cell(statement));
             }
         }
         md += "\n";

@@ -1,6 +1,6 @@
 # Issue tracker: Local Markdown
 
-Issues and specs for this repo live as markdown files in `.scratch/`. The files are committed to git, so the owner reads them on GitHub. GitHub Issues are not used for tickets (owner instruction, 2026-11-16).
+Issues and specs for this repo live as markdown files in `.scratch/` while the feature is in progress. The files are committed to git, so the owner reads them on GitHub. GitHub Issues are not used for tickets (owner instruction, 2026-11-16).
 
 ## Conventions
 
@@ -9,7 +9,7 @@ Issues and specs for this repo live as markdown files in `.scratch/`. The files 
 - Implementation issues are one file per ticket at `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01`, never a single combined tickets file
 - Triage state is recorded as a `Status:` line near the top of each issue file (see `triage-labels.md` for the role strings)
 - Comments and conversation history append to the bottom of the file under a `## Comments` heading
-- A finished ticket gets `Status: done` and a `## Comments` line with the merge commit. The file is kept, not deleted. `done` is a closing state of this local tracker, not a sixth triage role (see `triage-labels.md`)
+- A finished ticket gets `Status: done` and a `## Comments` line with the merge commit. The pull request that finishes the feature deletes `.scratch/<feature-slug>/` (owner instruction, 2026-12-24); first move decisions to an ADR and open work to `registry/user-decisions.toml` or the runbook. Git history keeps the files: `git log --diff-filter=D --name-only -- .scratch`. `done` is a closing state of this local tracker, not a sixth triage role (see `triage-labels.md`)
 
 ## When a skill says "publish to the issue tracker"
 

@@ -99,7 +99,7 @@ fn main() {
                  \x20 recovery-time [--dir D] [--orders N]\n\
                  \x20 fsync-probe --dir D [--label L] [--count N] [--bytes N]\n\
                  \x20 core-bench [--orders N]\n\
-                 \x20 docs                                  registry + evidence -> docs/generated/, dashboard/data/\n\
+                 \x20 docs                                  registry + evidence -> docs/generated/requirements.md, dashboard/data/\n\
                  \x20 layers                                crate layering table tools/ci/layers.toml (CI)\n\
                  \x20 digest                                source digest of this tree"
             );

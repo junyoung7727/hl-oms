@@ -8,7 +8,7 @@
 - 주문은 소유자의 서면 허가 범위 안에서만 보낸다. Bybit 테스트넷 최소 금액 주문은 허가됐다(U-01, 2026-11-24). mainnet과 Hyperliquid(testnet 포함)의 주문은 허가되지 않았다(U-09). 테스트넷 키는 저장소 밖 파일에서만 읽는다. 테스트넷 묶음은 계좌의 모든 주문을 취소하므로 먼저 계좌 잠금을 잡는다(`flock /mnt/nvme/gitproject/.gh-runner/locks/bybit-testnet.lock`, CI 작업과 같은 잠금). CI에서는 소유자 PC의 실행기가 main의 코드만 돌린다(`.github/workflows/bybit-testnet.yml`).
 - 트리는 rustfmt로 정리돼 있지 않다. 기존 파일에 `cargo fmt`를 돌리지 않는다. 변경이 **추가한** 파일만 `rustfmt --check`를 통과해야 한다(`tools/ci/rustfmt_added.sh`).
 - 검사를 바꾸는 변경(`tools/ci/`, 린트 설정, 시험 삭제 등 `tools/ci/owner_review_paths.txt`의 경로)은 소유자 확인을 받은 뒤에만 머지한다(`tools/ci/owner_review.sh`, ADR-033). 검토자는 `CODING_STANDARDS.md`를 읽는다.
-- `crates/`나 `registry/`를 고치면 `cargo run -p xtask -- docs`를 돌리고 `docs/generated/`를 함께 커밋한다. 다르면 CI가 실패한다.
+- `crates/`나 `registry/`를 고치면 `cargo run -p xtask -- docs`를 돌리고 `docs/generated/requirements.md`를 함께 커밋한다. 다르면 CI가 실패한다.
 
 ## 정본은 registry다
 
@@ -16,13 +16,13 @@
 - `bybit` 칸에는 시험이 모두 `bybit-testnet` 묶음에 있는 주장만 들어간다. 어떤 가짜(가상 거래소, `oms-sim`, `simnet`, `http-fake`)도 "Bybit가 이렇게 동작한다"의 증거로 세지 않는다.
 - 주장은 있는 시험만 적는다. 저널 이벤트는 `registry/contracts.toml`의 어느 계약에 속해야 한다. 시험·이벤트를 추가하는 변경에서 주장과 계약도 함께 추가한다.
 - 규칙은 시험과 주장에 둔다. 문서에 규칙 표를 따로 두지 않는다. 시험이 아직 없는 규칙은 그 요구의 `untested`에 적는다.
-- 생성 보기(`docs/generated/requirements.md`, `claims.md`)는 현재 소스에서 돌린 결과만 센다. 다른 소스의 결과는 "미실행"이다.
+- 생성 보기(`docs/generated/requirements.md`)와 대시보드의 "검증 현황"은 현재 소스에서 돌린 결과만 센다. 다른 소스의 결과는 "미실행"이다.
 
 ## 문서
 
 - 설명 문서는 [docs/explanation.md](docs/explanation.md) 하나다. 상황마다 단계, 시험 ID, 가정과 그 상태를 적는다. 첫 줄의 기준 커밋 뒤에 `crates/`가 바뀌면 CI가 경고한다. 동작을 바꾸는 변경은 해당 상황을 고치고 기준 커밋을 올린다.
 - ADR은 고치지 않는다. 바꾸는 결정은 새 ADR로 쓰고, 옛 ADR의 `상태:` 줄만 `대체됨 → ADR-0xx`로 바꾼다. 상태는 `채택` 또는 `대체됨 → ADR-0xx`뿐이고, 뒤에 채택한 날짜 `(YYYY-MM-DD)`를 붙일 수 있다(`tools/ci/adr_immutable.sh`, `xtask docs`).
-- 디자인 문서(`.scratch/<기능>/spec.md`)는 큰 기능에만 쓴다. 출시(머지) 전까지 고치고, 출시 뒤에는 고치지 않고 보관한다.
+- 디자인 문서(`.scratch/<기능>/spec.md`)는 큰 기능에만 쓴다. 기능이 끝나는 PR에서 스펙과 티켓을 지운다. 남길 결정은 ADR에, 남은 일은 `registry/user-decisions.toml`이나 운영 절차서에 먼저 옮긴다. 지운 파일은 `git log --diff-filter=D --name-only -- .scratch`로 찾는다.
 - 운영 절차서(`docs/operations/`)는 첫 줄들에 `주인:`과 `검토일: YYYY-MM-DD`를 둔다. 90일이 지나면 CI가 경고한다(`tools/ci/doc_freshness.sh`).
 - 구현 진행 상황과 단계 기록(어느 단위에서 무엇을 만들었나)은 커밋과 PR에만 쓴다. README, ADR, 운영 문서, 코드 주석에 쓰지 않는다.
 
