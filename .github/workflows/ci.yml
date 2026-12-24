@@ -82,11 +82,16 @@ jobs:
       - name: Registry and generated documents are in step
         run: |
           cargo run --locked -p xtask -- docs
-          git diff --exit-code -- docs/generated
+          # The lake's rules and DAG dashboard come from crates/lake-dag
+          # (ADR-051).
+          generated=(docs/generated
+            deploy/observability/vmalert/metrics/lake-dag.rules.json
+            deploy/observability/grafana/dashboards/d7-lake-dag.json)
+          git diff --exit-code -- "${generated[@]}"
           # git diff does not see a new, uncommitted generated file.
-          untracked="$(git status --porcelain -- docs/generated)"
+          untracked="$(git status --porcelain -- "${generated[@]}")"
           if [ -n "$untracked" ]; then
-            echo "docs/generated is not committed in full:"
+            echo "the generated files are not committed in full:"
             echo "$untracked"
             exit 1
           fi
@@ -98,6 +103,29 @@ jobs:
       - name: ADRs are not edited (only their status line)
         if: github.event_name == 'pull_request'
         run: tools/ci/adr_immutable.sh "${{ github.event.pull_request.base.sha }}"
+
+  # The metric rules against their test files (observability.md §11), with
+  # the tool of the installed stack's version. A parallel job: no Rust.
+  rules:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      VERSION: v1.157.0
+      SHA256: f797ecaa5045a8f8095a813a3b3e2ef697e4086affcc174547cf559768044862
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: vmalert and vmalert-tool (pinned)
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -sSfL --retry 3 -o vmutils.tar.gz "https://github.com/VictoriaMetrics/VictoriaMetrics/releases/download/$VERSION/vmutils-linux-amd64-$VERSION.tar.gz"
+          echo "$SHA256  vmutils.tar.gz" | sha256sum -c -
+          tar -xzf vmutils.tar.gz vmalert-prod vmalert-tool-prod
+
+      - name: Rule syntax and unit tests
+        run: tools/ci/rule_tests.sh "$RUNNER_TEMP"
 
   # The OMS and watcher joint tests (docs/verification/joint.md, ADR-039):
   # both real binaries against one fake Bybit, five runs in a row. A
