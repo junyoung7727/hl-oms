@@ -1,5 +1,5 @@
 //! What `xtask docs` generates from the lake's task table (`lake-dag`,
-//! ADR-051): the status rules, the DAG dashboard and its document. CI fails
+//! ADR-051): the status rules, the DAG dashboard, its document and picture. CI fails
 //! when the committed files differ.
 
 use std::fmt::Write as _;
@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 pub const RULES: &str = "deploy/observability/vmalert/metrics/lake-dag.rules.json";
 pub const BOARD: &str = "deploy/observability/grafana/dashboards/d7-lake-dag.json";
 pub const DOC: &str = "docs/generated/lake-dag.md";
+pub const PICTURE: &str = "docs/generated/lake-dag.svg";
 
 /// Seconds since the collector's last heartbeat: WARN, and FAIL as the
 /// alert `MdCollectorDown`.
@@ -28,6 +29,11 @@ pub fn files() -> Vec<(&'static str, String)> {
         (RULES, text(&rules())),
         (BOARD, text(&board())),
         (DOC, doc()),
+        // One element a line, so that a change reads as a change.
+        (
+            PICTURE,
+            format!("{}\n", picture(false).replace("><", ">\n<")),
+        ),
     ]
 }
 
@@ -244,14 +250,16 @@ fn text(out: &mut String, x: i32, y: i32, s: &Style, t: &str) {
     );
 }
 
-fn picture() -> String {
+/// `live`: the background of the dashboard, whose overlays add the states,
+/// values and borders. Otherwise the picture stands alone in a document.
+fn picture(live: bool) -> String {
     let h = height();
     let mut o = format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {W} {h}\" width=\"{W}\" height=\"{h}\" preserveAspectRatio=\"none\" font-family=\"'Noto Sans','Noto Sans KR','Malgun Gothic',sans-serif\"><defs><marker id=\"a\" viewBox=\"0 0 10 8\" refX=\"9\" refY=\"4\" markerWidth=\"6.5\" markerHeight=\"5.5\" orient=\"auto\"><path d=\"M0,0 L10,4 L0,8z\" fill=\"{EDGE}\"/></marker><pattern id=\"g\" width=\"20\" height=\"20\" patternUnits=\"userSpaceOnUse\"><circle cx=\"1.5\" cy=\"1.5\" r=\"1.2\" fill=\"#dde3ea\"/></pattern></defs><rect width=\"{W}\" height=\"{h}\" fill=\"#fff\"/><rect y=\"{TOP}\" width=\"{W}\" height=\"{}\" fill=\"url(#g)\"/><path d=\"M0,{TOP}H{W}\" stroke=\"#c4c4c4\"/>",
         h - TOP
     );
     text(&mut o, 26, 41, &style(24, INK, true, true), "crypto_lake");
-    for (i, s) in State::ALL.into_iter().enumerate() {
+    for (i, s) in State::ALL.into_iter().enumerate().filter(|_| live) {
         let x = W - 470 + i as i32 * 116;
         let _ = write!(
             o,
@@ -295,10 +303,23 @@ fn picture() -> String {
         }
         let _ = write!(
             o,
-            "<rect x=\"{x}\" y=\"{y}\" width=\"{}\" height=\"{}\" rx=\"6\" fill=\"#fff\"/>",
-            CARD.0, CARD.1
+            "<rect x=\"{x}\" y=\"{y}\" width=\"{}\" height=\"{}\" rx=\"6\" fill=\"#fff\"{}/>",
+            CARD.0,
+            CARD.1,
+            if live {
+                String::new()
+            } else {
+                format!(" stroke=\"{INK}\" stroke-width=\"1.6\"")
+            }
         );
-        text(&mut o, x + 12, y + 26, &style(16, INK, true, true), t.id());
+        let line = if live { 26 } else { CARD.1 / 2 + 6 };
+        text(
+            &mut o,
+            x + 12,
+            y + line,
+            &style(16, INK, true, true),
+            t.id(),
+        );
     }
     o.push_str("</svg>");
     o
@@ -551,7 +572,7 @@ fn canvas() -> Value {
                 "placement": {"top": 0, "left": 0, "width": 100, "height": 100},
                 "border": {"color": {"fixed": "transparent"}},
                 "background": {"color": {"fixed": "#ffffff"},
-                    "image": {"mode": "fixed", "fixed": data_uri(&picture()), "field": ""}, "size": "fill"}}}})
+                    "image": {"mode": "fixed", "fixed": data_uri(&picture(true)), "field": ""}, "size": "fill"}}}})
 }
 
 /// One line per job and task, one cell per day: the worst result recorded

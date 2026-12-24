@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1960 514" width="1960" height="514" preserveAspectRatio="none" font-family="'Noto Sans','Noto Sans KR','Malgun Gothic',sans-serif">
+<defs>
+<marker id="a" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="6.5" markerHeight="5.5" orient="auto">
+<path d="M0,0 L10,4 L0,8z" fill="#a0aec0"/>
+</marker>
+<pattern id="g" width="20" height="20" patternUnits="userSpaceOnUse">
+<circle cx="1.5" cy="1.5" r="1.2" fill="#dde3ea"/>
+</pattern>
+</defs>
+<rect width="1960" height="514" fill="#fff"/>
+<rect y="64" width="1960" height="450" fill="url(#g)"/>
+<path d="M0,64H1960" stroke="#c4c4c4"/>
+<text x="26" y="41" font-size="24" fill="#1a1a1a" font-weight="700" font-family="'DejaVu Sans Mono','Menlo','Consolas',monospace">crypto_lake</text>
+<rect x="12" y="76" width="222" height="426" rx="10" fill="#e8f1fd" stroke="#a9c7ef" stroke-width="1.4"/>
+<text x="26" y="102" font-size="17" fill="#2f5fa8" font-weight="700" font-family="'DejaVu Sans Mono','Menlo','Consolas',monospace">md-collector</text>
+<text x="26" y="122" font-size="14" fill="#2f5fa8">always on</text>
+<rect x="256" y="76" width="466" height="426" rx="10" fill="#e8f1fd" stroke="#a9c7ef" stroke-width="1.4"/>
+<text x="270" y="102" font-size="17" fill="#2f5fa8" font-weight="700" font-family="'DejaVu Sans Mono','Menlo','Consolas',monospace">md-lake seal</text>
+<text x="270" y="122" font-size="14" fill="#2f5fa8">hourly</text>
+<rect x="744" y="76" width="710" height="426" rx="10" fill="#e8f1fd" stroke="#a9c7ef" stroke-width="1.4"/>
+<text x="758" y="102" font-size="17" fill="#2f5fa8" font-weight="700" font-family="'DejaVu Sans Mono','Menlo','Consolas',monospace">md-archiver</text>
+<text x="758" y="122" font-size="14" fill="#2f5fa8">daily</text>
+<rect x="1476" y="76" width="466" height="426" rx="10" fill="#e8f1fd" stroke="#a9c7ef" stroke-width="1.4"/>
+<text x="1490" y="102" font-size="17" fill="#2f5fa8" font-weight="700" font-family="'DejaVu Sans Mono','Menlo','Consolas',monospace">lake audit</text>
+<text x="1490" y="122" font-size="14" fill="#2f5fa8">daily</text>
+<rect x="26" y="149" width="194" height="92" rx="6" fill="#fff" stroke="#1a1a1a" stroke-width="1.6"/>
+<text x="38" y="201" font-size="16" fill="#1a1a1a" font-weight="700" font-family="'DejaVu Sans Mono','Menlo','Consolas',monospace">stream_ingest</text>
+<rect x="26" y="393" width="194" height="92" rx="6" fill="#fff" stroke="#1a1a1a" stroke-width="1.6"/>
+<text x="38" y="445" font-size="16" fill="#1a1a1a" font-weight="700" font-family="'DejaVu Sans Mono','Menlo','Consolas',monospace">reference_ingest</text>
+<path d="M220,195 C245,195 245,317 268,317" fill="none" stroke="#a0aec0" stroke-width="2" marker-end="url(#a)"/>
+<path d="M220,439 C245,439 245,317 268,317" fill="none" stroke="#a0aec0" stroke-width="2" marker-end="url(#a)"/>
+<rect x="270" y="271" width="194" height="92" rx="6" fill="#fff" stroke="#1a1a1a" stroke-width="1.6"/>
+<text x="282" y="323" font-size="16" fill="#1a1a1a" font-weight="700" font-family="'DejaVu Sans Mono','Menlo','Consolas',monospace">hour_seal</text>
+<path d="M464,317 C489,317 489,317 512,317" fill="none" stroke="#a0aec0" stroke-width="2" marker-end="url(#a)"/>
+<rect x="514" y="271" width="194" height="92" rx="6" fill="#fff" stroke="#1a1a1a" stroke-width="1.6"/>
+<text x="526" y="323" font-size="16" fill="#1a1a1a" font-weight="700" font-family="'DejaVu Sans Mono','Menlo','Consolas',monospace">day_seal</text>
+<path d="M708,317 C733,317 733,317 756,317" fill="none" stroke="#a0aec0" stroke-width="2" marker-end="url(#a)"/>
+<rect x="758" y="271" width="194" height="92" rx="6" fill="#fff" stroke="#1a1a1a" stroke-width="1.6"/>
+<text x="770" y="323" font-size="16" fill="#1a1a1a" font-weight="700" font-family="'DejaVu Sans Mono','Menlo','Consolas',monospace">scale_units</text>
+<path d="M952,317 C977,317 977,195 1000,195" fill="none" stroke="#a0aec0" stroke-width="2" marker-end="url(#a)"/>
+<rect x="1002" y="149" width="194" height="92" rx="6" fill="#fff" stroke="#1a1a1a" stroke-width="1.6"/>
+<text x="1014" y="201" font-size="16" fill="#1a1a1a" font-weight="700" font-family="'DejaVu Sans Mono','Menlo','Consolas',monospace">checkpoint_state</text>
+<path d="M952,317 C977,317 977,317 1000,317" fill="none" stroke="#a0aec0" stroke-width="2" marker-end="url(#a)"/>
+<rect x="1002" y="271" width="194" height="92" rx="6" fill="#fff" stroke="#1a1a1a" stroke-width="1.6"/>
+<text x="1014" y="323" font-size="16" fill="#1a1a1a" font-weight="700" font-family="'DejaVu Sans Mono','Menlo','Consolas',monospace">dedup_events</text>
+<path d="M952,317 C977,317 977,439 1000,439" fill="none" stroke="#a0aec0" stroke-width="2" marker-end="url(#a)"/>
+<rect x="1002" y="393" width="194" height="92" rx="6" fill="#fff" stroke="#1a1a1a" stroke-width="1.6"/>
+<text x="1014" y="445" font-size="16" fill="#1a1a1a" font-weight="700" font-family="'DejaVu Sans Mono','Menlo','Consolas',monospace">sparse_update</text>
+<path d="M1196,195 C1221,195 1221,317 1244,317" fill="none" stroke="#a0aec0" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1196,317 C1221,317 1221,317 1244,317" fill="none" stroke="#a0aec0" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1196,439 C1221,439 1221,317 1244,317" fill="none" stroke="#a0aec0" stroke-width="2" marker-end="url(#a)"/>
+<rect x="1246" y="271" width="194" height="92" rx="6" fill="#fff" stroke="#1a1a1a" stroke-width="1.6"/>
+<text x="1258" y="323" font-size="16" fill="#1a1a1a" font-weight="700" font-family="'DejaVu Sans Mono','Menlo','Consolas',monospace">commit_gaps</text>
+<path d="M1440,317 C1465,317 1465,317 1488,317" fill="none" stroke="#a0aec0" stroke-width="2" marker-end="url(#a)"/>
+<rect x="1490" y="271" width="194" height="92" rx="6" fill="#fff" stroke="#1a1a1a" stroke-width="1.6"/>
+<text x="1502" y="323" font-size="16" fill="#1a1a1a" font-weight="700" font-family="'DejaVu Sans Mono','Menlo','Consolas',monospace">verify_raw</text>
+<path d="M1684,317 C1709,317 1709,317 1732,317" fill="none" stroke="#a0aec0" stroke-width="2" marker-end="url(#a)"/>
+<rect x="1734" y="271" width="194" height="92" rx="6" fill="#fff" stroke="#1a1a1a" stroke-width="1.6"/>
+<text x="1746" y="323" font-size="16" fill="#1a1a1a" font-weight="700" font-family="'DejaVu Sans Mono','Menlo','Consolas',monospace">audit_tables</text>
+</svg>

@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1860 650" width="1860" height="650" font-family="'Noto Sans CJK KR','Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif">
+<!-- Icons: Lucide (ISC), Simple Icons (CC0). Edit this file directly. -->
+<defs>
+<marker id="m1a1a1a" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="6.5" markerHeight="5.5" orient="auto">
+<path d="M0,0 L10,4 L0,8z" fill="#1a1a1a"/>
+</marker>
+</defs>
+<rect width="1860" height="650" fill="#fff"/>
+<rect width="1860" height="650" fill="#ffffff"/>
+<rect x="0" y="0" width="1040" height="500" rx="10" fill="#f6f6f6" stroke="#c4c4c4" stroke-width="1.4"/>
+<circle cx="32" cy="30" r="17" fill="#4285f4"/>
+<text x="32" y="37" font-size="20" fill="#ffffff" text-anchor="middle" font-weight="700">1</text>
+<text x="60" y="38" font-size="23" fill="#1a1a1a" text-anchor="start" font-weight="700">Data pipeline</text>
+<rect x="1070" y="0" width="790" height="500" rx="10" fill="#f6f6f6" stroke="#c4c4c4" stroke-width="1.4"/>
+<circle cx="1102" cy="30" r="17" fill="#4285f4"/>
+<text x="1102" y="37" font-size="20" fill="#ffffff" text-anchor="middle" font-weight="700">2</text>
+<text x="1130" y="38" font-size="23" fill="#1a1a1a" text-anchor="start" font-weight="700">Research to live</text>
+<rect x="0" y="530" width="1860" height="118" rx="10" fill="#f6f6f6" stroke="#c4c4c4" stroke-width="1.4"/>
+<circle cx="32" cy="560" r="17" fill="#4285f4"/>
+<text x="32" y="567" font-size="20" fill="#ffffff" text-anchor="middle" font-weight="700">3</text>
+<text x="60" y="568" font-size="23" fill="#1a1a1a" text-anchor="start" font-weight="700">Observe</text>
+<rect x="20" y="75" width="262" height="100" rx="8" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+<path transform="translate(36,106.0) scale(1.5833333333333333)" d="M23.638 14.904c-1.602 6.43-8.113 10.34-14.542 8.736C2.67 22.05-1.244 15.525.362 9.105 1.962 2.67 8.475-1.243 14.9.358c6.43 1.605 10.342 8.115 8.738 14.548v-.002zm-6.35-4.613c.24-1.59-.974-2.45-2.64-3.03l.54-2.153-1.315-.33-.525 2.107c-.345-.087-.705-.167-1.064-.25l.526-2.127-1.32-.33-.54 2.165c-.285-.067-.565-.132-.84-.2l-1.815-.45-.35 1.407s.975.225.955.236c.535.136.63.486.615.766l-1.477 5.92c-.075.166-.24.406-.614.314.015.02-.96-.24-.96-.24l-.66 1.51 1.71.426.93.242-.54 2.19 1.32.327.54-2.17c.36.1.705.19 1.05.273l-.51 2.154 1.32.33.545-2.19c2.24.427 3.93.257 4.64-1.774.57-1.637-.03-2.58-1.217-3.196.854-.193 1.5-.76 1.68-1.93h.01zm-3.01 4.22c-.404 1.64-3.157.75-4.05.53l.72-2.9c.896.23 3.757.67 3.33 2.37zm.41-4.24c-.37 1.49-2.662.735-3.405.55l.654-2.64c.744.18 3.137.524 2.75 2.084v.006z" fill="#f7931a"/>
+<text x="86" y="121.0" font-size="22" fill="#1a1a1a" text-anchor="start" font-weight="700">Crypto</text>
+<text x="86" y="149.0" font-size="18" fill="#5f6368" text-anchor="start">real-time stream</text>
+<polyline points="282,125 326,125" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round" marker-end="url(#m1a1a1a)"/>
+<rect x="20" y="205" width="262" height="100" rx="8" fill="#ffffff" stroke="#5f6368" stroke-width="2" stroke-dasharray="8 6"/>
+<g transform="translate(36,237.0) scale(1.5)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M9 5v4" />
+  <rect width="4" height="6" x="7" y="9" rx="1" />
+  <path d="M9 15v2" />
+  <path d="M17 3v2" />
+  <rect width="4" height="8" x="15" y="5" rx="1" />
+  <path d="M17 13v3" />
+  <path d="M3 3v16a2 2 0 0 0 2 2h16" />
+</g>
+<text x="86" y="251.0" font-size="22" fill="#1a1a1a" text-anchor="start" font-weight="700">Korean stocks</text>
+<text x="86" y="279.0" font-size="18" fill="#5f6368" text-anchor="start">daily</text>
+<polyline points="282,255 326,255" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round" stroke-dasharray="8 6" marker-end="url(#m1a1a1a)"/>
+<rect x="20" y="335" width="262" height="100" rx="8" fill="#ffffff" stroke="#5f6368" stroke-width="2" stroke-dasharray="8 6"/>
+<g transform="translate(36,367.0) scale(1.5)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M10 18v-7" />
+  <path d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z" />
+  <path d="M14 18v-7" />
+  <path d="M18 18v-7" />
+  <path d="M3 22h18" />
+  <path d="M6 18v-7" />
+</g>
+<text x="86" y="381.0" font-size="22" fill="#1a1a1a" text-anchor="start" font-weight="700">Macro</text>
+<text x="86" y="409.0" font-size="18" fill="#5f6368" text-anchor="start">daily to monthly</text>
+<polyline points="282,385 326,385" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round" stroke-dasharray="8 6" marker-end="url(#m1a1a1a)"/>
+<rect x="330" y="75" width="130" height="360" rx="8" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+<g transform="translate(374,190) scale(1.75)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M12 15V3" />
+  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+  <path d="m7 10 5 5 5-5" />
+</g>
+<text x="395" y="265" font-size="21" fill="#1a1a1a" text-anchor="middle" font-weight="700">Collectors</text>
+<text x="395" y="292" font-size="18" fill="#5f6368" text-anchor="middle">one per</text>
+<text x="395" y="315" font-size="18" fill="#5f6368" text-anchor="middle">source</text>
+<path d="M508,196 v118 a73.0,11 0 0 0 146,0 v-118" fill="#fff" stroke="#1a1a1a" stroke-width="1.8"/>
+<ellipse cx="581.0" cy="196" rx="73.0" ry="11" fill="#fff" stroke="#1a1a1a" stroke-width="1.8"/>
+<text x="581" y="253" font-size="21" fill="#1a1a1a" text-anchor="middle" font-weight="700">raw_data</text>
+<text x="581" y="284" font-size="18" fill="#5f6368" text-anchor="middle">as received</text>
+<path d="M690,196 v118 a73.0,11 0 0 0 146,0 v-118" fill="#fff" stroke="#1a1a1a" stroke-width="1.8"/>
+<ellipse cx="763.0" cy="196" rx="73.0" ry="11" fill="#fff" stroke="#1a1a1a" stroke-width="1.8"/>
+<text x="763" y="253" font-size="21" fill="#1a1a1a" text-anchor="middle" font-weight="700">lake_house</text>
+<text x="763" y="284" font-size="18" fill="#5f6368" text-anchor="middle">clean tables</text>
+<path d="M872,196 v118 a73.0,11 0 0 0 146,0 v-118" fill="#fff" stroke="#5f6368" stroke-width="1.8" stroke-dasharray="8 6"/>
+<ellipse cx="945.0" cy="196" rx="73.0" ry="11" fill="#fff" stroke="#5f6368" stroke-width="1.8" stroke-dasharray="8 6"/>
+<text x="945" y="253" font-size="21" fill="#1a1a1a" text-anchor="middle" font-weight="700">data_mart</text>
+<text x="945" y="284" font-size="18" fill="#5f6368" text-anchor="middle">bars, features</text>
+<polyline points="460,255 504,255" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round" marker-end="url(#m1a1a1a)"/>
+<polyline points="654,255 686,255" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round" marker-end="url(#m1a1a1a)"/>
+<polyline points="836,255 868,255" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round" stroke-dasharray="8 6" marker-end="url(#m1a1a1a)"/>
+<rect x="1092" y="205" width="186" height="100" rx="8" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+<g transform="translate(1108,237.0) scale(1.5)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2" />
+  <path d="M6.453 15h11.094" />
+  <path d="M8.5 2h7" />
+</g>
+<text x="1158" y="263.0" font-size="22" fill="#1a1a1a" text-anchor="start" font-weight="700">Research</text>
+<polyline points="1018,255 1088,255" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round" stroke-dasharray="8 6" marker-end="url(#m1a1a1a)"/>
+<polyline points="763,183 763,110 1185,110 1185,201" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round" marker-end="url(#m1a1a1a)"/>
+<rect x="1330" y="75" width="250" height="360" rx="8" fill="#ffffff" stroke="#5f6368" stroke-width="2" stroke-dasharray="8 6"/>
+<text x="1455" y="112" font-size="23" fill="#1a1a1a" text-anchor="middle" font-weight="700">Strategy</text>
+<text x="1455" y="138" font-size="18" fill="#5f6368" text-anchor="middle">same code in both</text>
+<rect x="1350" y="160" width="210" height="90" rx="8" fill="#ffffff" stroke="#5f6368" stroke-width="2" stroke-dasharray="8 6"/>
+<g transform="translate(1366,187.0) scale(1.5)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+  <path d="M3 3v5h5" />
+  <path d="M12 7v5l4 2" />
+</g>
+<text x="1416" y="213.0" font-size="22" fill="#1a1a1a" text-anchor="start" font-weight="700">Backtest</text>
+<rect x="1350" y="325" width="210" height="90" rx="8" fill="#ffffff" stroke="#5f6368" stroke-width="2" stroke-dasharray="8 6"/>
+<g transform="translate(1366,352.0) scale(1.5)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M16.247 7.761a6 6 0 0 1 0 8.478" />
+  <path d="M19.075 4.933a10 10 0 0 1 0 14.134" />
+  <path d="M4.925 19.067a10 10 0 0 1 0-14.134" />
+  <path d="M7.753 16.239a6 6 0 0 1 0-8.478" />
+  <circle cx="12" cy="12" r="2" />
+</g>
+<text x="1416" y="378.0" font-size="22" fill="#1a1a1a" text-anchor="start" font-weight="700">Live</text>
+<polyline points="1278,255 1300,255 1300,205 1346,205" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round" stroke-dasharray="8 6" marker-end="url(#m1a1a1a)"/>
+<polyline points="1455,250 1455,321" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round" stroke-dasharray="8 6" marker-end="url(#m1a1a1a)"/>
+<text x="1468" y="293" font-size="18" fill="#5f6368" text-anchor="start">pass</text>
+<rect x="1655" y="75" width="185" height="100" rx="8" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+<g transform="translate(1671,107.0) scale(1.5)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M10 12h4" />
+  <path d="M10 8h4" />
+  <path d="M14 21v-3a2 2 0 0 0-4 0v3" />
+  <path d="M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2" />
+  <path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16" />
+</g>
+<text x="1721" y="133.0" font-size="22" fill="#1a1a1a" text-anchor="start" font-weight="700">Exchange</text>
+<rect x="1655" y="320" width="185" height="100" rx="8" fill="#ffffff" stroke="#5f6368" stroke-width="2" stroke-dasharray="8 6"/>
+<g transform="translate(1671,352.0) scale(1.5)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+  <path d="m9 12 2 2 4-4" />
+</g>
+<text x="1721" y="366.0" font-size="22" fill="#1a1a1a" text-anchor="start" font-weight="700">OMS</text>
+<text x="1721" y="394.0" font-size="18" fill="#5f6368" text-anchor="start">risk check</text>
+<polyline points="1655,125 1618,125 1618,345 1564,345" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round" stroke-dasharray="8 6" marker-end="url(#m1a1a1a)"/>
+<text x="1630" y="235" font-size="18" fill="#5f6368" text-anchor="start">quotes</text>
+<polyline points="1560,395 1651,395" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round" stroke-dasharray="8 6" marker-end="url(#m1a1a1a)"/>
+<polyline points="1747,320 1747,179" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round" stroke-dasharray="8 6" marker-end="url(#m1a1a1a)"/>
+<text x="1759" y="255" font-size="18" fill="#5f6368" text-anchor="start">orders</text>
+<polyline points="1747,420 1747,466 581,466 581,329" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round" stroke-dasharray="8 6" marker-end="url(#m1a1a1a)"/>
+<text x="1180" y="459" font-size="18" fill="#5f6368" text-anchor="middle" stroke="#f6f6f6" stroke-width="4" paint-order="stroke">fills</text>
+<rect x="190" y="544" width="390" height="90" rx="8" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+<g transform="translate(206,571.0) scale(1.5)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <ellipse cx="12" cy="5" rx="9" ry="3" />
+  <path d="M3 5v14a9 3 0 0 0 18 0V5" />
+  <path d="M3 12a9 3 0 0 0 18 0" />
+</g>
+<text x="256" y="585.0" font-size="22" fill="#1a1a1a" text-anchor="start" font-weight="700">Data</text>
+<text x="256" y="613.0" font-size="18" fill="#5f6368" text-anchor="start">fresh, no gaps</text>
+<rect x="605" y="544" width="390" height="90" rx="8" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+<g transform="translate(621,571.0) scale(1.5)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <rect width="20" height="8" x="2" y="2" rx="2" ry="2" />
+  <rect width="20" height="8" x="2" y="14" rx="2" ry="2" />
+  <line x1="6" x2="6.01" y1="6" y2="6" />
+  <line x1="6" x2="6.01" y1="18" y2="18" />
+</g>
+<text x="671" y="585.0" font-size="22" fill="#1a1a1a" text-anchor="start" font-weight="700">System</text>
+<text x="671" y="613.0" font-size="18" fill="#5f6368" text-anchor="start">running, disk space</text>
+<rect x="1020" y="544" width="390" height="90" rx="8" fill="#ffffff" stroke="#5f6368" stroke-width="2" stroke-dasharray="8 6"/>
+<g transform="translate(1036,571.0) scale(1.5)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="18" cy="18" r="3" />
+  <circle cx="6" cy="6" r="3" />
+  <path d="M13 6h3a2 2 0 0 1 2 2v7" />
+  <path d="M11 18H8a2 2 0 0 1-2-2V9" />
+</g>
+<text x="1086" y="585.0" font-size="22" fill="#1a1a1a" text-anchor="start" font-weight="700">Strategy</text>
+<text x="1086" y="613.0" font-size="18" fill="#5f6368" text-anchor="start">live vs backtest, can stop orders</text>
+<rect x="1435" y="544" width="405" height="90" rx="8" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+<g transform="translate(1451,571.0) scale(1.5)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M10.268 21a2 2 0 0 0 3.464 0" />
+  <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" />
+</g>
+<text x="1501" y="585.0" font-size="22" fill="#1a1a1a" text-anchor="start" font-weight="700">Alert</text>
+<text x="1501" y="613.0" font-size="18" fill="#5f6368" text-anchor="start">message on failure</text>
+</svg>
