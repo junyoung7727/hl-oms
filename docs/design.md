@@ -38,6 +38,10 @@ C4 모델로 보면 1장의 그림이 컨텍스트, 아래 그림이 컨테이�
 
 ### 2.2 데이터 모델과 스키마
 
+[![ERD](generated/lake-erd.svg)](generated/lake-erd.html)
+
+**[눌러 보는 ERD 열기](generated/lake-erd.html)** (브라우저에서 연다). 표, 칸, 선을 누르면 그 연결만 남고 조인 조건이 나온다. 스키마 계약에서 자동으로 만들고, 계약과 다르면 CI가 막는다. `trading`의 표 세 개는 계약만 있고 아직 쌓이지 않는다.
+
 **네 층**
 
 | 층 | 담는 것 | 형식 | 파티션 | 바뀌는가 |
@@ -72,7 +76,10 @@ C4 모델로 보면 1장의 그림이 컨텍스트, 아래 그림이 컨테이�
 - 거의 모든 표에 `venue`, `market`, `symbol`, `channel`과 받은 시각 `recv_ns`가 있다(`gap`은 시작과 끝 시각, `instrument`는 `channel` 없음).
 - 원본을 찾아가는 칸: `l0_file_id`(원본 파일), `rec_no`(그 안의 번호), `conn_id`, `frame_no`, `parser_ver`(변환 규칙 버전).
 
-**`trade`**: 체결 한 건이 한 행. 키는 거래소, 시장, 종목, `trade_id`
+<details>
+<summary><b>표마다의 칸 설명</b></summary>
+
+**[`trade`](generated/lake-erd.html#trade)**: 체결 한 건이 한 행. 키는 거래소, 시장, 종목, `trade_id`
 
 | 칸 | 타입 | NULL | 뜻 |
 |---|---|---|---|
@@ -84,7 +91,7 @@ C4 모델로 보면 1장의 그림이 컨텍스트, 아래 그림이 컨테이�
 | `flags` | int32 |  | 비트 0 블록 체결, 비트 1 RPI 체결 |
 | `msg_idx` | int16 |  | 메시지 안의 몇 번째 체결인지 |
 
-**`book_msg`**: 호가 메시지 한 건이 한 행. 키는 원본 파일과 번호, `kind`, `recv_ns`
+**[`book_msg`](generated/lake-erd.html#book_msg)**: 호가 메시지 한 건이 한 행. 키는 원본 파일과 번호, `kind`, `recv_ns`
 
 | 칸 | 타입 | NULL | 뜻 |
 |---|---|---|---|
@@ -95,7 +102,7 @@ C4 모델로 보면 1장의 그림이 컨텍스트, 아래 그림이 컨테이�
 | `update_id`, `prev_update_id`, `first_update_id`, `venue_seq` | int64 | 가능 | 거래소 순번. 빠진 메시지를 찾는 데 쓴다 |
 | `bid_px`, `bid_qty`, `ask_px`, `ask_qty` | `list<int64>` |  | 단계별 가격과 수량. 수량 0은 그 가격이 사라졌다는 뜻 |
 
-**`ticker`**: 시세 메시지 한 건이 한 행. 변경 행의 NULL은 0이 아니라 **바뀌지 않았다**는 뜻이다
+**[`ticker`](generated/lake-erd.html#ticker)**: 시세 메시지 한 건이 한 행. 변경 행의 NULL은 0이 아니라 **바뀌지 않았다**는 뜻이다
 
 | 칸 | 타입 | NULL | 뜻 |
 |---|---|---|---|
@@ -108,7 +115,7 @@ C4 모델로 보면 1장의 그림이 컨텍스트, 아래 그림이 컨테이�
 | `next_funding_ns` | int64 | 가능 | 다음 펀딩 시각 |
 | `open_interest` | int64 | 가능 | 미결제약정 |
 
-**`instrument`**: 종목 정보를 조회할 때마다 종목당 한 행
+**[`instrument`](generated/lake-erd.html#instrument)**: 종목 정보를 조회할 때마다 종목당 한 행
 
 | 칸 | 타입 | NULL | 뜻 |
 |---|---|---|---|
@@ -116,7 +123,7 @@ C4 모델로 보면 1장의 그림이 컨텍스트, 아래 그림이 컨테이�
 | `contract_type`, `settle_coin` | string | 가능 | 계약 종류, 결제 코인 |
 | `venue_ts_ns` | int64 | 가능 | 응답에 적힌 시각 |
 
-**`gap`**: 믿을 수 없거나 연결이 바뀐 구간 하나가 한 행
+**[`gap`](generated/lake-erd.html#gap)**: 믿을 수 없거나 연결이 바뀐 구간 하나가 한 행
 
 | 칸 | 타입 | NULL | 뜻 |
 |---|---|---|---|
@@ -124,6 +131,8 @@ C4 모델로 보면 1장의 그림이 컨텍스트, 아래 그림이 컨테이�
 | `start_recv_ns` | int64 |  | 빈 구간의 시작 |
 | `end_recv_ns` | int64 | 가능 | 빈 구간의 끝 |
 | `last_good_update_id`, `next_update_id` | int64 | 가능 | 끊기기 전과 다시 이어진 순번 |
+
+</details>
 
 `gap.kind`의 값: `seq_gap`, `reconnect`, `resnapshot`, `stale`, `parse_error`, `crash_truncate`, `handover`, `overflow`, `disk_floor`, `clock_step`, `collector_down`
 

@@ -16,6 +16,7 @@
 mod bench;
 mod dag;
 mod digest;
+mod erd;
 mod joint;
 mod layers;
 mod loadgen;

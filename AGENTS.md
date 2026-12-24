@@ -25,5 +25,5 @@
 | `crates/oms-sim` | 결정적 시뮬레이션(장애 주입) |
 | `crates/http-fake` | loopback 가짜 HTTP/WS 서버(시험용) |
 | `crates/watcher` | 독립 워처(OMS 코드에 의존하지 않음) |
-| `crates/xtask` | 수용 시험, 변이 점검, 성능, 문서 생성기 |
+| `crates/xtask` | 수용 시험, 변이 점검, 성능, 문서 생성기(레이크 DAG와 ERD 포함) |
 | `tools/ci/` | CI 검사 스크립트와 그 자체 시험(`selftest.sh`). 소유자 확인이 필요한 경로: `owner_review_paths.txt`, 층 규칙: `layers.toml` |
