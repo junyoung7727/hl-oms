@@ -9,6 +9,8 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
+use lake_dag::{Job, Task};
+
 use crate::fs::{Fs, Held, LakeFile, parent};
 use crate::paths::L0Path;
 use crate::qraw::{self, Header, Record, Src};
@@ -77,6 +79,8 @@ pub struct SealSettings {
     pub session_gap_ns: i64,
     pub layout: Layout,
     pub measure_layouts: bool,
+    /// The results of the run's two tasks (ADR-051).
+    pub tasks: lake_dag::Recorder,
     #[doc(hidden)]
     pub fault: Option<Fault>,
 }
@@ -101,6 +105,7 @@ impl SealSettings {
             session_gap_ns: 10_000_000_000,
             layout: Layout::BySymbol,
             measure_layouts: false,
+            tasks: lake_dag::Recorder::default(),
             fault: None,
         }
     }
@@ -336,6 +341,9 @@ impl Sealer {
         let start = clock.now_ns();
         let last_closed = time::hour_start(start) - HOUR_NS;
         let mut earliest = None;
+        let tasks = &self.s.tasks;
+        tasks.begin(Job::Seal);
+        tasks.enter(Task::HourSeal);
         let hours = self.seal_hours(
             start,
             last_closed,
@@ -346,10 +354,43 @@ impl Sealer {
         );
         // A failed hour makes only its own date wait (2.7): the day seal
         // runs before the error is returned.
-        let days = self.seal_days(clock, last_closed, earliest, report);
+        if hours.is_err() {
+            tasks.fail_entered();
+        }
+        tasks.finish(Task::HourSeal);
+        tasks.value(Task::HourSeal, report.sealed.len() as f64);
+        if hours.is_ok() && report.sealed.is_empty() && report.waiting_on.is_some() {
+            // A file still held blocks the seal: not an OK. The last
+            // result grows old and becomes a FAIL.
+            tasks.idle(Task::HourSeal);
+        }
+        let days = self.record_days(report, |report| {
+            self.seal_days(clock, last_closed, earliest, report)
+        });
         hours?;
         days?;
         Ok(())
+    }
+
+    /// `f` seals dates: the day seal's result.
+    pub(crate) fn record_days(
+        &self,
+        report: &mut SealReport,
+        f: impl FnOnce(&mut SealReport) -> Result<(), SealError>,
+    ) -> Result<(), SealError> {
+        let tasks = &self.s.tasks;
+        tasks.enter(Task::DaySeal);
+        let days = f(report);
+        if days.is_err() {
+            tasks.fail_entered();
+        } else if report.days_sealed.is_empty() {
+            // 23 of 24 runs: the last day seal's result stays.
+            tasks.leave();
+            tasks.idle(Task::DaySeal);
+        }
+        tasks.finish(Task::DaySeal);
+        tasks.value(Task::DaySeal, report.days_sealed.len() as f64);
+        days
     }
 
     /// The per-venue seal lock: one seal or day seal run at a time.

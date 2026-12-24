@@ -2,10 +2,15 @@
 //! venue (spec D9).
 //!
 //! ```text
-//! md-lake seal      --venue V --lake DIR --first-hour YYYY-MM-DDTHH [--layout by_symbol|by_connection] [--now-ns N] [--telegram FILE]
-//! md-lake seal-days --venue V --lake DIR --first-hour YYYY-MM-DDTHH --from YYYY-MM-DD [--now-ns N]
+//! md-lake seal      --venue V --lake DIR --first-hour YYYY-MM-DDTHH [--layout by_symbol|by_connection] [--now-ns N] [--telegram FILE] [--vm 127.0.0.1:<port>]
+//! md-lake seal-days --venue V --lake DIR --first-hour YYYY-MM-DDTHH --from YYYY-MM-DD [--now-ns N] [--vm 127.0.0.1:<port>]
 //! md-lake verify    --venue V --lake DIR --date YYYY-MM-DD --json [--now-ns N]
+//! md-lake task      --venue V --vm 127.0.0.1:<port> --task T --result ok|skipped|fail --seconds N --value N
 //! ```
+//!
+//! `--vm` pushes the results of the run's DAG tasks (ADR-051); a push that
+//! is not taken is reported and does not change the exit code of a seal.
+//! `task` records one result of a job that is a script (the audit).
 //!
 //! Exit codes: 0 done (hours waiting on a locked file are reported, not an
 //! error), 1 seal or I/O error, 2 usage error or unknown venue (nothing is
@@ -15,6 +20,8 @@
 //! value in the future is refused unless `MD_LAKE_TEST_ALLOW_FUTURE_NOW=1`.
 
 use md_collector::registry;
+use lake_dag::push::{Vm, push};
+use lake_dag::{Job, State, Task};
 use md_lake::fs::RealFs;
 use alert_direct::{AlertConfig, AlertDirect, Route, TelegramConfig};
 use md_lake::seal::{Clock, Layout, SealError, SealReport, SealSettings, Sealer};
@@ -31,7 +38,7 @@ fn arg(args: &[String], name: &str) -> Option<String> {
 
 fn usage() -> i32 {
     eprintln!(
-        "usage:\n  md-lake seal --venue V --lake DIR --first-hour YYYY-MM-DDTHH [--layout by_symbol|by_connection] [--now-ns N]\n  md-lake seal-days --venue V --lake DIR --first-hour YYYY-MM-DDTHH --from YYYY-MM-DD [--now-ns N]\n  md-lake verify --venue V --lake DIR --date YYYY-MM-DD --json [--now-ns N]"
+        "usage:\n  md-lake seal --venue V --lake DIR --first-hour YYYY-MM-DDTHH [--layout by_symbol|by_connection] [--now-ns N] [--vm 127.0.0.1:<port>]\n  md-lake seal-days --venue V --lake DIR --first-hour YYYY-MM-DDTHH --from YYYY-MM-DD [--now-ns N] [--vm 127.0.0.1:<port>]\n  md-lake verify --venue V --lake DIR --date YYYY-MM-DD --json [--now-ns N]\n  md-lake task --venue V --vm 127.0.0.1:<port> --task T --result ok|skipped|fail --seconds N --value N"
     );
     2
 }
@@ -73,10 +80,58 @@ fn seal_exit(e: &SealError) -> i32 {
     }
 }
 
+/// `md-lake task`: one result of a task of the audit job.
+fn record_task(args: &[String]) -> i32 {
+    let number = |name| {
+        arg(args, name)
+            .and_then(|v| v.parse::<f64>().ok())
+            .filter(|n| n.is_finite() && *n >= 0.0)
+    };
+    let venue = arg(args, "--venue").and_then(|v| registry::venue(&v));
+    let task = arg(args, "--task")
+        .and_then(|t| Task::parse(&t))
+        .filter(|t| t.job() == Job::Audit);
+    let state = match arg(args, "--result").as_deref() {
+        Some("ok") => Some(State::Ok),
+        Some("skipped") => Some(State::Skipped),
+        Some("fail") => Some(State::Fail),
+        _ => None,
+    };
+    let (Some(venue), Some(task), Some(state), Some(seconds), Some(value), Some(vm)) = (
+        venue,
+        task,
+        state,
+        number("--seconds"),
+        number("--value"),
+        arg(args, "--vm"),
+    ) else {
+        return usage();
+    };
+    let vm = match Vm::parse(&vm) {
+        Ok(vm) => vm,
+        Err(e) => {
+            eprintln!("{e}");
+            return 2;
+        }
+    };
+    let now_ms = md_collector::wall_ns().div_euclid(1_000_000);
+    let body = lake_dag::lines(venue.name(), task, state, seconds, value, now_ms);
+    match push(&vm, &body) {
+        Ok(()) => 0,
+        Err(e) => {
+            eprintln!("{e}");
+            1
+        }
+    }
+}
+
 fn run(args: &[String]) -> i32 {
     let Some(cmd) = args.first().map(String::as_str) else {
         return usage();
     };
+    if cmd == "task" {
+        return record_task(args);
+    }
     if !matches!(cmd, "seal" | "seal-days" | "verify") {
         return usage();
     }
@@ -134,12 +189,20 @@ fn run(args: &[String]) -> i32 {
             return 2;
         }
     };
+    let vm = match arg(args, "--vm").map(|v| Vm::parse(&v)).transpose() {
+        Ok(vm) => vm,
+        Err(e) => {
+            eprintln!("{e}");
+            return 2;
+        }
+    };
     let mut s = SealSettings::new(venue.name(), SEALER, ver, &host, first_hour);
     s.layout = match arg(args, "--layout").as_deref() {
         None | Some("by_symbol") => Layout::BySymbol,
         Some("by_connection") => Layout::ByConnection,
         Some(_) => return usage(),
     };
+    let tasks = s.tasks.clone();
     let sealer = Sealer::new(RealFs::new(&lake), s);
     let classify = |r: &md_lake::qraw::Record| venue.classify(r);
     let mut report = SealReport::default();
@@ -156,6 +219,16 @@ fn run(args: &[String]) -> i32 {
     };
     // R12: hours noted before an error are alerted too.
     send_down_alert(alert, &report.collector_down_hours);
+    if let Some(vm) = vm {
+        let now_ms = clock.now_ns().div_euclid(1_000_000);
+        let body = tasks.body(venue.name(), now_ms);
+        // Empty: another run held the lock.
+        if !body.is_empty()
+            && let Err(e) = push(&vm, &body)
+        {
+            eprintln!("the task results: {e}");
+        }
+    }
     match result {
         Ok(()) => {
             println!("{}", report_json(&report));

@@ -20,6 +20,7 @@ md-core = { path = "../md-core" }
 md-bybit = { path = "../md-bybit" }
 md-feed = { path = "../md-feed" }
 md-lake = { path = "../md-lake" }
+lake-dag = { path = "../lake-dag" }
 alert-direct = { path = "../alert-direct" }
 obs-push = { path = "../obs-push" }
 serde = { workspace = true }

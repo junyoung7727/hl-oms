@@ -13,6 +13,7 @@ pub const FUNCTIONS: &[&str] = &[
     "absent_over_time",
     "last_over_time",
     "tfirst_over_time",
+    "tlast_over_time",
     "max_over_time",
     "min_over_time",
     "sum_over_time",
@@ -363,13 +364,22 @@ fn dropping_spans(t: &[Tok], label: &str) -> Vec<(usize, usize)> {
 pub fn keeping(expr: &str, label: &str) -> Vec<(String, Vec<Matcher>)> {
     let t = tokens(expr, &mut Vec::new());
     let spans = dropping_spans(&t, label);
+    outside(&t, &spans)
+}
+
+/// Every metric selector of `expr` with its matchers.
+pub fn selectors(expr: &str) -> Vec<(String, Vec<Matcher>)> {
+    outside(&tokens(expr, &mut Vec::new()), &[])
+}
+
+fn outside(t: &[Tok], spans: &[(usize, usize)]) -> Vec<(String, Vec<Matcher>)> {
     let mut out = Vec::new();
     let mut i = 0;
     while i < t.len() {
         match &t[i] {
             Tok::Ident(w) if LIST_KEYWORDS.contains(&w.as_str()) => {
                 if t.get(i + 1) == Some(&Tok::Open('(')) {
-                    i = closing(&t, i + 1).map_or(t.len(), |c| c + 1);
+                    i = closing(t, i + 1).map_or(t.len(), |c| c + 1);
                     continue;
                 }
             }
@@ -380,7 +390,7 @@ pub fn keeping(expr: &str, label: &str) -> Vec<(String, Vec<Matcher>)> {
                 if !function {
                     let mut s = Scan::default();
                     let next = if t.get(i + 1) == Some(&Tok::Open('{')) {
-                        matchers(&t, i + 2, &mut s)
+                        matchers(t, i + 2, &mut s)
                     } else {
                         i + 1
                     };
@@ -392,11 +402,11 @@ pub fn keeping(expr: &str, label: &str) -> Vec<(String, Vec<Matcher>)> {
                 }
             }
             Tok::Open('{') => {
-                i = matchers(&t, i + 1, &mut Scan::default());
+                i = matchers(t, i + 1, &mut Scan::default());
                 continue;
             }
             Tok::Open('[') => {
-                i = closing(&t, i).map_or(t.len(), |c| c + 1);
+                i = closing(t, i).map_or(t.len(), |c| c + 1);
                 continue;
             }
             _ => {}

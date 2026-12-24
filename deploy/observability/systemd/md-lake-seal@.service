@@ -21,4 +21,4 @@ MemoryMax=1G
 # Ends a hung seal only; the next hour's run resumes from the seal log.
 # systemd never starts a second run of an active oneshot (ADR-035).
 TimeoutStartSec=6h
-ExecStart=/usr/local/bin/md-lake seal --venue %i --lake ${LAKE} --first-hour ${FIRST_HOUR} --telegram ${TELEGRAM}
+ExecStart=/usr/local/bin/md-lake seal --venue %i --lake ${LAKE} --first-hour ${FIRST_HOUR} --telegram ${TELEGRAM} --vm 127.0.0.1:8428

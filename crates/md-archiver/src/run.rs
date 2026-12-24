@@ -8,13 +8,14 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use lake_dag::{Job, Task};
 use md_lake::time::{DAY_NS, date, date_start};
 use serde_json::json;
 
-use crate::build::{BuildError, Built, DiskCheck, Settings, build_date, tmp_path};
+use crate::build::{BuildError, Built, DiskCheck, Settings, build_date, task_of_table, tmp_path};
 use crate::commit::{commit, unmark};
 use crate::input::{DateState, date_state, has_l1, l0_dates};
-use crate::metrics::{Vm, date_lines, pending_path, push, read_pending, run_lines, write_pending};
+use crate::metrics::{PENDING_TASKS, Vm, date_lines, pending_path, push, read_pending, run_lines, write_pending};
 use crate::registry;
 use crate::retain::{Retained, retain};
 use crate::table::Table;
@@ -112,6 +113,7 @@ fn range(from: &str, to: &str) -> Option<Vec<String>> {
 }
 
 pub fn run(args: &RunArgs) -> Result<RunReport, RunError> {
+    let run_start = std::time::Instant::now();
     let venue = registry::venue(&args.venue)
         .ok_or_else(|| err(2, format!("unknown venue {}", args.venue)))?;
     let rebuild = match &args.rebuild {
@@ -175,6 +177,13 @@ pub fn run(args: &RunArgs) -> Result<RunReport, RunError> {
         &mut metrics,
     );
     drop(lock);
+    if result.is_err() {
+        args.settings.tasks.fail_entered();
+    }
+    // The run's end, as the time the job's handler records.
+    let spent = i64::try_from(run_start.elapsed().as_millis()).unwrap_or(i64::MAX);
+    let end_ms = args.now_ns.div_euclid(1_000_000).saturating_add(spent);
+    metrics.push_tasks(&args.settings.tasks.body(venue.name(), end_ms));
     let not_pushed = metrics.not_pushed.join("; ");
     let hint = format!(
         "the next run with --vm pushes the date batches waiting in {}",
@@ -225,6 +234,7 @@ impl Metrics<'_> {
             }
         };
         let before = pending.len();
+        // Dates in order, then `PENDING_TASKS`.
         let dates: Vec<String> = pending.keys().cloned().collect();
         for d in dates {
             if let Err(e) = push(vm, &pending[&d]) {
@@ -271,6 +281,31 @@ impl Metrics<'_> {
                     )),
                 }
             }
+        }
+    }
+
+    /// The task results of the last date this run built or tried (ADR-051);
+    /// none when it had nothing to build. Kept when not taken: the next run
+    /// may have nothing to build, and these would then never arrive.
+    fn push_tasks(&mut self, body: &str) {
+        let Some(vm) = self.vm.filter(|_| !body.is_empty()) else {
+            return;
+        };
+        let taken = push(vm, body);
+        let changed = match (&taken, &mut self.pending) {
+            (Ok(()), Some(p)) => p.remove(PENDING_TASKS).is_some(),
+            (Err(_), Some(p)) => {
+                p.insert(PENDING_TASKS.to_string(), body.to_string());
+                true
+            }
+            (_, None) => false,
+        };
+        if let Err(e) = taken {
+            log(json!({"run": "tasks_not_pushed", "error": e}));
+            self.not_pushed.push(format!("the task results: {e}"));
+        }
+        if changed {
+            self.save();
         }
     }
 
@@ -339,12 +374,16 @@ fn build_dates(
             unmark(&args.lake, venue.name(), &d).map_err(|e| err(1, e.to_string()))?;
         }
         let started = std::time::Instant::now();
+        let tasks = &settings.tasks;
+        let earlier = tasks.take();
+        tasks.begin(Job::Archiver);
         let built = match build_date(&args.lake, fs, venue, &d, &settings) {
             Ok(b) => b,
             Err(e) => {
                 remove_built_tmp(&args.lake, venue.name());
                 match e {
                     BuildError::Wait(why) => {
+                        tasks.restore(earlier);
                         log(json!({"date": d, "waiting": why}));
                         if rebuild {
                             return Err(err(1, format!("{d}: {why}")));
@@ -360,6 +399,11 @@ fn build_dates(
         if let Err(e) = commit(&args.lake, venue.name(), &built, None) {
             remove_built_tmp(&args.lake, venue.name());
             return Err(err(1, format!("{d}: commit: {e}")));
+        }
+        tasks.finish(Task::CommitGaps);
+        for task in Task::ALL.into_iter().filter(|t| t.job() == Job::Archiver) {
+            let of = built.files.iter().filter(|f| task_of_table(f.table) == task);
+            tasks.value(task, of.map(|f| f.rows).sum::<u64>() as f64);
         }
         let mut rows = serde_json::Map::new();
         for f in &built.files {

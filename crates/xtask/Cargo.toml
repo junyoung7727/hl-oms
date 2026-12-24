@@ -11,6 +11,7 @@ publish.workspace = true
 oms-core = { workspace = true }
 oms-journal = { workspace = true }
 oms-api = { workspace = true }
+lake-dag = { path = "../lake-dag" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 toml = "1.1.6"

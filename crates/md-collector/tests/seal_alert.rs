@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use common::*;
 use http_fake::{Answer, FakeHttp, dead_addr};
+use md_lake::paths::L0Path;
 
 /// 2026-01-02 14:00:00 UTC.
 const T14: i64 = 1_767_362_400_000_000_000;
@@ -58,8 +59,8 @@ fn seal_sends_one_md_p1_for_down_hours() {
     let dir = test_dir("seal-alert");
     let tg = FakeHttp::start(Answer::Reply(200, r#"{"ok":true}"#.into()));
     let file = token_file(&dir, 0o600);
-    // Hours 14 and 15 are closed and have no open file; the fake
-    // VictoriaMetrics is not involved at all (the seal never pushes).
+    // Hours 14 and 15 are closed and have no open file. No VictoriaMetrics
+    // is involved: without --vm the seal pushes nothing.
     let now = T14 + 2 * HOUR + S;
     let (code, out, err) = run(
         &dir,
@@ -124,4 +125,107 @@ fn seal_alert_config_refused_before_the_lake() {
     assert_eq!(code, 2, "--telegram-api alone");
     assert!(!dir.join("lake").exists(), "nothing touched");
     assert!(tg.requests().is_empty());
+}
+
+/// The task states a run pushed: `(task, state)`.
+fn pushed(vm: &FakeHttp) -> Vec<(String, String)> {
+    vm.requests()
+        .iter()
+        .flat_map(|r| {
+            assert_eq!(r.path(), "/api/v1/import/prometheus");
+            let body = r.body_str();
+            body.lines()
+                .filter_map(|l| {
+                    let rest = l.strip_prefix("lake_task_state{task=\"")?;
+                    let (task, rest) = rest.split_once("\",venue=\"bybit\"} ")?;
+                    Some((task.to_string(), rest.split(' ').next()?.to_string()))
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+#[test]
+fn a_seal_records_its_tasks_and_a_dead_vm_does_not_fail_it() {
+    let dir = test_dir("seal-tasks");
+    let vm = FakeHttp::start(Answer::Reply(204, String::new()));
+    let addr = vm.addr().to_string();
+    let own = |t: &str, s: &str| (t.to_string(), s.to_string());
+    // One closed hour, the day not over: the day seal had no work, so its
+    // last result is left as it is.
+    let (code, _, err) = run(&dir, &["--vm", &addr], T14 + HOUR + S);
+    assert_eq!(code, 0, "{err}");
+    assert_eq!(pushed(&vm), [own("hour_seal", "0")]);
+    // The day is over.
+    let vm = FakeHttp::start(Answer::Reply(204, String::new()));
+    let (code, _, err) = run(&dir, &["--vm", &vm.addr().to_string()], T14 + 11 * HOUR + S);
+    assert_eq!(code, 0, "{err}");
+    assert_eq!(pushed(&vm), [own("hour_seal", "0"), own("day_seal", "0")]);
+    // An hour that cannot be sealed: a folder where its seal log goes.
+    let bad = test_dir("seal-tasks-bad");
+    let log = L0Path::SealLog {
+        venue: "bybit".into(),
+        date: "2026-01-02".into(),
+        hour: 14,
+    };
+    std::fs::create_dir_all(bad.join("lake").join(log.to_path())).expect("mkdir");
+    let vm = FakeHttp::start(Answer::Reply(204, String::new()));
+    let (code, _, _) = run(&bad, &["--vm", &vm.addr().to_string()], T14 + HOUR + S);
+    assert_eq!(code, 1);
+    assert_eq!(pushed(&vm), [own("hour_seal", "3")]);
+    // The person's own day seal records it too, and a VictoriaMetrics that
+    // is down changes no exit code.
+    let days = |lake: &std::path::Path, vm: &str| {
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_md-lake"))
+            .args(["seal-days", "--venue", "bybit", "--first-hour", "2026-01-02T14"])
+            .args(["--from", "2026-01-02", "--vm", vm, "--lake"])
+            .arg(lake.join("lake"))
+            .args(["--now-ns", &(T14 + 11 * HOUR + S).to_string()])
+            .env("MD_LAKE_TEST_ALLOW_FUTURE_NOW", "1")
+            .output()
+            .expect("run md-lake");
+        (out.status.code(), String::from_utf8_lossy(&out.stderr).into_owned())
+    };
+    let vm = FakeHttp::start(Answer::Reply(204, String::new()));
+    assert_eq!(days(&dir, &vm.addr().to_string()).0, Some(0));
+    // Sealed above already: no work, so no result.
+    assert_eq!(pushed(&vm), []);
+    let dead = dead_addr().to_string();
+    let late = test_dir("seal-tasks-dead");
+    let (code, _, err) = run(&late, &["--vm", &dead], T14 + 11 * HOUR + S);
+    assert_eq!(code, 0, "{err}");
+    assert!(err.contains("the task results"), "{err}");
+    assert_eq!(days(&late, &dead).0, Some(0));
+    // Off loopback: refused before the lake is touched.
+    let far = test_dir("seal-tasks-far");
+    assert_eq!(run(&far, &["--vm", "10.0.0.1:8428"], T14 + HOUR + S).0, 2);
+    assert!(!far.join("lake").exists());
+}
+
+#[test]
+fn the_task_command_records_the_audit_tasks_only() {
+    let vm = FakeHttp::start(Answer::Reply(204, String::new()));
+    let addr = vm.addr().to_string();
+    let task = |name: &str, state: &str, to: &str| {
+        let args = [
+            "task", "--venue", "bybit", "--vm", to, "--task", name, "--result", state, "--seconds",
+            "3", "--value", "1",
+        ];
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_md-lake"))
+            .args(args)
+            .output()
+            .expect("run md-lake");
+        out.status.code()
+    };
+    for (name, state, to) in [
+        ("hour_seal", "ok", addr.as_str()),
+        ("nope", "ok", &addr),
+        ("verify_raw", "good", &addr),
+        ("verify_raw", "ok", "10.0.0.1:8428"),
+    ] {
+        assert_eq!(task(name, state, to), Some(2), "{name} {state} {to}");
+    }
+    assert!(vm.requests().is_empty());
+    assert_eq!(task("verify_raw", "fail", &addr), Some(0));
+    assert_eq!(pushed(&vm), [("verify_raw".to_string(), "3".to_string())]);
 }

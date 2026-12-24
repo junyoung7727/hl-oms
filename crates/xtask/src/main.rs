@@ -14,6 +14,7 @@
 //! ```
 
 mod bench;
+mod dag;
 mod digest;
 mod joint;
 mod layers;

@@ -421,8 +421,12 @@ fn locked_file_is_never_touched() {
     let bytes_before = kit::read_all(fs.as_ref(), &p14);
     let holder = common::lock_holder::hold(&dir.join(&p14));
     let (cfs, counts) = common::counting::CountingFs::open_at(&dir);
-    let report = seal(&cfs, settings(), h15 + time::HOUR_NS + S).expect("seal");
+    let set = settings();
+    let tasks = set.tasks.clone();
+    let report = seal(&cfs, set, h15 + time::HOUR_NS + S).expect("seal");
     assert!(report.sealed.is_empty(), "14 waits, so 15 waits too");
+    // Blocked is not an OK: the last result grows old (ADR-051).
+    assert!(tasks.results().is_empty(), "{:?}", tasks.results());
     assert_eq!(report.waiting_on.as_deref(), Some(p14.as_str()));
     assert!(
         !counts

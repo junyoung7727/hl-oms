@@ -454,6 +454,33 @@ name = "daily_job_cpu_seconds"
 labels = ["job", "venue"]
 source = "crates/daily-job-alert/src/lib.rs"
 
+# The results of the lake's tasks (ADR-051), pushed at the end of each run.
+
+[[metric]]
+name = "lake_task_state"
+labels = ["venue", "task"]
+source = "crates/lake-dag/src/lib.rs"
+
+[[metric]]
+name = "lake_task_end_ts"
+labels = ["venue", "task"]
+source = "crates/lake-dag/src/lib.rs"
+
+[[metric]]
+name = "lake_task_idle_ts"
+labels = ["venue", "task"]
+source = "crates/lake-dag/src/lib.rs"
+
+[[metric]]
+name = "lake_task_seconds"
+labels = ["venue", "task"]
+source = "crates/lake-dag/src/lib.rs"
+
+[[metric]]
+name = "lake_task_value"
+labels = ["venue", "task"]
+source = "crates/lake-dag/src/lib.rs"
+
 # The archiver's content metrics (ADR-046): one sample per built date at
 # the end of that UTC date (no date label), and two per run at the run's
 # time. Recording rules (md_bytes_per_msg, md_bytes_per_msg:median7d,

@@ -138,6 +138,13 @@ const AUDIT_SCRIPT_LINES: &[&str] = &[
     "if ! changed=$(sealed \"$d\" -cnewer \"$stamp\"); then",
     "rm -f \"$stamp.new\"",
     "exit 5",
+    // The two DAG tasks' results (ADR-051), to the loopback only.
+    "\"$MD_LAKE\" task --venue \"$venue\" --vm 127.0.0.1:8428 --task \"$1\" --result \"$2\" --value \"$3\" --seconds \"$(($(date -u +%s) - $4))\" ||",
+    "damaged=$([ -z \"$results\" ] || grep -lE '\"framing_errors\":[1-9]|\"error\":\"' $results)",
+    "if [ -n \"$verify_failed\" ] || [ -n \"$damaged\" ]; then",
+    "task verify_raw fail 0 \"$now\"",
+    "task verify_raw ok \"$verified\" \"$now\"",
+    "task audit_tables ok 0 \"$audit_start\"",
 ];
 /// The stamp is taken, then a second passes, then verify lists the files,
 /// then the stamp is kept: these lines once each, in this order.
@@ -317,6 +324,7 @@ const HANDLER_SANDBOX: &[(&str, &str, Want)] = &[
 /// U26 (ADR-046): the archiver pushes its content metrics to the loopback
 /// VictoriaMetrics, and that is its only network.
 const ARCHIVER: &str = "md-archiver@.service";
+const SEAL: &str = "md-lake-seal@.service";
 const ARCHIVER_VM: &str = "127.0.0.1:8428";
 const ARCHIVER_NET: &[(&str, &str, Want)] = &[
     ("Service", "IPAddressDeny", Is("any")),
@@ -1820,6 +1828,17 @@ fn u25_job_handlers(p: &Parsed, out: &mut Vec<Finding>) {
 }
 
 fn u26_archiver_metrics(p: &Parsed, out: &mut Vec<Finding>) {
+    // The seal's task results (ADR-051); its own network is Telegram too.
+    for u in required(p, SEAL, "U26", out) {
+        if flag_values(u, "vm") != [ARCHIVER_VM] {
+            finding(
+                out,
+                &u.path,
+                "U26",
+                format!("--vm must be given once as {ARCHIVER_VM}"),
+            );
+        }
+    }
     for u in required(p, ARCHIVER, "U26", out) {
         if flag_values(u, "vm") != [ARCHIVER_VM] {
             finding(
@@ -2284,8 +2303,8 @@ fn a_timer_without_its_service_fails() {
     let mut t = Tree::real();
     t.remove(&unit("md-lake-seal@.service"));
     // The seal service gone: its timer is an orphan, and its design row,
-    // its run bound and its handler hooks are missing.
-    assert_rules(&crate::check(&t), &["U2", "U6", "U14", "U19", "U25"]);
+    // its run bound, its handler hooks and its task results are missing.
+    assert_rules(&crate::check(&t), &["U2", "U6", "U14", "U19", "U25", "U26"]);
 }
 
 #[test]
@@ -4173,6 +4192,23 @@ fn the_handler_binary_and_units_are_in_the_install_map() {
         "ExecStart=/usr/local/bin/daily-job-alert-old ",
         &["U14", "U25"],
     );
+}
+
+#[test]
+fn the_seal_and_the_audit_record_their_tasks_on_the_loopback_vm_only() {
+    for to in ["", " --vm 10.0.0.1:8428", " --vm 127.0.0.1:8429"] {
+        plant(SEAL, " --vm 127.0.0.1:8428", to, &["U26"]);
+    }
+    let script = format!("{OBS}bin/{AUDIT_SCRIPT}");
+    for (from, to) in [
+        ("--vm 127.0.0.1:8428", "--vm 10.0.0.1:8428"),
+        ("task verify_raw fail", "task verify_raw ok"),
+        ("task audit_tables ok 0 \"$audit_start\"\n", ""),
+    ] {
+        let mut t = Tree::real();
+        t.replace(&script, from, to);
+        assert_rules(&crate::check(&t), &["U12"]);
+    }
 }
 
 #[test]

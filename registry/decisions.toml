@@ -479,3 +479,13 @@ alternatives = ["새 요청 subscribe_account와 새 메시지, 연결의 구독
 chosen = "subscribe_account. 계좌 사건 넷(funding_booked, venue_position_changed, external_fill_booked, position_adjusted)을 {seq, at, account}로 보낸다. 장부의 조정은 그 장부의 전략만(미귀속 장부의 조정은 어느 전략도 아님), 나머지는 그 종목에 한도나 장부가 있는 전략, 전략 없는 운영 소켓 연결은 전부. 주문 이벤트와 채널 하나를 써서 저널 순서, 느리면 끊고 재전송은 없다(status의 내구 순번과 장부로 맞춘다). 저널의 모양은 그대로"
 gives_up = "놓친 계좌 사건의 재전송(끊긴 동안의 펀딩은 소켓으로 알 수 없다); 펀딩과 변경 수량은 계좌 전체의 값이라 같은 종목의 전략끼리 몫이 섞여 보인다"
 revisit = "펀딩이나 포지션 변경을 전략에 나눠 귀속할 때, 전략이 놓친 펀딩을 소켓으로 알아야 할 때, 계좌의 현금이나 포지션을 바꾸는 새 이벤트를 더할 때"
+
+[[adr]]
+id = "ADR-051"
+title = "레이크 DAG를 코드에서 만들고 작업마다 결과를 남긴다"
+file = "docs/adr/ADR-051-lake-dag-from-code.md"
+problem = "프로그램 단위의 결과만 있어 봉인·아카이버·감사의 어느 작업에서 멈췄는지 로그를 읽어야 알았고, 손으로 그린 DAG는 코드와 어긋났다"
+alternatives = ["작업 표를 코드에 두고 규칙·화면·문서를 만듦", "Airflow나 Dagster", "손으로 그리고 행 수로 짐작"]
+chosen = "crates/lake-dag의 작업 표 하나. 배치 셋이 실행 끝에 작업별 결과를 루프백 VictoriaMetrics에 올리고, xtask docs가 상태 규칙(OK·SKIPPED·WARN·FAIL), 화면 D7, docs/generated/lake-dag.md를 만든다. CI가 어긋난 생성물과 규칙 시험 실패를 막는다. 수집기는 그대로"
+gives_up = "화면에서 작업 하나만 다시 돌리기; 기준 데이터 수집의 멈춤은 다음 날 보임; 메모리 상한으로 죽은 실행의 작업별 결과"
+revisit = "서버가 여럿이 될 때, 작업을 화면에서 다시 돌려야 할 때, 배치가 열 개를 넘을 때, data_mart 작업이 생길 때"

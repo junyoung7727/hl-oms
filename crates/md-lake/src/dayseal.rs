@@ -6,6 +6,7 @@
 use std::collections::BTreeSet;
 use std::io;
 
+use lake_dag::{Job, Task};
 use serde_json::{Value, json};
 
 use crate::fs::{Held, parent};
@@ -34,7 +35,11 @@ impl Sealer {
         let _lock = self.seal_lock()?;
         let last_closed = time::hour_start(clock.now_ns()) - HOUR_NS;
         let mut report = SealReport::default();
-        self.seal_days_from(clock, time::day_start(from_ns), last_closed, &mut report)?;
+        self.s.tasks.begin(Job::Seal);
+        self.s.tasks.idle(Task::HourSeal);
+        self.record_days(&mut report, |report| {
+            self.seal_days_from(clock, time::day_start(from_ns), last_closed, report)
+        })?;
         Ok(report)
     }
 

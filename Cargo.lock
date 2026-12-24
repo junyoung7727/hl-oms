@@ -1069,6 +1069,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "lake-dag"
+version = "0.1.0"
+
+[[package]]
 name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1122,6 +1126,7 @@ version = "0.1.0"
 dependencies = [
  "hex",
  "http-fake",
+ "lake-dag",
  "md-bybit",
  "md-core",
  "md-lake",
@@ -1147,6 +1152,7 @@ dependencies = [
  "alert-direct",
  "futures-util",
  "http-fake",
+ "lake-dag",
  "md-bybit",
  "md-core",
  "md-feed",
@@ -1188,6 +1194,7 @@ name = "md-lake"
 version = "0.1.0"
 dependencies = [
  "hex",
+ "lake-dag",
  "regex-lite",
  "serde_json",
  "sha2",
@@ -2973,6 +2980,7 @@ dependencies = [
 name = "xtask"
 version = "0.1.0"
 dependencies = [
+ "lake-dag",
  "oms-api",
  "oms-core",
  "oms-journal",

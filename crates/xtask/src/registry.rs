@@ -718,6 +718,12 @@ pub fn run(root: &Path) -> i32 {
     let _ = std::fs::write(gen_dir.join("coverage.md"), md);
 
     let _ = std::fs::write(gen_dir.join("requirements.md"), requirements_view(&requirements, &claims_out, &claim_state, &digest));
+    for (path, text) in crate::dag::files() {
+        if let Err(e) = std::fs::write(root.join(path), text) {
+            eprintln!("{path}: {e}");
+            return 1;
+        }
+    }
 
     println!("{}", serde_json::to_string_pretty(&summary).unwrap_or_default());
     0

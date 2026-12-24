@@ -9,15 +9,18 @@ use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use common::lake::golden_lake;
 use common::synth::{SEC_NS, Synth, book_frame, ws};
 use http_fake::{Answer, FakeHttp, dead_addr};
+use lake_dag::{Job, Task};
 use md_archiver::build::Settings;
 use md_archiver::commit::{gap_path, l1_files};
 use md_archiver::metrics::{IMPORT_PATH, Retry, Vm, pending_path, read_pending, write_pending};
 use md_archiver::run::{RunArgs, run};
+use md_archiver::table::Table;
 use md_lake::time::date_start;
 use serde_json::json;
 
@@ -82,8 +85,15 @@ fn parse(body: &str) -> Vec<Sample> {
         .collect()
 }
 
-/// The batches the fake took, each request checked as an import.
+/// The batches the fake took, without the task results.
 fn batches(vm: &FakeHttp) -> Vec<Vec<Sample>> {
+    let mut all = all_batches(vm);
+    all.retain(|b| !b.iter().any(|x| x.name.starts_with("lake_task_")));
+    all
+}
+
+/// Every batch the fake took, each request checked as an import.
+fn all_batches(vm: &FakeHttp) -> Vec<Vec<Sample>> {
     vm.requests()
         .iter()
         .map(|r| {
@@ -412,7 +422,8 @@ fn a_push_not_taken_keeps_the_commits_and_fails_the_run() {
     for d in ["2026-01-01", "2026-01-02", "2026-01-05"] {
         assert!(dir.join(gap_path("bybit", d)).exists(), "{d}");
     }
-    assert_eq!(refusing.requests().len(), 2 * 4);
+    // Three dates, the task results and the run's samples.
+    assert_eq!(refusing.requests().len(), 2 * 5);
     let pending = pending_path(&dir, "bybit");
     assert!(pending.exists(), "the date batches wait in {pending:?}");
     // Nothing listening: the same, and the batches still wait.
@@ -575,5 +586,111 @@ fn the_cli_pushes_to_a_loopback_vm_only() {
     assert_eq!(b.len(), 4);
     assert!(b[3].iter().all(|s| s.ms == NOW_MS));
     assert_eq!(cli(&dir, &[]), 0, "no --vm: nothing to push");
-    assert_eq!(vm.requests().len(), 4);
+    // The four batches and the task results.
+    assert_eq!(vm.requests().len(), 5);
+}
+
+/// `(task, state, value)` of the one batch of task results.
+fn task_results(vm: &FakeHttp) -> Vec<(Task, u8, Option<f64>)> {
+    let all = all_batches(vm);
+    let found: Vec<&Vec<Sample>> = all
+        .iter()
+        .filter(|b| b.iter().any(|x| x.name.starts_with("lake_task_")))
+        .collect();
+    let [b] = found[..] else {
+        panic!("{} batches of task results", found.len())
+    };
+    Task::ALL
+        .into_iter()
+        .filter(|t| t.job() == Job::Archiver)
+        .map(|t| {
+            let has = b
+                .iter()
+                .any(|x| x.name == "lake_task_value" && x.labels["task"] == t.id());
+            (
+                t,
+                value(b, "lake_task_state", &[("task", t.id())]) as u8,
+                has.then(|| value(b, "lake_task_value", &[("task", t.id())])),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn a_built_date_records_its_five_tasks_with_their_rows() {
+    let lake = common::test_dir("metrics_tasks");
+    fixture(&lake);
+    let vm = vm_ok();
+    let a = args(&lake, Some(vm.addr()));
+    let report = run(&a).expect("run");
+    let rows = |t: Table| -> f64 {
+        let of = report.built[0].files.iter().filter(|f| f.table == t);
+        of.map(|f| f.rows).sum::<u64>() as f64
+    };
+    assert!(rows(Table::Trade) > 0.0);
+    assert_eq!(
+        task_results(&vm),
+        [
+            (Task::ScaleUnits, 0, Some(rows(Table::Instrument))),
+            (Task::CheckpointState, 0, Some(rows(Table::BookMsg))),
+            (Task::DedupEvents, 0, Some(rows(Table::Trade))),
+            (Task::SparseUpdate, 0, Some(rows(Table::Ticker))),
+            (Task::CommitGaps, 0, Some(rows(Table::Gap))),
+        ]
+    );
+    // The drawn order is the real one: a task starts after those it follows.
+    let order = a.settings.tasks.order();
+    let at = |t: Task| order.iter().position(|o| *o == t);
+    for t in &order {
+        for before in t.after().iter().filter(|b| b.job() == Job::Archiver) {
+            assert!(at(*before).is_none_or(|b| Some(b) < at(*t)), "{t:?} in {order:?}");
+        }
+    }
+    // Results that were not taken wait for the next run, which has nothing
+    // to build itself.
+    let late = common::test_dir("metrics_tasks_late");
+    fixture(&late);
+    run(&args(&late, Some(dead_addr()))).expect_err("down");
+    let next = vm_ok();
+    assert!(run(&args(&late, Some(next.addr()))).expect("next").built.is_empty());
+    assert_eq!(task_results(&next), task_results(&vm));
+    assert!(!pending_path(&late, "bybit").exists());
+    // A run with nothing to build leaves the last results as they are.
+    let vm = vm_ok();
+    run(&args(&lake, Some(vm.addr()))).expect("run");
+    assert_eq!(all_batches(&vm).len(), batches(&vm).len());
+}
+
+#[test]
+fn a_failed_build_names_one_task_and_skips_the_rest() {
+    // The disk falls below the floor at the n-th look, for every n until
+    // the build passes: each stop is in one task.
+    let mut failed = Vec::new();
+    for n in 1.. {
+        let lake = common::test_dir(&format!("metrics_task_fail_{n}"));
+        fixture(&lake);
+        let vm = vm_ok();
+        let mut a = args(&lake, Some(vm.addr()));
+        a.settings.threads = 1;
+        let looks = Arc::new(AtomicUsize::new(0));
+        a.free = Arc::new(move |_: &Path| {
+            let low = looks.fetch_add(1, Ordering::SeqCst) >= n;
+            Ok(if low { 0 } else { u64::MAX / 2 })
+        });
+        if run(&a).is_ok() {
+            break;
+        }
+        let r = task_results(&vm);
+        let bad: Vec<Task> = r.iter().filter(|x| x.1 == 3).map(|x| x.0).collect();
+        assert_eq!(bad.len(), 1, "look {n}: {r:?}");
+        let commit = r[4];
+        assert_eq!((commit.0, commit.1), (Task::CommitGaps, 1), "look {n}: {r:?}");
+        assert!(r.iter().all(|x| x.1 == 0 || x.2.is_none()), "look {n}: {r:?}");
+        failed.extend(bad);
+    }
+    failed.dedup();
+    assert_eq!(
+        failed,
+        [Task::CheckpointState, Task::DedupEvents, Task::ScaleUnits]
+    );
 }

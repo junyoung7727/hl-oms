@@ -11,6 +11,10 @@
 # Exit: 2 = usage refused (an empty setting, or no qdp checkout); else the
 # auditor's status when it is not 0; else 5 when a verify failed; else 0.
 # Needs GNU find and date.
+#
+# The results of the two DAG tasks, verify_raw and audit_tables, go to the
+# loopback VictoriaMetrics (md-lake task, ADR-051); one that is not taken
+# does not change the exit status.
 
 venue=$1
 
@@ -30,6 +34,14 @@ need MD_LAKE "$MD_LAKE"
 root="$LAKE/crypto/l0/venue=$venue"
 now=$(date -u +%s) || exit 2
 verify_failed=
+verified=0
+results=
+
+# Records task $1: state $2, value $3, seconds since the time $4.
+task() {
+	"$MD_LAKE" task --venue "$venue" --vm 127.0.0.1:8428 --task "$1" --result "$2" --value "$3" --seconds "$(($(date -u +%s) - $4))" ||
+		echo "crypto-lake-audit: the result of $1 is not recorded" >&2
+}
 
 # Prints the first sealed file of date $1 (more find arguments in $2...);
 # fails when find fails.
@@ -51,6 +63,7 @@ while [ "$i" -le 9 ]; do
 	fi
 	[ -n "$first" ] || continue
 	result="$LAKE/crypto/l0/_verify/venue=$venue/date=$d.json"
+	results="$results $result"
 	stamp="$STATE_DIRECTORY/verify-$venue-$d.stamp"
 	if [ -e "$result" ] && [ -e "$stamp" ]; then
 		# A stamp later than now (the clock was set back after the touch)
@@ -76,6 +89,7 @@ while [ "$i" -le 9 ]; do
 	fi
 	sleep 1
 	if "$MD_LAKE" verify --venue "$venue" --lake "$LAKE" --date "$d" --json >/dev/null; then
+		verified=$((verified + 1))
 		# mv keeps the mtime of the touch.
 		if ! mv -f "$stamp.new" "$stamp"; then
 			echo "crypto-lake-audit: cannot write $stamp" >&2
@@ -88,15 +102,30 @@ while [ "$i" -le 9 ]; do
 	fi
 done
 
+# verify exits 0 when it finds damage: the task fails then, the exit code is
+# the auditor's (its own finding).
+# shellcheck disable=SC2086
+damaged=$([ -z "$results" ] || grep -lE '"framing_errors":[1-9]|"error":"' $results)
+[ -z "$damaged" ] || echo "crypto-lake-audit: damaged files in: $damaged" >&2
+if [ -n "$verify_failed" ] || [ -n "$damaged" ]; then
+	task verify_raw fail 0 "$now"
+else
+	task verify_raw ok "$verified" "$now"
+fi
+
+audit_start=$(date -u +%s) || audit_start=$now
 if ! cd "$QDP_CHECKOUT"; then
+	task audit_tables fail 0 "$audit_start"
 	echo "crypto-lake-audit: no qdp checkout at $QDP_CHECKOUT" >&2
 	exit 2
 fi
 "$UV" run --no-sync python -m quant_data.crypto audit --lake "$LAKE" --venue "$venue" --state "$STATE_DIRECTORY/audit-$venue.json" --vm-url http://127.0.0.1:8428
 status=$?
 if [ "$status" -ne 0 ]; then
+	task audit_tables fail 0 "$audit_start"
 	exit "$status"
 fi
+task audit_tables ok 0 "$audit_start"
 if [ -n "$verify_failed" ]; then
 	exit 5
 fi
