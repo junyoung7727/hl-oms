@@ -14,7 +14,7 @@ md-archiver run --lake DIR --venue V [--small-channels publicTrade,tickers]
     [--rebuild YYYY-MM-DD..YYYY-MM-DD] [--retain-l1-days N]
     [--disk-floor-bytes B] [--threads N] [--now-ns N]
     [--vm 127.0.0.1:<port>]
-md-archiver version     # crate 버전과 parser_ver
+md-archiver version     # 빌드 번호(커밋 수)와 parser_ver
 ```
 
 | 인자 | 기본값 | 뜻 |
@@ -39,8 +39,9 @@ md-archiver version     # crate 버전과 parser_ver
 - **어떻게.** 전날을 다시 재생해 00:00 호가 상태를 얻고(행은 안 씀) 그날을 재생한다. 파서는 수집기와 같은 md-bybit다.
 - **어디에.** `crypto/l1/<table>/venue=V/market=M/channel=C/date=D/hour=HH.parquet`(작은 채널은 `day.parquet`), `crypto/l1/gap/venue=V/date=D/day.parquet`, `crypto/l1/instrument/venue=V/market=M/date=D/day.parquet`. zstd 9, 메타데이터 `contract_ver`, `parser_ver`, `table`(`book_msg`는 `first_update_id`·`last_update_id`도).
 - **원자적 교체.** 모두 `.tmp`로 쓰고 fsync → 그 날짜의 옛 파일 중 새로 안 만든 것 삭제, 나머지 이름 바꾸기, 폴더 fsync → gap 파일 이름 바꾸기, fsync. `--rebuild`는 먼저 gap 파일을 지운다. 어디서 멈추든 gap 파일이 없으니 다음 실행이 그 날짜를 처음부터 다시 만든다.
-- **호가의 두 거래소 시각.** `book_msg`의 `venue_ts_ns`는 Bybit `ts`(메시지를 만든 시각), `venue_cts_ns`는 `cts`(매칭 엔진의 시각, 체결의 `T`와 견줄 수 있음)다. `cts`가 없는 메시지와 체크포인트 행은 null이고, 0 이상의 정수가 아닌 `cts`는 `parse_error`다. `contract_ver` 2(`parser_ver` `bybit-2`)부터 있는 열이라 그 전에 만든 파일에는 없다. 그런 파일은 그대로 유효하고, 채우려면 그 날짜를 `--rebuild`한다(3절).
-- **결정성.** 같은 L0와 같은 `parser_ver`면 같은 바이트다(시험 `second_run_and_rebuild_are_identical`). L0는 읽기만 한다.
+- **호가의 두 거래소 시각.** `book_msg`의 `venue_ts_ns`는 Bybit `ts`(메시지를 만든 시각), `venue_cts_ns`는 `cts`(매칭 엔진의 시각, 체결의 `T`와 견줄 수 있음)다. `cts`가 없는 메시지와 체크포인트 행은 null이고, 0 이상의 정수가 아닌 `cts`는 `parse_error`다. `contract_ver` 2(`parser_ver` 2)부터 있는 열이라 그 전에 만든 파일에는 없다. 그런 파일은 그대로 유효하고, 채우려면 그 날짜를 `--rebuild`한다(3절).
+- **결정성.** 같은 L0와 같은 `parser_ver`면 같은 바이트다(시험 `second_run_and_rebuild_are_identical`). `gap` 파일만 예외로, 그 날짜를 만든 빌드 번호 `builder_ver`가 메타데이터에 있다(ADR-052).
+- **하루 종일 수집이 없던 날.** 그 날짜와 전날에 데이터가 없으면 데이터가 있는 가장 가까운 앞 날짜의 토픽마다 `collector_down` 행을 쓴다. L0는 읽기만 한다.
 
 로그는 표준 오류에 날짜마다 JSON 한 줄이다: 파일 수, 표별 행 수, 종류별 gap 행 수, 걸린 초, 짝 핸드오버가 없는데 버린 체결 행 수. `--vm`이면 같은 사실과 그 밖의 내용 지표를 VictoriaMetrics에도 보낸다(6절). 지표를 보내지 못하면 `{"date": …, "metrics_not_pushed": …}` 줄이, 마지막 줄 `"run": "done"`에 `metrics_not_pushed` 수가 있다.
 

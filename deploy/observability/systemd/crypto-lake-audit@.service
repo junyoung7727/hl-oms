@@ -11,6 +11,8 @@ OnSuccess=daily-job-resolve@%n.service
 
 [Service]
 Type=oneshot
+User=hllake
+Group=hllake
 # A dedicated checkout of qdp main with its own .venv (uv sync --frozen once),
 # never a checkout of the KR pipeline.
 Environment=QDP_CHECKOUT=/opt/qdp-crypto
@@ -34,4 +36,7 @@ ReadWritePaths=/mnt/nvme/lake/crypto/l0/_verify /mnt/nvme/lake/crypto/audit
 MemoryMax=4G
 TimeoutStartSec=6h
 Nice=10
+# The lock file is root's: made by hllake it would be closed to oms-export,
+# which runs as root (fs.protected_regular).
+ExecStartPre=+/usr/bin/touch /run/lock/hl-oms-daily.lock
 ExecStart=/usr/bin/flock /run/lock/hl-oms-daily.lock /usr/local/lib/hl-oms-obs/crypto-lake-audit.sh %i

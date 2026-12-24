@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 
 use crate::input::{
     ConnInfo, ConnKey, DateState, FileKind, InputError, InstrumentsInEffect, L0File, LaterHours,
-    NoteRec, Pass1, RecRef, Refusal, Response, Topic, date_state, for_each_record,
+    NoteRec, Pass1, RecRef, Refusal, Response, Topic, date_state, for_each_record, l0_dates,
 };
 use crate::metrics::TradePx;
 use crate::parquet_out::{FileWriter, WriteError, WriteSettings};
@@ -192,6 +192,25 @@ pub fn inputs(fs: &dyn Fs, venue: &str, d: &str) -> Result<(Vec<L0File>, Vec<L0F
         }
     };
     Ok((prev, cur))
+}
+
+/// The topics with records of the newest date before `d` that has any: what
+/// a `collector_down` note of `d` is about when neither `d` nor the date
+/// before has data (contract 3.5).
+fn last_topics(fs: &dyn Fs, venue: &str, d: &str) -> Result<BTreeSet<Topic>, BuildError> {
+    for p in l0_dates(fs, venue)?.iter().rev().filter(|p| p.as_str() < d) {
+        if let DateState::Sealed(files) = date_state(fs, venue, p)? {
+            let topics: BTreeSet<Topic> = files
+                .iter()
+                .filter(|f| f.records > 0)
+                .filter_map(L0File::topic)
+                .collect();
+            if !topics.is_empty() {
+                return Ok(topics);
+            }
+        }
+    }
+    Ok(BTreeSet::new())
 }
 
 /// The instruments responses of `market` over the dates before `d` and `d`.
@@ -1712,7 +1731,7 @@ struct Out<'a> {
     root: &'a Path,
     venue: &'a str,
     date: &'a str,
-    parser_ver: &'a str,
+    parser_ver: i32,
     write: WriteSettings,
     disk_check: Option<DiskCheck>,
     pushed: u64,
@@ -1949,7 +1968,12 @@ pub fn build_date(
         .filter_map(L0File::topic)
         .collect();
     let ends = note_ends(&ctx, &topics);
-    let mut gaps = note_and_reconnect_rows(&ctx, &topics, &files);
+    let down = if topics.is_empty() {
+        last_topics(fs, venue.name(), d)?
+    } else {
+        topics.clone()
+    };
+    let mut gaps = note_and_reconnect_rows(&ctx, &down, &files);
     let out = Out {
         root,
         venue: venue.name(),

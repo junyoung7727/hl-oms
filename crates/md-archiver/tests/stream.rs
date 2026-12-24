@@ -20,6 +20,7 @@ use common::synth::{
 use md_archiver::build::{Built, Settings, build_date};
 use md_archiver::commit::{commit, l1_files};
 use md_archiver::metrics::date_lines;
+use md_archiver::parquet_out::WriteSettings;
 use md_archiver::registry;
 use md_lake::fs::RealFs;
 use md_lake::qraw::Record;
@@ -271,6 +272,10 @@ fn build(dir: &Path, small: &[&str], threads: usize, hold: bool) -> (Vec<String>
         small_channels: small.iter().map(|c| c.to_string()).collect(),
         threads,
         hold_date: hold,
+        write: WriteSettings {
+            builder_ver: "1",
+            ..WriteSettings::default()
+        },
         ..Settings::default()
     };
     let mut lines = Vec::new();

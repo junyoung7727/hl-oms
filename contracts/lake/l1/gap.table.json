@@ -1,6 +1,6 @@
 {
   "table": "gap",
-  "contract_ver": 2,
+  "contract_ver": 3,
   "description": "One row per gap of one topic (contract 3.5). In the key a null conn_id equals another null.",
   "key": [
     "venue",
@@ -45,6 +45,12 @@
     "contract_ver",
     "parser_ver",
     "table"
+  ],
+  "metadata_since": [
+    {
+      "name": "builder_ver",
+      "since": 3
+    }
   ],
   "columns": [
     {
@@ -131,8 +137,13 @@
     },
     {
       "name": "parser_ver",
-      "type": "string",
-      "nullable": false
+      "type": "int32",
+      "nullable": false,
+      "was": {
+        "type": "string",
+        "until": 2
+      },
+      "description": "lineage: the number of the rules that turned L0 into this row, counted per venue"
     }
   ]
 }

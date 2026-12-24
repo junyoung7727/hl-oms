@@ -165,7 +165,7 @@ fn main() {
         Some("version") => {
             println!(
                 "md-archiver {} parser_ver {}",
-                env!("CARGO_PKG_VERSION"),
+                build_ver::BUILD_VER,
                 md_archiver::PARSER_VER_BYBIT
             );
             0

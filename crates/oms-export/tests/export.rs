@@ -411,12 +411,12 @@ fn every_file_carries_the_contract_metadata_and_types() {
         let m = metadata(&path);
         assert_eq!(
             m.get("contract_ver").map(String::as_str),
-            Some("2"),
+            Some("3"),
             "{rel}"
         );
         assert_eq!(
             m.get("export_ver").map(String::as_str),
-            Some("oms-export-2"),
+            Some("2"),
             "{rel}"
         );
         assert_eq!(m.get("table").map(String::as_str), Some(table), "{rel}");

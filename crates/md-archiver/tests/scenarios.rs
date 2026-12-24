@@ -570,6 +570,47 @@ fn collector_down_one_row_per_topic() {
     );
 }
 
+/// The server is off for whole days: every one of them gets its rows, of
+/// the topics of the last day with data (2026-12-22 had none and looked
+/// complete).
+#[test]
+fn collector_down_rows_on_every_day_of_a_long_outage() {
+    let dir = common::test_dir("collector_down_long");
+    let mut s = base();
+    s.topic(
+        "publicTrade",
+        S,
+        vec![ws(t0() + H_NS, 2, 1, trade_frame(t0() + H_NS, &["a"]))],
+    );
+    let days = ["2026-02-03", "2026-02-04", "2026-02-05"];
+    for (i, d) in days.iter().enumerate() {
+        let start = t0() + 24 * (1 + i as i64) * H_NS;
+        let hours: Vec<_> = (0..24)
+            .map(|h| {
+                note(
+                    start + h * H_NS,
+                    json!({
+                        "note": "collector_down", "writer": "md_lake", "conn_id": null,
+                        "topics": null, "start_recv_ns": start + h * H_NS,
+                        "end_recv_ns": null, "detail": {}
+                    }),
+                )
+            })
+            .collect();
+        s.session(d, "md_lake", start, hours);
+    }
+    s.write(&dir);
+    for d in days {
+        let all = build(&dir, &[d]);
+        let down = gaps(&all, "collector_down");
+        for topic in ["publicTrade", "instruments"] {
+            let rows = down.iter().filter(|r| r["channel"] == topic).count();
+            assert_eq!(rows, 24, "{d} {topic}");
+        }
+        assert_eq!(down.len(), 48, "{d}");
+    }
+}
+
 #[test]
 fn note_topics_and_state_ends() {
     let dir = common::test_dir("note_topics");

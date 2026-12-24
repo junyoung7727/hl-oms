@@ -12,6 +12,7 @@ name = "md-archiver"
 path = "src/bin/md-archiver.rs"
 
 [dependencies]
+build-ver = { path = "../build-ver" }
 md-core = { path = "../md-core" }
 md-bybit = { path = "../md-bybit" }
 md-lake = { path = "../md-lake" }

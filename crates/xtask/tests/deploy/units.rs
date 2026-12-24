@@ -114,6 +114,9 @@ const DAILY: &[&str] = &[
     "crypto-lake-audit@.service",
     "oms-export.service",
 ];
+/// Makes the lock file as root (`+`) before the job takes it: a file of
+/// `hllake` there would be closed to `oms-export`, which runs as root.
+const LOCK_FILE: &str = "+/usr/bin/touch /run/lock/hl-oms-daily.lock";
 const LOCK: &str = "/usr/bin/flock /run/lock/hl-oms-daily.lock ";
 
 /// The audit unit, its script, and the directories that verify and the
@@ -225,6 +228,13 @@ const WATCHER_NO_GIVE_UP: &[&str] = &[
 
 /// U22: the OMS's user and group; the watcher must have the same ones.
 const OMS_USER: &str = "hloms";
+const LAKE_USER: &str = "hllake";
+const LAKE_WRITERS: [&str; 4] = [
+    "md-collector@.service",
+    "md-lake-seal@.service",
+    ARCHIVER,
+    AUDIT,
+];
 const PROJECTOR: &str = "oms-projector.service";
 const EXPORT: &str = "oms-export.service";
 /// U22: the one polkit rule and its text, compared line by line without the
@@ -701,7 +711,7 @@ fn u7_daily_lock(p: &Parsed, out: &mut Vec<Finding>) {
             }
             for key in ["ExecStart", "ExecStartPre", "ExecStartPost"] {
                 for v in u.ini.values("Service", key) {
-                    if !v.starts_with(LOCK) {
+                    if !v.starts_with(LOCK) && !(key == "ExecStartPre" && v == LOCK_FILE) {
                         finding(
                             out,
                             &u.path,
@@ -1251,6 +1261,19 @@ fn u15_identity(p: &Parsed, out: &mut Vec<Finding>) {
     for name in STACK.iter().map(|(n, _)| n).chain(HANDLERS) {
         for u in named(p, name) {
             expect(u, "U15", ("Service", "User", Is("hlobs")), out);
+        }
+    }
+    // The four programs that write the lake: one account, so that each can
+    // replace the others' files, and no rights outside the lake.
+    for name in LAKE_WRITERS {
+        for u in required(p, name, "U15", out) {
+            expect(u, "U15", ("Service", "User", Is(LAKE_USER)), out);
+            expect(u, "U15", ("Service", "Group", Is(LAKE_USER)), out);
+        }
+    }
+    for name in [ARCHIVER, AUDIT] {
+        for u in required(p, name, "U15", out) {
+            expect(u, "U15", ("Service", "ExecStartPre", Is(LOCK_FILE)), out);
         }
     }
 }
@@ -2304,7 +2327,7 @@ fn a_timer_without_its_service_fails() {
     t.remove(&unit("md-lake-seal@.service"));
     // The seal service gone: its timer is an orphan, and its design row,
     // its run bound, its handler hooks and its task results are missing.
-    assert_rules(&crate::check(&t), &["U2", "U6", "U14", "U19", "U25", "U26"]);
+    assert_rules(&crate::check(&t), &["U2", "U6", "U14", "U15", "U19", "U25", "U26"]);
 }
 
 #[test]
@@ -2353,7 +2376,7 @@ fn a_daily_job_without_the_lock_fails() {
         "md-archiver@.service",
         "Nice=10\n",
         "Nice=10\nExecStartPre=/bin/true\n",
-        &["U7"],
+        &["U15", "U7"],
     );
     plant(
         "md-archiver@.service",
@@ -2372,7 +2395,7 @@ fn a_daily_job_without_the_lock_fails() {
         "crypto-lake-audit@.service",
         "Nice=10\n",
         "Nice=10\nExecStartPre=/usr/local/bin/md-lake verify --venue %i\n",
-        &["U7"],
+        &["U15", "U7"],
     );
     // The export takes the same lock.
     plant(
@@ -3043,6 +3066,14 @@ fn stack_units_run_as_hlobs_and_never_as_root() {
         "Type=oneshot\nUser=root\n",
         &["U15"],
     );
+    for name in LAKE_WRITERS {
+        plant(name, "User=hllake\n", "", &["U15"]);
+        plant(name, "User=hllake\n", "User=hlobs\n", &["U15"]);
+        plant(name, "Group=hllake\n", "", &["U15"]);
+    }
+    for name in [ARCHIVER, AUDIT] {
+        plant(name, &format!("ExecStartPre={LOCK_FILE}\n"), "", &["U15"]);
+    }
     plant("grafana.service", "User=hlobs\n", "", &["U15"]);
     plant(
         "victoriametrics.service",
@@ -3623,7 +3654,7 @@ fn the_oms_and_watcher_share_one_user() {
         "",
         &["U22"],
     );
-    // The export runs as root, as every user of the daily-job lock.
+    // The export runs as root: it reads the journal of hloms.
     plant(
         "oms-export.service",
         "Type=oneshot\n",

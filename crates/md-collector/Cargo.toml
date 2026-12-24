@@ -16,6 +16,7 @@ name = "md-lake"
 path = "src/bin/md-lake.rs"
 
 [dependencies]
+build-ver = { path = "../build-ver" }
 md-core = { path = "../md-core" }
 md-bybit = { path = "../md-bybit" }
 md-feed = { path = "../md-feed" }

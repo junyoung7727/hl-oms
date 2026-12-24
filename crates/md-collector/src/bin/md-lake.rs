@@ -158,7 +158,7 @@ fn run(args: &[String]) -> i32 {
     }
     let clock = ArgClock(now);
     let host = md_collector::host_name();
-    let ver = env!("CARGO_PKG_VERSION");
+    let ver = build_ver::BUILD_VER;
     if cmd == "verify" {
         let Some(date) = arg(args, "--date") else {
             return usage();

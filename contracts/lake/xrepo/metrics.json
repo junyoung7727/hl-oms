@@ -1,5 +1,5 @@
 {
-  "contract_ver": 2,
+  "contract_ver": 3,
   "metrics": [
     {
       "name": "lake_audit_fail_total",

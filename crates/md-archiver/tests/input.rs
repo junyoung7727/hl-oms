@@ -161,7 +161,7 @@ fn every_contract_version_up_to_the_vendored_one_is_read() {
 fn refusals() {
     let manifest = "crypto/l0/_manifest/venue=bybit/date=2026-01-02.jsonl";
     for (name, from, to) in [
-        ("contract_ver 3", "\"contract_ver\":1", "\"contract_ver\":3"),
+        ("contract_ver 4", "\"contract_ver\":1", "\"contract_ver\":4"),
         (
             "by_connection",
             "\"layout\":\"by_symbol\"",

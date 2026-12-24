@@ -13,6 +13,8 @@ StartLimitIntervalSec=0
 # also when the venue is quiet; none while a write is stuck or after a write
 # error). 30 s > the 20 s exit flush of the [MD P1] alert.
 Type=notify
+User=hllake
+Group=hllake
 WatchdogSec=30s
 NotifyAccess=main
 # The alert repeat state survives restarts here, off the lake's file

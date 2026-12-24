@@ -19,7 +19,7 @@ pub enum ChannelKind {
 
 pub trait Venue: Send + Sync {
     fn name(&self) -> &'static str;
-    fn parser_ver(&self) -> &'static str;
+    fn parser_ver(&self) -> i32;
     fn markets(&self) -> &'static [&'static str];
     fn channel_kind(&self, channel: &str) -> Option<ChannelKind>;
     /// The adapter of `market` that knows `instruments`.
@@ -53,7 +53,7 @@ impl Venue for Bybit {
         "bybit"
     }
 
-    fn parser_ver(&self) -> &'static str {
+    fn parser_ver(&self) -> i32 {
         crate::PARSER_VER_BYBIT
     }
 

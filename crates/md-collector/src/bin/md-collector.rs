@@ -105,7 +105,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let code = match args.first().map(String::as_str) {
         Some("version") => {
-            println!("md-collector {}", env!("CARGO_PKG_VERSION"));
+            println!("md-collector {}", build_ver::BUILD_VER);
             0
         }
         Some(cmd @ ("run" | "check")) => match arg(&args, "--config") {

@@ -1,6 +1,6 @@
 {
   "table": "trade",
-  "contract_ver": 2,
+  "contract_ver": 3,
   "description": "One row per trade; the earliest copy of a trade id is kept (contract 3.3).",
   "key": [
     "venue",
@@ -148,9 +148,13 @@
     },
     {
       "name": "parser_ver",
-      "type": "string",
+      "type": "int32",
       "nullable": false,
-      "description": "lineage"
+      "was": {
+        "type": "string",
+        "until": 2
+      },
+      "description": "lineage: the number of the rules that turned L0 into this row, counted per venue"
     }
   ]
 }
