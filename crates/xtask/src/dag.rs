@@ -139,8 +139,8 @@ fn rules() -> Value {
 
 const W: i32 = 1960;
 const TOP: i32 = 64;
-const CARD: (i32, i32) = (194, 128);
-const ROW: i32 = 160;
+const CARD: (i32, i32) = (194, 92);
+const ROW: i32 = 122;
 const INK: &str = "#1a1a1a";
 const MUTED: &str = "#5f6368";
 const BLUE: &str = "#2f5fa8";
@@ -299,15 +299,6 @@ fn picture() -> String {
             CARD.0, CARD.1
         );
         text(&mut o, x + 12, y + 26, &style(16, INK, true, true), t.id());
-        for (i, n) in t.note().iter().enumerate() {
-            text(
-                &mut o,
-                x + 12,
-                y + 48 + 18 * i as i32,
-                &style(14, MUTED, false, false),
-                n,
-            );
-        }
     }
     o.push_str("</svg>");
     o
@@ -526,7 +517,7 @@ fn canvas() -> Value {
                                       "text": {"mode": "fixed", "fixed": ""}}}),
                 ));
             }
-            let place = [(12, 74, 90, 24), (12, 98, 124, 24), (138, 98, 54, 24)][i];
+            let place = [(12, 36, 90, 24), (12, 60, 124, 24), (138, 60, 54, 24)][i];
             elements.push(slot(
                 &f.name,
                 (x + place.0, y + place.1, place.2, place.3),
@@ -550,7 +541,7 @@ fn canvas() -> Value {
     let overrides: Vec<Value> = all.iter().map(field_override).collect();
     json!({
         "id": 1, "type": "canvas", "title": "DAG", "datasource": source(), "targets": targets,
-        "gridPos": {"x": 0, "y": 0, "w": 24, "h": 17},
+        "gridPos": {"x": 0, "y": 0, "w": 24, "h": 14},
         "fieldConfig": {"defaults": {"noValue": "-", "color": {"mode": "thresholds"},
             "thresholds": {"mode": "absolute", "steps": [{"value": null, "color": MUTED}]}}, "overrides": overrides},
         "options": {"inlineEditing": false, "showAdvancedTypes": true, "panZoom": false, "infinitePan": false,
@@ -595,7 +586,7 @@ fn history() -> Value {
     json!({
         "id": 2, "type": "status-history", "title": "Runs · worst result of the day · blank = no run",
         "datasource": source(), "targets": targets, "interval": "1d", "timeFrom": "21d",
-        "gridPos": {"x": 0, "y": 17, "w": 24, "h": 11},
+        "gridPos": {"x": 0, "y": 14, "w": 24, "h": 11},
         "fieldConfig": {"defaults": {"mappings": mappings, "thresholds": thresholds, "color": {"mode": "thresholds"},
             "custom": {"fillOpacity": 90, "lineWidth": 0}}, "overrides": []},
         "options": {"showValue": "never", "rowHeight": 0.8, "colWidth": 0.8, "tooltip": {"mode": "single"},
@@ -655,9 +646,22 @@ fn doc() -> String {
             t.job().title()
         );
     }
+    o.push_str("\n## 작업마다의 약속\n\n| 작업 | 입력 | 출력 | 지켜야 하는 조건 | 실패하면 |\n|---|---|---|---|---|\n");
+    for t in Task::ALL {
+        let c = t.contract();
+        let _ = writeln!(
+            o,
+            "| `{}` | {} | {} | {} | {} |",
+            t.id(),
+            c.input,
+            c.output,
+            c.holds,
+            c.on_fail
+        );
+    }
     let _ = write!(
         o,
-        "\n- FAIL: 작업이 실패를 기록했거나 위 시간 안에 결과가 없다.\n- WARN: 성공했지만 값이 위 범위를 벗어났거나, {SLOW_MIN_S}초를 넘고 7일 중앙값의 {SLOW_FACTOR}배보다 오래 걸렸다.\n- SKIPPED: 같은 실행의 다른 작업이나 프로그램 자체가 실패해서 끝내지 못했다. 할 일이 없던 작업은 앞 결과를 그대로 둔다.\n- OK: 나머지.\n"
+        "\n## 상태\n\n- FAIL: 작업이 실패를 기록했거나 위 시간 안에 결과가 없다.\n- WARN: 성공했지만 값이 위 범위를 벗어났거나, {SLOW_MIN_S}초를 넘고 7일 중앙값의 {SLOW_FACTOR}배보다 오래 걸렸다.\n- SKIPPED: 같은 실행의 다른 작업이나 프로그램 자체가 실패해서 끝내지 못했다. 할 일이 없던 작업은 앞 결과를 그대로 둔다.\n- OK: 나머지.\n"
     );
     o
 }

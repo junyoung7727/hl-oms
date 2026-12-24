@@ -1668,7 +1668,7 @@
         ]
       },
       "gridPos": {
-        "h": 17,
+        "h": 14,
         "w": 24,
         "x": 0,
         "y": 0
@@ -1685,7 +1685,7 @@
             },
             "image": {
               "field": "",
-              "fixed": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%201960%20628%22%20width=%221960%22%20height=%22628%22%20preserveAspectRatio=%22none%22%20font-family=%22%27Noto%20Sans%27,%27Noto%20Sans%20KR%27,%27Malgun%20Gothic%27,sans-serif%22%3E%3Cdefs%3E%3Cmarker%20id=%22a%22%20viewBox=%220%200%2010%208%22%20refX=%229%22%20refY=%224%22%20markerWidth=%226.5%22%20markerHeight=%225.5%22%20orient=%22auto%22%3E%3Cpath%20d=%22M0,0%20L10,4%20L0,8z%22%20fill=%22%23a0aec0%22/%3E%3C/marker%3E%3Cpattern%20id=%22g%22%20width=%2220%22%20height=%2220%22%20patternUnits=%22userSpaceOnUse%22%3E%3Ccircle%20cx=%221.5%22%20cy=%221.5%22%20r=%221.2%22%20fill=%22%23dde3ea%22/%3E%3C/pattern%3E%3C/defs%3E%3Crect%20width=%221960%22%20height=%22628%22%20fill=%22%23fff%22/%3E%3Crect%20y=%2264%22%20width=%221960%22%20height=%22564%22%20fill=%22url%28%23g%29%22/%3E%3Cpath%20d=%22M0,64H1960%22%20stroke=%22%23c4c4c4%22/%3E%3Ctext%20x=%2226%22%20y=%2241%22%20font-size=%2224%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Ecrypto_lake%3C/text%3E%3Crect%20x=%221490%22%20y=%2225%22%20width=%2216%22%20height=%2216%22%20rx=%223%22%20fill=%22%23fff%22%20stroke=%22%23188038%22%20stroke-width=%223%22/%3E%3Ctext%20x=%221514%22%20y=%2239%22%20font-size=%2215%22%20fill=%22%231a1a1a%22%3EOK%3C/text%3E%3Crect%20x=%221606%22%20y=%2225%22%20width=%2216%22%20height=%2216%22%20rx=%223%22%20fill=%22%23fff%22%20stroke=%22%239aa0a6%22%20stroke-width=%223%22/%3E%3Ctext%20x=%221630%22%20y=%2239%22%20font-size=%2215%22%20fill=%22%231a1a1a%22%3ESKIPPED%3C/text%3E%3Crect%20x=%221722%22%20y=%2225%22%20width=%2216%22%20height=%2216%22%20rx=%223%22%20fill=%22%23fff%22%20stroke=%22%23e37400%22%20stroke-width=%223%22/%3E%3Ctext%20x=%221746%22%20y=%2239%22%20font-size=%2215%22%20fill=%22%231a1a1a%22%3EWARN%3C/text%3E%3Crect%20x=%221838%22%20y=%2225%22%20width=%2216%22%20height=%2216%22%20rx=%223%22%20fill=%22%23fff%22%20stroke=%22%23d93025%22%20stroke-width=%223%22/%3E%3Ctext%20x=%221862%22%20y=%2239%22%20font-size=%2215%22%20fill=%22%231a1a1a%22%3EFAIL%3C/text%3E%3Crect%20x=%2212%22%20y=%2276%22%20width=%22222%22%20height=%22540%22%20rx=%2210%22%20fill=%22%23e8f1fd%22%20stroke=%22%23a9c7ef%22%20stroke-width=%221.4%22/%3E%3Ctext%20x=%2226%22%20y=%22102%22%20font-size=%2217%22%20fill=%22%232f5fa8%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Emd-collector%3C/text%3E%3Ctext%20x=%2226%22%20y=%22122%22%20font-size=%2214%22%20fill=%22%232f5fa8%22%3Ealways%20on%3C/text%3E%3Crect%20x=%22256%22%20y=%2276%22%20width=%22466%22%20height=%22540%22%20rx=%2210%22%20fill=%22%23e8f1fd%22%20stroke=%22%23a9c7ef%22%20stroke-width=%221.4%22/%3E%3Ctext%20x=%22270%22%20y=%22102%22%20font-size=%2217%22%20fill=%22%232f5fa8%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Emd-lake%20seal%3C/text%3E%3Ctext%20x=%22270%22%20y=%22122%22%20font-size=%2214%22%20fill=%22%232f5fa8%22%3Ehourly%3C/text%3E%3Crect%20x=%22744%22%20y=%2276%22%20width=%22710%22%20height=%22540%22%20rx=%2210%22%20fill=%22%23e8f1fd%22%20stroke=%22%23a9c7ef%22%20stroke-width=%221.4%22/%3E%3Ctext%20x=%22758%22%20y=%22102%22%20font-size=%2217%22%20fill=%22%232f5fa8%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Emd-archiver%3C/text%3E%3Ctext%20x=%22758%22%20y=%22122%22%20font-size=%2214%22%20fill=%22%232f5fa8%22%3Edaily%3C/text%3E%3Crect%20x=%221476%22%20y=%2276%22%20width=%22466%22%20height=%22540%22%20rx=%2210%22%20fill=%22%23e8f1fd%22%20stroke=%22%23a9c7ef%22%20stroke-width=%221.4%22/%3E%3Ctext%20x=%221490%22%20y=%22102%22%20font-size=%2217%22%20fill=%22%232f5fa8%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Elake%20audit%3C/text%3E%3Ctext%20x=%221490%22%20y=%22122%22%20font-size=%2214%22%20fill=%22%232f5fa8%22%3Edaily%3C/text%3E%3Crect%20x=%2226%22%20y=%22150%22%20width=%22194%22%20height=%22128%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%2238%22%20y=%22176%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Estream_ingest%3C/text%3E%3Ctext%20x=%2238%22%20y=%22198%22%20font-size=%2214%22%20fill=%22%235f6368%22%3EWebSocket%20stream%3C/text%3E%3Ctext%20x=%2238%22%20y=%22216%22%20font-size=%2214%22%20fill=%22%235f6368%22%3E%E2%86%92%20append-only%20log%3C/text%3E%3Crect%20x=%2226%22%20y=%22470%22%20width=%22194%22%20height=%22128%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%2238%22%20y=%22496%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Ereference_ingest%3C/text%3E%3Ctext%20x=%2238%22%20y=%22518%22%20font-size=%2214%22%20fill=%22%235f6368%22%3EREST%20response%3C/text%3E%3Ctext%20x=%2238%22%20y=%22536%22%20font-size=%2214%22%20fill=%22%235f6368%22%3E%E2%86%92%20append-only%20log%3C/text%3E%3Cpath%20d=%22M220,214%20C245,214%20245,374%20268,374%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Cpath%20d=%22M220,534%20C245,534%20245,374%20268,374%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Crect%20x=%22270%22%20y=%22310%22%20width=%22194%22%20height=%22128%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%22282%22%20y=%22336%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Ehour_seal%3C/text%3E%3Ctext%20x=%22282%22%20y=%22358%22%20font-size=%2214%22%20fill=%22%235f6368%22%3Edemux%20by%20topic,%3C/text%3E%3Ctext%20x=%22282%22%20y=%22376%22%20font-size=%2214%22%20fill=%22%235f6368%22%3Emerge%20by%20time%3C/text%3E%3Cpath%20d=%22M464,374%20C489,374%20489,374%20512,374%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Crect%20x=%22514%22%20y=%22310%22%20width=%22194%22%20height=%22128%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%22526%22%20y=%22336%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Eday_seal%3C/text%3E%3Ctext%20x=%22526%22%20y=%22358%22%20font-size=%2214%22%20fill=%22%235f6368%22%3Efinalize%20files,%20write%3C/text%3E%3Ctext%20x=%22526%22%20y=%22376%22%20font-size=%2214%22%20fill=%22%235f6368%22%3Echecksum%20%2B%20manifest%3C/text%3E%3Cpath%20d=%22M708,374%20C733,374%20733,374%20756,374%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Crect%20x=%22758%22%20y=%22310%22%20width=%22194%22%20height=%22128%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%22770%22%20y=%22336%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Escale_units%3C/text%3E%3Ctext%20x=%22770%22%20y=%22358%22%20font-size=%2214%22%20fill=%22%235f6368%22%3Edecimal%20%E2%86%92%20integer%3C/text%3E%3Ctext%20x=%22770%22%20y=%22376%22%20font-size=%2214%22%20fill=%22%235f6368%22%3E%2B%20exponent%3C/text%3E%3Cpath%20d=%22M952,374%20C977,374%20977,214%201000,214%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Crect%20x=%221002%22%20y=%22150%22%20width=%22194%22%20height=%22128%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%221014%22%20y=%22176%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Echeckpoint_state%3C/text%3E%3Ctext%20x=%221014%22%20y=%22198%22%20font-size=%2214%22%20fill=%22%235f6368%22%3Ereplay%20deltas,%20write%3C/text%3E%3Ctext%20x=%221014%22%20y=%22216%22%20font-size=%2214%22%20fill=%22%235f6368%22%3Eperiodic%20full%20state%3C/text%3E%3Cpath%20d=%22M952,374%20C977,374%20977,374%201000,374%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Crect%20x=%221002%22%20y=%22310%22%20width=%22194%22%20height=%22128%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%221014%22%20y=%22336%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Ededup_events%3C/text%3E%3Ctext%20x=%221014%22%20y=%22358%22%20font-size=%2214%22%20fill=%22%235f6368%22%3Ededup%20by%20event%20id,%3C/text%3E%3Ctext%20x=%221014%22%20y=%22376%22%20font-size=%2214%22%20fill=%22%235f6368%22%3Ekeep%20first%20received%3C/text%3E%3Cpath%20d=%22M952,374%20C977,374%20977,534%201000,534%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Crect%20x=%221002%22%20y=%22470%22%20width=%22194%22%20height=%22128%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%221014%22%20y=%22496%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Esparse_update%3C/text%3E%3Ctext%20x=%221014%22%20y=%22518%22%20font-size=%2214%22%20fill=%22%235f6368%22%3Ekeep%20changed%20fields,%3C/text%3E%3Ctext%20x=%221014%22%20y=%22536%22%20font-size=%2214%22%20fill=%22%235f6368%22%3Enull%20=%20unchanged%3C/text%3E%3Cpath%20d=%22M1196,214%20C1221,214%201221,374%201244,374%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Cpath%20d=%22M1196,374%20C1221,374%201221,374%201244,374%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Cpath%20d=%22M1196,534%20C1221,534%201221,374%201244,374%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Crect%20x=%221246%22%20y=%22310%22%20width=%22194%22%20height=%22128%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%221258%22%20y=%22336%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Ecommit_gaps%3C/text%3E%3Ctext%20x=%221258%22%20y=%22358%22%20font-size=%2214%22%20fill=%22%235f6368%22%3Erecord%20every%20break,%3C/text%3E%3Ctext%20x=%221258%22%20y=%22376%22%20font-size=%2214%22%20fill=%22%235f6368%22%3Ethen%20commit%20marker%3C/text%3E%3Cpath%20d=%22M1440,374%20C1465,374%201465,374%201488,374%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Crect%20x=%221490%22%20y=%22310%22%20width=%22194%22%20height=%22128%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%221502%22%20y=%22336%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Everify_raw%3C/text%3E%3Ctext%20x=%221502%22%20y=%22358%22%20font-size=%2214%22%20fill=%22%235f6368%22%3Eframing,%20record%20count,%3C/text%3E%3Ctext%20x=%221502%22%20y=%22376%22%20font-size=%2214%22%20fill=%22%235f6368%22%3Echecksum%3C/text%3E%3Cpath%20d=%22M1684,374%20C1709,374%201709,374%201732,374%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Crect%20x=%221734%22%20y=%22310%22%20width=%22194%22%20height=%22128%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%221746%22%20y=%22336%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Eaudit_tables%3C/text%3E%3Ctext%20x=%221746%22%20y=%22358%22%20font-size=%2214%22%20fill=%22%235f6368%22%3Eschema,%20lineage,%3C/text%3E%3Ctext%20x=%221746%22%20y=%22376%22%20font-size=%2214%22%20fill=%22%235f6368%22%3Emanifest%20listing%3C/text%3E%3C/svg%3E",
+              "fixed": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%201960%20514%22%20width=%221960%22%20height=%22514%22%20preserveAspectRatio=%22none%22%20font-family=%22%27Noto%20Sans%27,%27Noto%20Sans%20KR%27,%27Malgun%20Gothic%27,sans-serif%22%3E%3Cdefs%3E%3Cmarker%20id=%22a%22%20viewBox=%220%200%2010%208%22%20refX=%229%22%20refY=%224%22%20markerWidth=%226.5%22%20markerHeight=%225.5%22%20orient=%22auto%22%3E%3Cpath%20d=%22M0,0%20L10,4%20L0,8z%22%20fill=%22%23a0aec0%22/%3E%3C/marker%3E%3Cpattern%20id=%22g%22%20width=%2220%22%20height=%2220%22%20patternUnits=%22userSpaceOnUse%22%3E%3Ccircle%20cx=%221.5%22%20cy=%221.5%22%20r=%221.2%22%20fill=%22%23dde3ea%22/%3E%3C/pattern%3E%3C/defs%3E%3Crect%20width=%221960%22%20height=%22514%22%20fill=%22%23fff%22/%3E%3Crect%20y=%2264%22%20width=%221960%22%20height=%22450%22%20fill=%22url%28%23g%29%22/%3E%3Cpath%20d=%22M0,64H1960%22%20stroke=%22%23c4c4c4%22/%3E%3Ctext%20x=%2226%22%20y=%2241%22%20font-size=%2224%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Ecrypto_lake%3C/text%3E%3Crect%20x=%221490%22%20y=%2225%22%20width=%2216%22%20height=%2216%22%20rx=%223%22%20fill=%22%23fff%22%20stroke=%22%23188038%22%20stroke-width=%223%22/%3E%3Ctext%20x=%221514%22%20y=%2239%22%20font-size=%2215%22%20fill=%22%231a1a1a%22%3EOK%3C/text%3E%3Crect%20x=%221606%22%20y=%2225%22%20width=%2216%22%20height=%2216%22%20rx=%223%22%20fill=%22%23fff%22%20stroke=%22%239aa0a6%22%20stroke-width=%223%22/%3E%3Ctext%20x=%221630%22%20y=%2239%22%20font-size=%2215%22%20fill=%22%231a1a1a%22%3ESKIPPED%3C/text%3E%3Crect%20x=%221722%22%20y=%2225%22%20width=%2216%22%20height=%2216%22%20rx=%223%22%20fill=%22%23fff%22%20stroke=%22%23e37400%22%20stroke-width=%223%22/%3E%3Ctext%20x=%221746%22%20y=%2239%22%20font-size=%2215%22%20fill=%22%231a1a1a%22%3EWARN%3C/text%3E%3Crect%20x=%221838%22%20y=%2225%22%20width=%2216%22%20height=%2216%22%20rx=%223%22%20fill=%22%23fff%22%20stroke=%22%23d93025%22%20stroke-width=%223%22/%3E%3Ctext%20x=%221862%22%20y=%2239%22%20font-size=%2215%22%20fill=%22%231a1a1a%22%3EFAIL%3C/text%3E%3Crect%20x=%2212%22%20y=%2276%22%20width=%22222%22%20height=%22426%22%20rx=%2210%22%20fill=%22%23e8f1fd%22%20stroke=%22%23a9c7ef%22%20stroke-width=%221.4%22/%3E%3Ctext%20x=%2226%22%20y=%22102%22%20font-size=%2217%22%20fill=%22%232f5fa8%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Emd-collector%3C/text%3E%3Ctext%20x=%2226%22%20y=%22122%22%20font-size=%2214%22%20fill=%22%232f5fa8%22%3Ealways%20on%3C/text%3E%3Crect%20x=%22256%22%20y=%2276%22%20width=%22466%22%20height=%22426%22%20rx=%2210%22%20fill=%22%23e8f1fd%22%20stroke=%22%23a9c7ef%22%20stroke-width=%221.4%22/%3E%3Ctext%20x=%22270%22%20y=%22102%22%20font-size=%2217%22%20fill=%22%232f5fa8%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Emd-lake%20seal%3C/text%3E%3Ctext%20x=%22270%22%20y=%22122%22%20font-size=%2214%22%20fill=%22%232f5fa8%22%3Ehourly%3C/text%3E%3Crect%20x=%22744%22%20y=%2276%22%20width=%22710%22%20height=%22426%22%20rx=%2210%22%20fill=%22%23e8f1fd%22%20stroke=%22%23a9c7ef%22%20stroke-width=%221.4%22/%3E%3Ctext%20x=%22758%22%20y=%22102%22%20font-size=%2217%22%20fill=%22%232f5fa8%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Emd-archiver%3C/text%3E%3Ctext%20x=%22758%22%20y=%22122%22%20font-size=%2214%22%20fill=%22%232f5fa8%22%3Edaily%3C/text%3E%3Crect%20x=%221476%22%20y=%2276%22%20width=%22466%22%20height=%22426%22%20rx=%2210%22%20fill=%22%23e8f1fd%22%20stroke=%22%23a9c7ef%22%20stroke-width=%221.4%22/%3E%3Ctext%20x=%221490%22%20y=%22102%22%20font-size=%2217%22%20fill=%22%232f5fa8%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Elake%20audit%3C/text%3E%3Ctext%20x=%221490%22%20y=%22122%22%20font-size=%2214%22%20fill=%22%232f5fa8%22%3Edaily%3C/text%3E%3Crect%20x=%2226%22%20y=%22149%22%20width=%22194%22%20height=%2292%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%2238%22%20y=%22175%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Estream_ingest%3C/text%3E%3Crect%20x=%2226%22%20y=%22393%22%20width=%22194%22%20height=%2292%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%2238%22%20y=%22419%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Ereference_ingest%3C/text%3E%3Cpath%20d=%22M220,195%20C245,195%20245,317%20268,317%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Cpath%20d=%22M220,439%20C245,439%20245,317%20268,317%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Crect%20x=%22270%22%20y=%22271%22%20width=%22194%22%20height=%2292%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%22282%22%20y=%22297%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Ehour_seal%3C/text%3E%3Cpath%20d=%22M464,317%20C489,317%20489,317%20512,317%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Crect%20x=%22514%22%20y=%22271%22%20width=%22194%22%20height=%2292%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%22526%22%20y=%22297%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Eday_seal%3C/text%3E%3Cpath%20d=%22M708,317%20C733,317%20733,317%20756,317%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Crect%20x=%22758%22%20y=%22271%22%20width=%22194%22%20height=%2292%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%22770%22%20y=%22297%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Escale_units%3C/text%3E%3Cpath%20d=%22M952,317%20C977,317%20977,195%201000,195%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Crect%20x=%221002%22%20y=%22149%22%20width=%22194%22%20height=%2292%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%221014%22%20y=%22175%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Echeckpoint_state%3C/text%3E%3Cpath%20d=%22M952,317%20C977,317%20977,317%201000,317%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Crect%20x=%221002%22%20y=%22271%22%20width=%22194%22%20height=%2292%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%221014%22%20y=%22297%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Ededup_events%3C/text%3E%3Cpath%20d=%22M952,317%20C977,317%20977,439%201000,439%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Crect%20x=%221002%22%20y=%22393%22%20width=%22194%22%20height=%2292%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%221014%22%20y=%22419%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Esparse_update%3C/text%3E%3Cpath%20d=%22M1196,195%20C1221,195%201221,317%201244,317%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Cpath%20d=%22M1196,317%20C1221,317%201221,317%201244,317%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Cpath%20d=%22M1196,439%20C1221,439%201221,317%201244,317%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Crect%20x=%221246%22%20y=%22271%22%20width=%22194%22%20height=%2292%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%221258%22%20y=%22297%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Ecommit_gaps%3C/text%3E%3Cpath%20d=%22M1440,317%20C1465,317%201465,317%201488,317%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Crect%20x=%221490%22%20y=%22271%22%20width=%22194%22%20height=%2292%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%221502%22%20y=%22297%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Everify_raw%3C/text%3E%3Cpath%20d=%22M1684,317%20C1709,317%201709,317%201732,317%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Crect%20x=%221734%22%20y=%22271%22%20width=%22194%22%20height=%2292%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%221746%22%20y=%22297%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Eaudit_tables%3C/text%3E%3C/svg%3E",
               "mode": "fixed"
             },
             "size": "fill"
@@ -1734,11 +1734,11 @@
               "links": [],
               "name": "text md-lake-seal status",
               "placement": {
-                "bottom": 82.80254777070064,
+                "bottom": 78.98832684824903,
                 "left": 31.020408163265305,
                 "right": 63.265306122448976,
                 "rotation": 0,
-                "top": 13.375796178343949
+                "top": 16.342412451361866
               },
               "type": "metric-value"
             },
@@ -1776,11 +1776,11 @@
               "links": [],
               "name": "text md-lake-seal end",
               "placement": {
-                "bottom": 78.98089171974522,
+                "bottom": 74.31906614785993,
                 "left": 31.020408163265305,
                 "right": 63.265306122448976,
                 "rotation": 0,
-                "top": 17.197452229299362
+                "top": 21.011673151750973
               },
               "type": "metric-value"
             },
@@ -1818,11 +1818,11 @@
               "links": [],
               "name": "text md-archiver status",
               "placement": {
-                "bottom": 82.80254777070064,
+                "bottom": 78.98832684824903,
                 "left": 68.36734693877551,
                 "right": 25.918367346938776,
                 "rotation": 0,
-                "top": 13.375796178343949
+                "top": 16.342412451361866
               },
               "type": "metric-value"
             },
@@ -1860,11 +1860,11 @@
               "links": [],
               "name": "text md-archiver end",
               "placement": {
-                "bottom": 78.98089171974522,
+                "bottom": 74.31906614785993,
                 "left": 68.36734693877551,
                 "right": 25.918367346938776,
                 "rotation": 0,
-                "top": 17.197452229299362
+                "top": 21.011673151750973
               },
               "type": "metric-value"
             },
@@ -1902,11 +1902,11 @@
               "links": [],
               "name": "text crypto-lake-audit status",
               "placement": {
-                "bottom": 82.80254777070064,
+                "bottom": 78.98832684824903,
                 "left": 93.26530612244898,
                 "right": 1.0204081632653061,
                 "rotation": 0,
-                "top": 13.375796178343949
+                "top": 16.342412451361866
               },
               "type": "metric-value"
             },
@@ -1944,11 +1944,11 @@
               "links": [],
               "name": "text crypto-lake-audit end",
               "placement": {
-                "bottom": 78.98089171974522,
+                "bottom": 74.31906614785993,
                 "left": 93.26530612244898,
                 "right": 1.0204081632653061,
                 "rotation": 0,
-                "top": 17.197452229299362
+                "top": 21.011673151750973
               },
               "type": "metric-value"
             },
@@ -1985,11 +1985,11 @@
               "links": [],
               "name": "box stream_ingest status",
               "placement": {
-                "bottom": 55.732484076433124,
+                "bottom": 53.11284046692607,
                 "left": 1.3265306122448979,
                 "right": 88.77551020408163,
                 "rotation": 0,
-                "top": 23.88535031847134
+                "top": 28.988326848249027
               },
               "type": "rectangle"
             },
@@ -2027,11 +2027,11 @@
               "links": [],
               "name": "text stream_ingest status",
               "placement": {
-                "bottom": 60.50955414012739,
+                "bottom": 59.33852140077821,
                 "left": 1.9387755102040816,
                 "right": 93.46938775510205,
                 "rotation": 0,
-                "top": 35.6687898089172
+                "top": 35.992217898832685
               },
               "type": "metric-value"
             },
@@ -2069,11 +2069,11 @@
               "links": [],
               "name": "text stream_ingest value",
               "placement": {
-                "bottom": 56.68789808917197,
+                "bottom": 54.6692607003891,
                 "left": 1.9387755102040816,
                 "right": 91.73469387755102,
                 "rotation": 0,
-                "top": 39.49044585987261
+                "top": 40.66147859922179
               },
               "type": "metric-value"
             },
@@ -2110,11 +2110,11 @@
               "links": [],
               "name": "box reference_ingest status",
               "placement": {
-                "bottom": 4.777070063694268,
+                "bottom": 5.642023346303502,
                 "left": 1.3265306122448979,
                 "right": 88.77551020408163,
                 "rotation": 0,
-                "top": 74.8407643312102
+                "top": 76.4591439688716
               },
               "type": "rectangle"
             },
@@ -2152,11 +2152,11 @@
               "links": [],
               "name": "text reference_ingest status",
               "placement": {
-                "bottom": 9.554140127388536,
+                "bottom": 11.867704280155642,
                 "left": 1.9387755102040816,
                 "right": 93.46938775510205,
                 "rotation": 0,
-                "top": 86.62420382165605
+                "top": 83.46303501945525
               },
               "type": "metric-value"
             },
@@ -2194,11 +2194,11 @@
               "links": [],
               "name": "text reference_ingest value",
               "placement": {
-                "bottom": 5.732484076433121,
+                "bottom": 7.198443579766537,
                 "left": 1.9387755102040816,
                 "right": 91.73469387755102,
                 "rotation": 0,
-                "top": 90.44585987261146
+                "top": 88.13229571984436
               },
               "type": "metric-value"
             },
@@ -2235,11 +2235,11 @@
               "links": [],
               "name": "box hour_seal status",
               "placement": {
-                "bottom": 30.254777070063696,
+                "bottom": 29.377431906614785,
                 "left": 13.775510204081632,
                 "right": 76.3265306122449,
                 "rotation": 0,
-                "top": 49.36305732484077
+                "top": 52.72373540856031
               },
               "type": "rectangle"
             },
@@ -2277,11 +2277,11 @@
               "links": [],
               "name": "text hour_seal status",
               "placement": {
-                "bottom": 35.031847133757964,
+                "bottom": 35.60311284046693,
                 "left": 14.387755102040817,
                 "right": 81.0204081632653,
                 "rotation": 0,
-                "top": 61.146496815286625
+                "top": 59.72762645914397
               },
               "type": "metric-value"
             },
@@ -2319,11 +2319,11 @@
               "links": [],
               "name": "text hour_seal value",
               "placement": {
-                "bottom": 31.21019108280255,
+                "bottom": 30.93385214007782,
                 "left": 14.387755102040817,
                 "right": 79.28571428571429,
                 "rotation": 0,
-                "top": 64.96815286624204
+                "top": 64.39688715953308
               },
               "type": "metric-value"
             },
@@ -2361,11 +2361,11 @@
               "links": [],
               "name": "text hour_seal time",
               "placement": {
-                "bottom": 31.21019108280255,
+                "bottom": 30.93385214007782,
                 "left": 20.816326530612244,
                 "right": 76.42857142857143,
                 "rotation": 0,
-                "top": 64.96815286624204
+                "top": 64.39688715953308
               },
               "type": "metric-value"
             },
@@ -2402,11 +2402,11 @@
               "links": [],
               "name": "box day_seal status",
               "placement": {
-                "bottom": 30.254777070063696,
+                "bottom": 29.377431906614785,
                 "left": 26.224489795918366,
                 "right": 63.87755102040816,
                 "rotation": 0,
-                "top": 49.36305732484077
+                "top": 52.72373540856031
               },
               "type": "rectangle"
             },
@@ -2444,11 +2444,11 @@
               "links": [],
               "name": "text day_seal status",
               "placement": {
-                "bottom": 35.031847133757964,
+                "bottom": 35.60311284046693,
                 "left": 26.836734693877553,
                 "right": 68.57142857142857,
                 "rotation": 0,
-                "top": 61.146496815286625
+                "top": 59.72762645914397
               },
               "type": "metric-value"
             },
@@ -2486,11 +2486,11 @@
               "links": [],
               "name": "text day_seal value",
               "placement": {
-                "bottom": 31.21019108280255,
+                "bottom": 30.93385214007782,
                 "left": 26.836734693877553,
                 "right": 66.83673469387755,
                 "rotation": 0,
-                "top": 64.96815286624204
+                "top": 64.39688715953308
               },
               "type": "metric-value"
             },
@@ -2528,11 +2528,11 @@
               "links": [],
               "name": "text day_seal time",
               "placement": {
-                "bottom": 31.21019108280255,
+                "bottom": 30.93385214007782,
                 "left": 33.265306122448976,
                 "right": 63.97959183673469,
                 "rotation": 0,
-                "top": 64.96815286624204
+                "top": 64.39688715953308
               },
               "type": "metric-value"
             },
@@ -2569,11 +2569,11 @@
               "links": [],
               "name": "box scale_units status",
               "placement": {
-                "bottom": 30.254777070063696,
+                "bottom": 29.377431906614785,
                 "left": 38.673469387755105,
                 "right": 51.42857142857143,
                 "rotation": 0,
-                "top": 49.36305732484077
+                "top": 52.72373540856031
               },
               "type": "rectangle"
             },
@@ -2611,11 +2611,11 @@
               "links": [],
               "name": "text scale_units status",
               "placement": {
-                "bottom": 35.031847133757964,
+                "bottom": 35.60311284046693,
                 "left": 39.285714285714285,
                 "right": 56.12244897959184,
                 "rotation": 0,
-                "top": 61.146496815286625
+                "top": 59.72762645914397
               },
               "type": "metric-value"
             },
@@ -2653,11 +2653,11 @@
               "links": [],
               "name": "text scale_units value",
               "placement": {
-                "bottom": 31.21019108280255,
+                "bottom": 30.93385214007782,
                 "left": 39.285714285714285,
                 "right": 54.38775510204081,
                 "rotation": 0,
-                "top": 64.96815286624204
+                "top": 64.39688715953308
               },
               "type": "metric-value"
             },
@@ -2695,11 +2695,11 @@
               "links": [],
               "name": "text scale_units time",
               "placement": {
-                "bottom": 31.21019108280255,
+                "bottom": 30.93385214007782,
                 "left": 45.714285714285715,
                 "right": 51.53061224489796,
                 "rotation": 0,
-                "top": 64.96815286624204
+                "top": 64.39688715953308
               },
               "type": "metric-value"
             },
@@ -2736,11 +2736,11 @@
               "links": [],
               "name": "box checkpoint_state status",
               "placement": {
-                "bottom": 55.732484076433124,
+                "bottom": 53.11284046692607,
                 "left": 51.12244897959184,
                 "right": 38.97959183673469,
                 "rotation": 0,
-                "top": 23.88535031847134
+                "top": 28.988326848249027
               },
               "type": "rectangle"
             },
@@ -2778,11 +2778,11 @@
               "links": [],
               "name": "text checkpoint_state status",
               "placement": {
-                "bottom": 60.50955414012739,
+                "bottom": 59.33852140077821,
                 "left": 51.734693877551024,
                 "right": 43.673469387755105,
                 "rotation": 0,
-                "top": 35.6687898089172
+                "top": 35.992217898832685
               },
               "type": "metric-value"
             },
@@ -2820,11 +2820,11 @@
               "links": [],
               "name": "text checkpoint_state value",
               "placement": {
-                "bottom": 56.68789808917197,
+                "bottom": 54.6692607003891,
                 "left": 51.734693877551024,
                 "right": 41.93877551020408,
                 "rotation": 0,
-                "top": 39.49044585987261
+                "top": 40.66147859922179
               },
               "type": "metric-value"
             },
@@ -2862,11 +2862,11 @@
               "links": [],
               "name": "text checkpoint_state time",
               "placement": {
-                "bottom": 56.68789808917197,
+                "bottom": 54.6692607003891,
                 "left": 58.16326530612245,
                 "right": 39.08163265306123,
                 "rotation": 0,
-                "top": 39.49044585987261
+                "top": 40.66147859922179
               },
               "type": "metric-value"
             },
@@ -2903,11 +2903,11 @@
               "links": [],
               "name": "box dedup_events status",
               "placement": {
-                "bottom": 30.254777070063696,
+                "bottom": 29.377431906614785,
                 "left": 51.12244897959184,
                 "right": 38.97959183673469,
                 "rotation": 0,
-                "top": 49.36305732484077
+                "top": 52.72373540856031
               },
               "type": "rectangle"
             },
@@ -2945,11 +2945,11 @@
               "links": [],
               "name": "text dedup_events status",
               "placement": {
-                "bottom": 35.031847133757964,
+                "bottom": 35.60311284046693,
                 "left": 51.734693877551024,
                 "right": 43.673469387755105,
                 "rotation": 0,
-                "top": 61.146496815286625
+                "top": 59.72762645914397
               },
               "type": "metric-value"
             },
@@ -2987,11 +2987,11 @@
               "links": [],
               "name": "text dedup_events value",
               "placement": {
-                "bottom": 31.21019108280255,
+                "bottom": 30.93385214007782,
                 "left": 51.734693877551024,
                 "right": 41.93877551020408,
                 "rotation": 0,
-                "top": 64.96815286624204
+                "top": 64.39688715953308
               },
               "type": "metric-value"
             },
@@ -3029,11 +3029,11 @@
               "links": [],
               "name": "text dedup_events time",
               "placement": {
-                "bottom": 31.21019108280255,
+                "bottom": 30.93385214007782,
                 "left": 58.16326530612245,
                 "right": 39.08163265306123,
                 "rotation": 0,
-                "top": 64.96815286624204
+                "top": 64.39688715953308
               },
               "type": "metric-value"
             },
@@ -3070,11 +3070,11 @@
               "links": [],
               "name": "box sparse_update status",
               "placement": {
-                "bottom": 4.777070063694268,
+                "bottom": 5.642023346303502,
                 "left": 51.12244897959184,
                 "right": 38.97959183673469,
                 "rotation": 0,
-                "top": 74.8407643312102
+                "top": 76.4591439688716
               },
               "type": "rectangle"
             },
@@ -3112,11 +3112,11 @@
               "links": [],
               "name": "text sparse_update status",
               "placement": {
-                "bottom": 9.554140127388536,
+                "bottom": 11.867704280155642,
                 "left": 51.734693877551024,
                 "right": 43.673469387755105,
                 "rotation": 0,
-                "top": 86.62420382165605
+                "top": 83.46303501945525
               },
               "type": "metric-value"
             },
@@ -3154,11 +3154,11 @@
               "links": [],
               "name": "text sparse_update value",
               "placement": {
-                "bottom": 5.732484076433121,
+                "bottom": 7.198443579766537,
                 "left": 51.734693877551024,
                 "right": 41.93877551020408,
                 "rotation": 0,
-                "top": 90.44585987261146
+                "top": 88.13229571984436
               },
               "type": "metric-value"
             },
@@ -3196,11 +3196,11 @@
               "links": [],
               "name": "text sparse_update time",
               "placement": {
-                "bottom": 5.732484076433121,
+                "bottom": 7.198443579766537,
                 "left": 58.16326530612245,
                 "right": 39.08163265306123,
                 "rotation": 0,
-                "top": 90.44585987261146
+                "top": 88.13229571984436
               },
               "type": "metric-value"
             },
@@ -3237,11 +3237,11 @@
               "links": [],
               "name": "box commit_gaps status",
               "placement": {
-                "bottom": 30.254777070063696,
+                "bottom": 29.377431906614785,
                 "left": 63.57142857142857,
                 "right": 26.53061224489796,
                 "rotation": 0,
-                "top": 49.36305732484077
+                "top": 52.72373540856031
               },
               "type": "rectangle"
             },
@@ -3279,11 +3279,11 @@
               "links": [],
               "name": "text commit_gaps status",
               "placement": {
-                "bottom": 35.031847133757964,
+                "bottom": 35.60311284046693,
                 "left": 64.18367346938776,
                 "right": 31.224489795918366,
                 "rotation": 0,
-                "top": 61.146496815286625
+                "top": 59.72762645914397
               },
               "type": "metric-value"
             },
@@ -3321,11 +3321,11 @@
               "links": [],
               "name": "text commit_gaps value",
               "placement": {
-                "bottom": 31.21019108280255,
+                "bottom": 30.93385214007782,
                 "left": 64.18367346938776,
                 "right": 29.489795918367346,
                 "rotation": 0,
-                "top": 64.96815286624204
+                "top": 64.39688715953308
               },
               "type": "metric-value"
             },
@@ -3363,11 +3363,11 @@
               "links": [],
               "name": "text commit_gaps time",
               "placement": {
-                "bottom": 31.21019108280255,
+                "bottom": 30.93385214007782,
                 "left": 70.61224489795919,
                 "right": 26.632653061224488,
                 "rotation": 0,
-                "top": 64.96815286624204
+                "top": 64.39688715953308
               },
               "type": "metric-value"
             },
@@ -3404,11 +3404,11 @@
               "links": [],
               "name": "box verify_raw status",
               "placement": {
-                "bottom": 30.254777070063696,
+                "bottom": 29.377431906614785,
                 "left": 76.0204081632653,
                 "right": 14.081632653061224,
                 "rotation": 0,
-                "top": 49.36305732484077
+                "top": 52.72373540856031
               },
               "type": "rectangle"
             },
@@ -3446,11 +3446,11 @@
               "links": [],
               "name": "text verify_raw status",
               "placement": {
-                "bottom": 35.031847133757964,
+                "bottom": 35.60311284046693,
                 "left": 76.63265306122449,
                 "right": 18.775510204081634,
                 "rotation": 0,
-                "top": 61.146496815286625
+                "top": 59.72762645914397
               },
               "type": "metric-value"
             },
@@ -3488,11 +3488,11 @@
               "links": [],
               "name": "text verify_raw value",
               "placement": {
-                "bottom": 31.21019108280255,
+                "bottom": 30.93385214007782,
                 "left": 76.63265306122449,
                 "right": 17.040816326530614,
                 "rotation": 0,
-                "top": 64.96815286624204
+                "top": 64.39688715953308
               },
               "type": "metric-value"
             },
@@ -3530,11 +3530,11 @@
               "links": [],
               "name": "text verify_raw time",
               "placement": {
-                "bottom": 31.21019108280255,
+                "bottom": 30.93385214007782,
                 "left": 83.06122448979592,
                 "right": 14.183673469387756,
                 "rotation": 0,
-                "top": 64.96815286624204
+                "top": 64.39688715953308
               },
               "type": "metric-value"
             },
@@ -3571,11 +3571,11 @@
               "links": [],
               "name": "box audit_tables status",
               "placement": {
-                "bottom": 30.254777070063696,
+                "bottom": 29.377431906614785,
                 "left": 88.46938775510205,
                 "right": 1.6326530612244898,
                 "rotation": 0,
-                "top": 49.36305732484077
+                "top": 52.72373540856031
               },
               "type": "rectangle"
             },
@@ -3613,11 +3613,11 @@
               "links": [],
               "name": "text audit_tables status",
               "placement": {
-                "bottom": 35.031847133757964,
+                "bottom": 35.60311284046693,
                 "left": 89.08163265306122,
                 "right": 6.326530612244898,
                 "rotation": 0,
-                "top": 61.146496815286625
+                "top": 59.72762645914397
               },
               "type": "metric-value"
             },
@@ -3655,11 +3655,11 @@
               "links": [],
               "name": "text audit_tables value",
               "placement": {
-                "bottom": 31.21019108280255,
+                "bottom": 30.93385214007782,
                 "left": 89.08163265306122,
                 "right": 4.591836734693878,
                 "rotation": 0,
-                "top": 64.96815286624204
+                "top": 64.39688715953308
               },
               "type": "metric-value"
             },
@@ -3697,11 +3697,11 @@
               "links": [],
               "name": "text audit_tables time",
               "placement": {
-                "bottom": 31.21019108280255,
+                "bottom": 30.93385214007782,
                 "left": 95.51020408163265,
                 "right": 1.7346938775510203,
                 "rotation": 0,
-                "top": 64.96815286624204
+                "top": 64.39688715953308
               },
               "type": "metric-value"
             }
@@ -4236,7 +4236,7 @@
         "h": 11,
         "w": 24,
         "x": 0,
-        "y": 17
+        "y": 14
       },
       "id": 2,
       "interval": "1d",

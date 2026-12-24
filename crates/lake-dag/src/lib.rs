@@ -97,6 +97,18 @@ pub enum Task {
     AuditTables,
 }
 
+/// A task's contract. Its tests are the programs' own; this is what people
+/// read and agree on.
+#[derive(Debug, Clone, Copy)]
+pub struct Contract {
+    pub input: &'static str,
+    pub output: &'static str,
+    /// What is true of the output of every OK run.
+    pub holds: &'static str,
+    /// What is left after a failure, and who goes on.
+    pub on_fail: &'static str,
+}
+
 impl Task {
     pub const ALL: [Task; 11] = [
         Task::StreamIngest,
@@ -161,20 +173,81 @@ impl Task {
         }
     }
 
-    /// Two short lines: what it does.
-    pub fn note(self) -> [&'static str; 2] {
+    /// What the task owes: the agreed text of the generated document.
+    pub fn contract(self) -> Contract {
+        let of = |input, output, holds, on_fail| Contract {
+            input,
+            output,
+            holds,
+            on_fail,
+        };
         match self {
-            Task::StreamIngest => ["WebSocket stream", "→ append-only log"],
-            Task::ReferenceIngest => ["REST response", "→ append-only log"],
-            Task::HourSeal => ["demux by topic,", "merge by time"],
-            Task::DaySeal => ["finalize files, write", "checksum + manifest"],
-            Task::ScaleUnits => ["decimal → integer", "+ exponent"],
-            Task::CheckpointState => ["replay deltas, write", "periodic full state"],
-            Task::DedupEvents => ["dedup by event id,", "keep first received"],
-            Task::SparseUpdate => ["keep changed fields,", "null = unchanged"],
-            Task::CommitGaps => ["record every break,", "then commit marker"],
-            Task::VerifyRaw => ["framing, record count,", "checksum"],
-            Task::AuditTables => ["schema, lineage,", "manifest listing"],
+            Task::StreamIngest => of(
+                "거래소 WebSocket의 호가, 체결, 시세 메시지",
+                "landing: 연결마다 시간별 파일",
+                "메시지 원문을 바꾸지 않고, 받은 시각과 연결 번호와 순번을 붙인다",
+                "다시 시작하면 새 연결로 이어 받고, 비운 구간은 commit_gaps가 남긴다",
+            ),
+            Task::ReferenceIngest => of(
+                "거래소 REST의 종목 정보(시작할 때와 매시간)",
+                "landing: 응답 원문",
+                "응답 원문을 바꾸지 않는다",
+                "앞 응답을 계속 쓰고 다음 시간에 다시 조회한다",
+            ),
+            Task::HourSeal => of(
+                "끝난 한 시간의 landing 파일",
+                "raw_data: 종목·채널별 날짜 파일에 덧붙임",
+                "기록 수와 SHA-256이 원본과 같을 때만 landing 파일을 지운다",
+                "landing 파일이 남는다. 다음 실행이 덧붙이던 부분을 잘라 내고 다시 한다",
+            ),
+            Task::DaySeal => of(
+                "스물네 시간이 모두 봉인된 날짜",
+                "raw_data: 확정된 파일, 체크섬, 목록",
+                "확정한 파일은 다시 바꾸지 않는다. 목록에는 파일마다 한 줄만 있다",
+                "확정되지 않은 날짜로 남고, 다음 실행이 빠진 단계만 한다",
+            ),
+            Task::ScaleUnits => of(
+                "raw_data의 종목 정보와 가격·수량 문자열",
+                "lake_house: instrument 표, 나머지 표의 정수 가격",
+                "정수와 지수로 정확히 바꾼다. 정확하지 않으면 반올림하지 않고 gap 표에 남긴다",
+                "그 날짜를 확정하지 않는다. 다음 실행이 처음부터 다시 만든다",
+            ),
+            Task::CheckpointState => of(
+                "그날과 전날의 호가 메시지",
+                "lake_house: book_msg 표",
+                "메시지는 하나도 지우지 않는다. 정시마다 전체 호가를 넣되, 끊긴 구간에는 넣지 않는다",
+                "그 날짜를 확정하지 않는다. 다음 실행이 처음부터 다시 만든다",
+            ),
+            Task::DedupEvents => of(
+                "그날과 전날의 체결 메시지",
+                "lake_house: trade 표",
+                "같은 체결 ID는 한 행만, 먼저 받은 것을 남긴다",
+                "그 날짜를 확정하지 않는다. 다음 실행이 처음부터 다시 만든다",
+            ),
+            Task::SparseUpdate => of(
+                "그날의 시세 메시지",
+                "lake_house: ticker 표",
+                "메시지마다 한 행. 오지 않은 항목은 0이 아니라 NULL(바뀌지 않음)이다",
+                "그 날짜를 확정하지 않는다. 다음 실행이 처음부터 다시 만든다",
+            ),
+            Task::CommitGaps => of(
+                "끊김, 순번 누락, 해석 실패, 수집기 중단 기록",
+                "lake_house: gap 표",
+                "다른 표를 모두 쓴 뒤 맨 마지막에 놓는다. gap 파일이 있으면 완성된 날짜다",
+                "그 날짜를 확정하지 않는다. 다음 실행이 처음부터 다시 만든다",
+            ),
+            Task::VerifyRaw => of(
+                "최근 9일의 확정된 raw_data 중 새로 생기거나 바뀐 날짜",
+                "파일별 기록 수, 체크섬, 해석 오류",
+                "모든 파일이 끝까지 풀리고 오류가 0이다",
+                "파일을 고치지 않는다. 사람이 원인을 확인한다",
+            ),
+            Task::AuditTables => of(
+                "raw_data, verify_raw의 결과, lake_house의 표",
+                "날짜별 감사 결과(clean, fail, not_audited)",
+                "목록과 체크섬이 맞고, 표의 열이 약속과 같고, 행의 출처가 실제로 있다. 근거가 없으면 clean이 아니다",
+                "파일을 고치지 않는다. 사람이 원인을 확인한 뒤 표를 다시 만든다",
+            ),
         }
     }
 
