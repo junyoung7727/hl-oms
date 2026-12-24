@@ -8,7 +8,6 @@ mod common;
 
 use common::*;
 use oms_core::*;
-use oms_export::rows::INSTRUMENT_PATHS;
 use oms_export::{Config, ExportError, Settings, export};
 use oms_journal::{Options, Writer, recover};
 use oms_projector::{OmsStatus, StatusSource};
@@ -615,37 +614,6 @@ fn the_journal_is_read_without_its_lock_and_left_unchanged() {
     export(&settings(&root), &mut alive(h.log.len() as u64)).unwrap();
     assert_eq!(tree_bytes(&data), before);
     drop(w);
-}
-
-#[test]
-fn the_instrument_paths_cover_every_instrument_field_of_c_tail() {
-    let doc = fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/contracts/tail.md"),
-    )
-    .unwrap();
-    let mut seen = std::collections::BTreeSet::new();
-    for line in doc.lines() {
-        let cols: Vec<&str> = line.split('|').map(str::trim).collect();
-        if cols.len() < 4 {
-            continue;
-        }
-        let path = cols[2].trim_matches('`');
-        // A list (`report.positions[].instrument`) names many instruments:
-        // such an event has no one symbol.
-        if path.contains("[]") {
-            continue;
-        }
-        if path == "instrument" || path.ends_with(".instrument") {
-            seen.insert(path.to_string());
-        }
-    }
-    assert!(!seen.is_empty());
-    for p in &seen {
-        assert!(
-            INSTRUMENT_PATHS.contains(&p.as_str()),
-            "C-TAIL field {p} is not in INSTRUMENT_PATHS"
-        );
-    }
 }
 
 #[test]

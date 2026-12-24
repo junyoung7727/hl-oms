@@ -58,7 +58,7 @@ payload 하나는 JSON 객체 하나다: `{"seq": u64, "at": u64 µs(기록 시�
 
 ## 이벤트 필드 표
 
-시험 `event_fields::the_field_table_lists_every_field_the_encoder_writes`가 인코더가 쓰는 모든 필드가 이 표에 있는지, `every_row_of_the_table_is_a_field_the_encoder_writes`가 표의 모든 행이 실제로 쓰이는지 본다. 타입이 `enum`이나 `object`로 시작하는 행은 그 값을 통째로 읽는다(안을 표에 따로 적지 않는다). `list[]`는 목록의 각 항목이다.
+이 표를 코드와 대조하는 시험은 없다. 이벤트를 바꾸는 변경에서 표를 함께 고친다. 타입이 `enum`이나 `object`로 시작하는 행은 그 값을 통째로 읽는다(안을 표에 따로 적지 않는다). `list[]`는 목록의 각 항목이다.
 
 <!-- event-fields:begin -->
 | 이벤트 | 필드 | 타입 | 뜻 |
@@ -275,6 +275,6 @@ payload 하나는 JSON 객체 하나다: `{"seq": u64, "at": u64 µs(기록 시�
 
 ## 검증
 
-`tail::the_tail_never_returns_a_record_above_the_durable_cap`, `tail::the_tail_follows_segment_rotation_and_starts_after_a_cursor`, `tail::the_tail_never_takes_the_lock`, `tail::a_damaged_durable_frame_stops_the_tail_without_moving_it`, `tail::peek_beyond_shows_valid_frames_past_the_cap_without_moving`, `tail::a_frame_with_the_wrong_sequence_comes_after_the_good_records`, `tail::damage_before_the_cursor_is_an_error`, `tail::the_tail_follows_a_schema_change_to_a_new_segment`, `tail::the_tail_reads_a_header_only_segment_rewritten_with_a_new_schema`(주장 V-TAIL-1). 필드 표: `event_fields`의 세 시험(주장 V-TAIL-2). 복구의 `fsync`는 시험하지 않았다(페이지 캐시 유실을 흉내 낼 수 없다).
+`tail::the_tail_never_returns_a_record_above_the_durable_cap`, `tail::the_tail_follows_segment_rotation_and_starts_after_a_cursor`, `tail::the_tail_never_takes_the_lock`, `tail::a_damaged_durable_frame_stops_the_tail_without_moving_it`, `tail::peek_beyond_shows_valid_frames_past_the_cap_without_moving`, `tail::a_frame_with_the_wrong_sequence_comes_after_the_good_records`, `tail::damage_before_the_cursor_is_an_error`, `tail::the_tail_follows_a_schema_change_to_a_new_segment`, `tail::the_tail_reads_a_header_only_segment_rewritten_with_a_new_schema`(주장 V-TAIL-1). 필드 표를 코드와 대조하는 시험은 없다. 복구의 `fsync`는 시험하지 않았다(페이지 캐시 유실을 흉내 낼 수 없다).
 
-감시자의 독자 구현(주장 V-WATCH-2. 워처가 OMS 코드에 의존하지 않는 것은 V-WATCH-1): `crates/watcher/tests/journal.rs`의 시험 9개(상한, 회전과 스키마 변경, 헤더만 있는 세그먼트, 상한 이하 손상, 모르는 이벤트, 다시 읽는 오류와 래치하는 오류, 프레임 하나씩 읽는 큰 세그먼트, ADR-011의 바이트 배치), `events::the_known_events_are_the_rows_of_the_tail_table`(이 표의 이벤트 이름과 감시자가 아는 이름이 양방향으로 같다. 이 문서를 시험 시각에 파일로 읽는다). 적합성(`crates/watcher-conformance`): `conformance::the_watcher_reads_while_the_oms_writer_holds_the_lock`(코어가 결정한 기록을 `oms-journal`이 쓰고 잠금을 쥔 동안 감시자가 같은 이벤트로 읽고, 디렉터리를 바꾸지 않는다), `conformance::the_watcher_base32_pair_equals_the_core_form`. 상태(V-WATCH-2): `crates/watcher/tests/state.rs`의 시험 10개와 `conformance::the_watcher_sets_equal_the_core_on_journals_with_every_event_kind`(이 표의 이벤트 51개를 모두 쓰는 코어 시나리오 열 개에서, 기록마다 감시자의 열린 주문·주문 필드·포지션·체결 키·체결 바닥이 코어와 같다).
+감시자의 독자 구현(주장 V-WATCH-2. 워처가 OMS 코드에 의존하지 않는 것은 V-WATCH-1): `crates/watcher/tests/journal.rs`의 시험 9개(상한, 회전과 스키마 변경, 헤더만 있는 세그먼트, 상한 이하 손상, 모르는 이벤트, 다시 읽는 오류와 래치하는 오류, 프레임 하나씩 읽는 큰 세그먼트, ADR-011의 바이트 배치). 적합성(`crates/watcher-conformance`): `conformance::the_watcher_reads_while_the_oms_writer_holds_the_lock`(코어가 결정한 기록을 `oms-journal`이 쓰고 잠금을 쥔 동안 감시자가 같은 이벤트로 읽고, 디렉터리를 바꾸지 않는다), `conformance::the_watcher_base32_pair_equals_the_core_form`. 상태(V-WATCH-2): `crates/watcher/tests/state.rs`의 시험 10개와 `conformance::the_watcher_sets_equal_the_core_on_journals_with_every_event_kind`(이 표의 이벤트 51개를 모두 쓰고, 쓴 이벤트 이름이 감시자가 아는 이름과 같은 코어 시나리오 열 개에서, 기록마다 감시자의 열린 주문·주문 필드·포지션·체결 키·체결 바닥이 코어와 같다).

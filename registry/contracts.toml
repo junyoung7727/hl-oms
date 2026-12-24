@@ -1,5 +1,5 @@
 # 동작 계약의 색인. events 는 이 계약이 정의하는 상태 전이(저널 이벤트 이름)다.
-# 규칙은 claims(주장과 그 시험)와 docs/explanation.md(상황별 동작)에 있다. 계약 문서는 C-TAIL(docs/contracts/tail.md)만 남았다: 시험이 그 필드 표를 읽는다.
+# 규칙은 claims(주장과 그 시험)와 docs/explanation.md(상황별 동작)에 있다. 계약 문서는 C-TAIL(docs/contracts/tail.md)만 남았다.
 # file 은 그 문서가 있을 때만 적는다.
 # 대시보드는 이벤트 이름으로 계약·설계 결정·코드·시험을 찾아 연결한다.
 
@@ -173,7 +173,7 @@ summary = "잠금 없이 내구화 번호까지만 읽는다. 감시자가 이 �
 events = []
 adr = ["ADR-025"]
 code = ["crates/oms-journal/src/tail.rs", "crates/oms-core/src/event.rs"]
-claims = ["V-TAIL-1", "V-TAIL-2"]
+claims = ["V-TAIL-1"]
 
 # 구현됨(티켓 01~12, .scratch/margin-rules/issues/). 실제 거래소에서는 확인하지 않았다.
 [[contract]]

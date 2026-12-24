@@ -1,6 +1,6 @@
 //! What `xtask docs` generates from the lake's task table (`lake-dag`,
-//! ADR-051): the status rules, the DAG dashboard, its document and picture. CI fails
-//! when the committed files differ.
+//! ADR-051): the status rules, the DAG dashboard, its document and picture. `xtask dag`
+//! writes the two files that are installed; CI fails when those differ from the committed ones.
 
 use std::fmt::Write as _;
 
@@ -22,19 +22,35 @@ const START_SLACK_S: u32 = 5;
 /// How far back the last result is looked for.
 const BACK: &str = "30d";
 
+/// The files that are installed: path and text.
+fn deployed() -> Vec<(&'static str, String)> {
+    let text = |v: &Value| format!("{}\n", serde_json::to_string_pretty(v).unwrap_or_default());
+    vec![(RULES, text(&rules())), (BOARD, text(&board()))]
+}
+
+/// `xtask dag`: writes the installed files only, no document.
+pub fn run(root: &std::path::Path) -> i32 {
+    for (path, text) in deployed() {
+        if let Err(e) = std::fs::write(root.join(path), text) {
+            eprintln!("{path}: {e}");
+            return 1;
+        }
+    }
+    0
+}
+
 /// Every generated file: path and text.
 pub fn files() -> Vec<(&'static str, String)> {
-    let text = |v: &Value| format!("{}\n", serde_json::to_string_pretty(v).unwrap_or_default());
-    vec![
-        (RULES, text(&rules())),
-        (BOARD, text(&board())),
+    let mut all = deployed();
+    all.extend([
         (DOC, doc()),
         // One element a line, so that a change reads as a change.
         (
             PICTURE,
             format!("{}\n", picture(false).replace("><", ">\n<")),
         ),
-    ]
+    ]);
+    all
 }
 
 // Rules.

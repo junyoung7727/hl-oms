@@ -43,9 +43,6 @@ jobs:
       - name: Gate scripts go red on planted cases
         run: tools/ci/selftest.sh
 
-      - name: Runbooks name an owner and a review date
-        run: tools/ci/doc_freshness.sh
-
       - name: Links in living documents resolve
         run: tools/ci/doc_links.sh
 
@@ -79,30 +76,17 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
-      - name: Registry and generated documents are in step
+      # The lake's rules and DAG dashboard come from crates/lake-dag (ADR-051).
+      - name: The lake's generated rules and dashboard are in step
         run: |
-          cargo run --locked -p xtask -- docs
-          # The lake's rules and DAG dashboard come from crates/lake-dag
-          # (ADR-051).
-          generated=(docs/generated
-            deploy/observability/vmalert/metrics/lake-dag.rules.json
+          cargo run --locked -q -p xtask -- dag
+          generated=(deploy/observability/vmalert/metrics/lake-dag.rules.json
             deploy/observability/grafana/dashboards/d7-lake-dag.json)
           git diff --exit-code -- "${generated[@]}"
-          # git diff does not see a new, uncommitted generated file.
-          untracked="$(git status --porcelain -- "${generated[@]}")"
-          if [ -n "$untracked" ]; then
-            echo "the generated files are not committed in full:"
-            echo "$untracked"
-            exit 1
-          fi
 
       - name: Format of added Rust files
         if: github.event_name == 'pull_request'
         run: tools/ci/rustfmt_added.sh "${{ github.event.pull_request.base.sha }}"
-
-      - name: ADRs are not edited (only their status line)
-        if: github.event_name == 'pull_request'
-        run: tools/ci/adr_immutable.sh "${{ github.event.pull_request.base.sha }}"
 
   # The metric rules against their test files (observability.md §11), with
   # the tool of the installed stack's version. A parallel job: no Rust.

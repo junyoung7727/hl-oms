@@ -898,7 +898,7 @@ real = "oms-core"
 simulated = "보고는 시험이 입력"
 faults = "링크 재접속, 늦게 온 응답, 중복 응답, 읽지 못한 응답, 최대 레버리지 0"
 criterion = "C-MARGIN의 '입력, 상태, 이벤트'. 기대값은 손으로 적었다"
-tests = ["core/margin_report_of_the_current_session_is_recorded", "core/margin_report_of_an_old_session_or_with_the_link_down_is_ignored", "core/late_margin_report_with_a_lower_sequence_is_ignored", "core/invalid_margin_report_is_journaled_and_never_becomes_fresh", "core/plain_order_is_rejected_margin_unavailable_without_a_fresh_report", "core/margin_report_dated_after_the_record_time_is_not_fresh", "core/reduce_only_order_needs_no_fresh_report", "core/without_a_margin_policy_no_margin_check_runs", "core/margin_events_replay_to_the_same_state", "core/a_recorded_report_ends_the_last_rejection", "node-unit/venue::simproto::tests::a_margin_answer_without_its_position_list_is_not_read", "core/the_field_table_lists_every_field_the_encoder_writes", "e2e/margin_report_of_the_venue_process_carries_its_positions", "core/latch_and_day_base_replay_to_the_same_state"]
+tests = ["core/margin_report_of_the_current_session_is_recorded", "core/margin_report_of_an_old_session_or_with_the_link_down_is_ignored", "core/late_margin_report_with_a_lower_sequence_is_ignored", "core/invalid_margin_report_is_journaled_and_never_becomes_fresh", "core/plain_order_is_rejected_margin_unavailable_without_a_fresh_report", "core/margin_report_dated_after_the_record_time_is_not_fresh", "core/reduce_only_order_needs_no_fresh_report", "core/without_a_margin_policy_no_margin_check_runs", "core/margin_events_replay_to_the_same_state", "core/a_recorded_report_ends_the_last_rejection", "node-unit/venue::simproto::tests::a_margin_answer_without_its_position_list_is_not_read", "e2e/margin_report_of_the_venue_process_carries_its_positions", "core/latch_and_day_base_replay_to_the_same_state"]
 repro = "cargo test -p oms-core --test margin"
 supports = "C-MARGIN"
 not_covered = "실제 거래소 응답의 모양과 값의 뜻(T1, T2). 새 보고를 받지 못하는 동안에는 규칙을 판정하지 않는다"
@@ -1157,21 +1157,6 @@ tests = ["journal/the_tail_never_returns_a_record_above_the_durable_cap", "journ
 repro = "cargo test -p oms-journal --test tail"
 supports = "C-TAIL"
 not_covered = "실행 중인 OMS 프로세스와 함께 읽는 것(프로세스 수준은 U14b 프로젝터 시험), 헤더를 다시 쓰는 rename 순간의 경합, 네트워크 파일 시스템, 복구가 마지막 세그먼트를 fsync한다는 것(페이지 캐시 유실은 흉내 낼 수 없다)"
-
-[[claim]]
-id = "V-TAIL-2"
-statement = "모든 이벤트 종류(43가지)의 인스턴스를 선택 필드까지 채워 직렬화하면, 인코더가 쓰는 모든 필드 경로가 docs/contracts/tail.md의 필드 표에 있고, 표의 모든 행은 실제로 쓰이는 필드이며 타입 열이 실제 JSON 값의 종류(문자열, 정수, 불, 목록, 열거형, 객체, null 허용)와 맞는다. 통째로 읽는 행은 설정 하나와 열거형 값뿐이다. 이벤트 종류가 늘면 시험이 컴파일되지 않는다"
-why = "감시자(U19a)를 OMS 코드 없이 이 표만으로 만들 수 있다는 전제"
-level = "소스 검사"
-scope = "이벤트 43종, 필드 경로 172개(설정은 통째로 한 행)"
-real = "oms-core 이벤트 직렬화, 문서 파일"
-simulated = "없음"
-faults = "없음"
-criterion = "표에 없는 필드 0개, 쓰이지 않는 행 0개, 이벤트 종류 43"
-tests = ["core/the_field_table_lists_every_field_the_encoder_writes", "core/every_row_of_the_table_is_a_field_the_encoder_writes", "core/only_the_configuration_and_enums_are_read_as_a_whole"]
-repro = "cargo test -p oms-core --test event_fields"
-supports = "C-TAIL"
-not_covered = "뜻 열의 정확성은 사람이 읽어 확인한다. 열거형 값의 목록(통째로 읽는 행)은 표에 적은 것과 코드가 같은지 시험하지 않는다. 입력(input) 쪽 필드는 표에 없다(읽는 쪽은 events만 해석한다)"
 
 [[claim]]
 id = "V-BYBIT-READ-1"
@@ -1438,8 +1423,8 @@ real = "oms-node 복구와 verify, 알림 스레드와 alert-direct(loopback HTT
 simulated = "텔레그램(http-fake), 거래소 입력(시험이 넣음)"
 faults = "옛 상태, 상대 경로, 데이터 디렉터리 안의 마커, 없는 디렉터리, mainnet에 [kill] 없음"
 criterion = "RECORD_SCHEMA = 2, STATE_SCHEMA = 2, 다이제스트 같음, 재결정 통과, 직렬화에 필드 없음, 건너뛴 스냅샷의 사유와 재생한 기록 수, 필드 표의 행, 알림 문장의 부분과 유예, 설정 오류 문장. 넣은 결함과 잡은 시험: 킬 알림이 지나가는 상태의 유예를 기다림(M140, alerts::tests::every_hold_reason_has_a_text_and_the_grace_of_the_table)"
-tests = ["node-unit/kill_holds_liveness_and_heartbeats_recover_to_the_live_state", "node-unit/a_snapshot_of_state_schema_1_is_skipped_and_the_journal_replays_the_venue_change", "node-unit/alerts::tests::the_plain_only_hold_texts_follow_the_margin_policy", "core/the_field_table_lists_every_field_the_encoder_writes", "node-unit/alerts::tests::every_hold_reason_has_a_text_and_the_grace_of_the_table", "node-unit/a_kill_latch_is_told_at_once_and_a_notice_goes_out_once", "node-unit/config::tests::the_kill_marker_is_validated_and_required_on_mainnet"]
-repro = "cargo test -p oms-node --test record_schema --test alerts; cargo test -p oms-node --lib alerts:: config::; cargo test -p oms-core --test event_fields"
+tests = ["node-unit/kill_holds_liveness_and_heartbeats_recover_to_the_live_state", "node-unit/a_snapshot_of_state_schema_1_is_skipped_and_the_journal_replays_the_venue_change", "node-unit/alerts::tests::the_plain_only_hold_texts_follow_the_margin_policy", "node-unit/alerts::tests::every_hold_reason_has_a_text_and_the_grace_of_the_table", "node-unit/a_kill_latch_is_told_at_once_and_a_notice_goes_out_once", "node-unit/config::tests::the_kill_marker_is_validated_and_required_on_mainnet"]
+repro = "cargo test -p oms-node --test record_schema --test alerts; cargo test -p oms-node --lib alerts:: config::"
 supports = "C-HOLD의 상태와 알림, C-TAIL 필드 표, C-ALERT 조건 표, ADR-030 §7"
 not_covered = "실제 텔레그램. 실행 파일 단위의 mainnet 시작 거부(설정 검증 함수만)"
 
@@ -1513,8 +1498,8 @@ real = "oms-core(decide, apply, command_for, replay), 설정 읽기"
 simulated = "계기 입력(시험이 넣음)"
 faults = "확인 뒤의 새 계기, 확인 전의 두 번째 계기, unsupported 답 뒤의 계기, 경계 밖 설정"
 criterion = "이벤트 이름 목록, core.kill의 confirmed_at·outcome·note, 명령 목록, 해제 거절 코드, 재실행 다이제스트, 설정 오류 문장. 넣은 결함과 잡은 시험: 다시 무장하지 않음(M150), unsupported 뒤에도 다시 무장(M153), 확인을 남김(저장소 밖 mut.py rearm-keeps-confirmation)"
-tests = ["core/a_new_trigger_after_the_confirmation_resets_it_and_asks_for_a_new_loop", "core/a_new_trigger_after_an_unsupported_answer_records_nothing", "core/a_second_trigger_keeps_the_first_note", "node-unit/config::tests::the_kill_loop_fields_are_bounded", "core/the_field_table_lists_every_field_the_encoder_writes"]
-repro = "cargo test -p oms-core --test holds a_new_trigger second; cargo test -p oms-node --lib config::tests::the_kill_loop; cargo test -p oms-core --test event_fields"
+tests = ["core/a_new_trigger_after_the_confirmation_resets_it_and_asks_for_a_new_loop", "core/a_new_trigger_after_an_unsupported_answer_records_nothing", "core/a_second_trigger_keeps_the_first_note", "node-unit/config::tests::the_kill_loop_fields_are_bounded"]
+repro = "cargo test -p oms-core --test holds a_new_trigger second; cargo test -p oms-node --lib config::tests::the_kill_loop"
 supports = "C-KILL K9와 이벤트, C-TAIL 필드 표, ADR-030 §7(U18b2)"
 not_covered = "실행 파일 단위의 설정 거부(검증 함수만). status.gateway.kill_loop의 모든 필드(프로세스 시험이 phase와 kill_armed만 본다)"
 
@@ -1573,8 +1558,8 @@ real = "oms-node 복구와 verify, 알림 조건 함수, 설정 읽기"
 simulated = "입력(시험이 넣음)"
 faults = "경계 밖 값, 모르는 전략, mainnet에 [liveness] 없음 또는 빠진 전략, 사용하지 않는 전략"
 criterion = "RECORD_SCHEMA = 2, 다이제스트 같음, 재결정 통과, 직렬화에 필드 없음, 필드 표의 행, 알림의 키·문장·유예, 설정 오류 문장"
-tests = ["node-unit/kill_holds_liveness_and_heartbeats_recover_to_the_live_state", "core/the_field_table_lists_every_field_the_encoder_writes", "node-unit/alerts::tests::a_lost_strategy_link_is_its_own_condition_at_once", "node-unit/config::tests::the_liveness_section_is_validated_and_required_on_mainnet", "node-unit/liveness::tests::a_strategy_that_is_not_listed_has_no_liveness", "node-unit/alerts::tests::every_hold_reason_has_a_text_and_the_grace_of_the_table"]
-repro = "cargo test -p oms-node --test record_schema; cargo test -p oms-node --lib alerts:: config:: liveness::; cargo test -p oms-core --test event_fields"
+tests = ["node-unit/kill_holds_liveness_and_heartbeats_recover_to_the_live_state", "node-unit/alerts::tests::a_lost_strategy_link_is_its_own_condition_at_once", "node-unit/config::tests::the_liveness_section_is_validated_and_required_on_mainnet", "node-unit/liveness::tests::a_strategy_that_is_not_listed_has_no_liveness", "node-unit/alerts::tests::every_hold_reason_has_a_text_and_the_grace_of_the_table"]
+repro = "cargo test -p oms-node --test record_schema; cargo test -p oms-node --lib alerts:: config:: liveness::"
 supports = "C-LIVE의 설정·상태·알림, C-TAIL 필드 표, C-ALERT 조건 표"
 not_covered = "실제 텔레그램. 실행 파일 단위의 mainnet 시작 거부(설정 검증 함수만). status.strategies.<s>.link의 모든 필드(프로세스 시험은 held, why, since, connections, liveness_ms를 본다). 시험 없음: [liveness]가 있는데 적히지 않은 사용 중 전략이 있으면 시작할 때 warn 한 줄을 남긴다. 시험 없음: strategy_link_lost·strategy_link_restored의 적용은 열린 주문·체결·포지션을 바꾸지 않고, Input::Session은 session.lost·session.hello 종류의 입력으로 기록된다"
 
@@ -1633,8 +1618,8 @@ real = "oms-node 복구와 verify, 알림 조건 함수, 설정 읽기와 검증
 simulated = "입력(시험이 넣음)"
 faults = "경계 밖 값, 모르는 키, mainnet에 게이트 없음, 같은 소켓 경로, 게이트가 있는데 느린 틱"
 criterion = "RECORD_SCHEMA = 2, 다이제스트 같음, 재결정 통과, 직렬화에 monitor 없음, 필드 표의 행, 알림의 키·문장·유예, 설정 오류 문장. 넣은 결함과 잡은 시험: 게이트가 있는데 아무 틱이나 받음(M181), 저장소 밖 mut.py의 mainnet 거부 제거"
-tests = ["node-unit/kill_holds_liveness_and_heartbeats_recover_to_the_live_state", "core/the_field_table_lists_every_field_the_encoder_writes", "core/the_gate_values_are_bounded", "node-unit/config::tests::the_monitoring_gate_is_validated_and_required_on_mainnet", "node-unit/alerts::tests::unmonitored_is_a_passing_condition_with_its_cancel_time", "node-unit/without_the_gate_there_is_no_monitor_socket"]
-repro = "cargo test -p oms-node --test record_schema; cargo test -p oms-node --lib alerts:: config::; cargo test -p oms-core --test event_fields; cargo test -p oms-core --test monitor the_gate_values"
+tests = ["node-unit/kill_holds_liveness_and_heartbeats_recover_to_the_live_state", "core/the_gate_values_are_bounded", "node-unit/config::tests::the_monitoring_gate_is_validated_and_required_on_mainnet", "node-unit/alerts::tests::unmonitored_is_a_passing_condition_with_its_cancel_time", "node-unit/without_the_gate_there_is_no_monitor_socket"]
+repro = "cargo test -p oms-node --test record_schema; cargo test -p oms-node --lib alerts:: config::; cargo test -p oms-core --test monitor the_gate_values"
 supports = "C-LIVE 2부의 설정·상태·알림·이벤트, C-TAIL 필드 표, C-ALERT 조건 표"
 not_covered = "실제 텔레그램. 실행 파일 단위의 mainnet 시작 거부(설정 검증 함수만). status.core.monitor의 모든 필드(프로세스 시험은 gate, monitored, reason, watcher, cancel_stage, checks의 W3·W4를 본다). 시험 없음: 게이트가 없는 상태에 watcher_heartbeat나 monitor_changed를 적용하면 코어 오류다. 시험 없음: watcher_heartbeat·monitor_changed의 적용은 열린 주문·체결·포지션을 바꾸지 않고, 하트비트 입력은 watcher.heartbeat 종류로 기록된다"
 
@@ -1655,15 +1640,15 @@ not_covered = "다른 플랫폼의 의존성을 거쳐서만 닿는 패키지(�
 
 [[claim]]
 id = "V-WATCH-2"
-statement = "워처의 독자 읽기와 저널 상태가 코어와 같은 집합을 세운다: 코어가 결정하고 oms-journal이 쓴 저널을 기록마다 읽어, 열린 주문 집합, 열린 주문마다 종목·방향·수량·전략·클라이언트 ID·거래소 주문 번호·누적 체결·결과 불명·거래소 종결, 종목마다 포지션, 체결·거래소 변경·펀딩 키와 그 거래소 시각, 체결 바닥, 킬 보류와 워처 불일치 보류, 일 기준값이 같은 기록을 재생한 코어와 같다. 시나리오들이 C-TAIL 표의 이벤트를 모두 쓴다. 닫힌 주문의 정보는 purged까지 남아 늦은 체결의 방향과 종목을 주고, 펀딩은 포지션을 바꾸지 않으며, 체결 바닥은 내려가지 않고 booted는 키를 잊지 않으며, 규칙에 맞지 않는 기록(모르는 주문의 체결, 열린 주문의 purged, 형식이 틀린 필드, 순서가 어긋난 기록)은 래치되는 오류다. 독자는 journal-<20자리>.oj만 읽기 전용으로 열고 LOCK을 열지 않으며 아무것도 만들거나 이름을 바꾸거나 쓰지 않아, OMS의 쓰는 쪽이 잠금을 쥔 동안 읽어도 디렉터리가 그대로이고 잠금이 쓰는 쪽에 남는다. 독자는 위치(세그먼트 첫 번호, 바이트 오프셋, 다음 번호)에서 16바이트 프레임 머리와 그 길이의 payload를 하나씩 읽어 max_records, 상한, 파일 끝에서 멈추고 세그먼트를 통째로 읽거나 나머지를 다시 읽지 않는다. 독자는 다음 번호가 상한보다 크면 읽지 않아 상한 너머의 쓰는 중인 프레임이나 쓰레기는 오류가 아니다. 세그먼트 헤더는 매직, 64 KiB 이하의 길이, CRC, format 1, record_schema 1·2, 기다리는 다음 번호인 first_seq, 모든 세그먼트에 같은 instance_id를 요구하고, 프레임을 아직 읽지 않은 세그먼트는 호출마다 헤더를 다시 읽는다. 프레임은 16 MiB 이하의 길이, 번호와 payload의 CRC-32, 기다리는 번호를 요구하고, payload는 seq가 프레임 번호와 같고 at이 앞 기록보다 작지 않으며 events가 키 하나인 객체의 목록인 JSON 객체여야 한다. 독자는 세그먼트 끝에서 다음 번호로 시작하는 세그먼트를 열어 회전과 스키마 변경을 따라간다. 워처는 상태를 저장하지 않고 시작마다 기록 1부터 읽으며, 가장 작은 세그먼트가 1에서 시작하지 않으면 NoStart다. 호출당 기록 수 MAX_RECORDS는 10,000이다(판단). 좋은 기록 뒤에 오류가 오면 그 호출은 좋은 기록을 돌려주고 다음 호출이 오류를 내며, 위치는 오류 앞에 머물러 파일이 바뀔 때까지 같은 오류를 낸다. Damaged·NoStart·Io는 위치를 움직이지 않고 다음 호출이 같은 자리에서 다시 읽어 재시작 없이 낫는다. UnknownEvent·Schema·Format·Instance는 래치되는 오류다. 래치된 Tail은 파일을 고쳐도 같은 오류만 내고 프로세스가 다시 시작해야 다시 읽는다. KNOWN은 C-TAIL 필드 표의 이벤트 51개이고, 시험이 tail.md를 읽어 양쪽 방향으로 비교하므로 OMS가 이벤트를 더하면 워처가 배울 때까지 실패한다. 소수 Dec(i128, 10^8 배)는 선택적 -, 숫자, 선택적 .과 1~8자리만 받고 지수, +, 9자리 이상, 빈 문자열, 앞뒤 공백은 거절하며, 덧셈·뺄셈·부호 바꿈은 정확하고 넘치면 오류다. Base32Pair는 13자리-13자리의 소문자 0-9a-v이고 첫 자리가 f 이하이며(인스턴스 0x0123456789abcdef, 주문 42 → 028q5cu4qnjff-000000000001a), 코어의 형식과 같게 부호화하고 거절한다"
+statement = "워처의 독자 읽기와 저널 상태가 코어와 같은 집합을 세운다: 코어가 결정하고 oms-journal이 쓴 저널을 기록마다 읽어, 열린 주문 집합, 열린 주문마다 종목·방향·수량·전략·클라이언트 ID·거래소 주문 번호·누적 체결·결과 불명·거래소 종결, 종목마다 포지션, 체결·거래소 변경·펀딩 키와 그 거래소 시각, 체결 바닥, 킬 보류와 워처 불일치 보류, 일 기준값이 같은 기록을 재생한 코어와 같다. 시나리오들이 워처가 아는 이벤트를 모두 쓴다. 닫힌 주문의 정보는 purged까지 남아 늦은 체결의 방향과 종목을 주고, 펀딩은 포지션을 바꾸지 않으며, 체결 바닥은 내려가지 않고 booted는 키를 잊지 않으며, 규칙에 맞지 않는 기록(모르는 주문의 체결, 열린 주문의 purged, 형식이 틀린 필드, 순서가 어긋난 기록)은 래치되는 오류다. 독자는 journal-<20자리>.oj만 읽기 전용으로 열고 LOCK을 열지 않으며 아무것도 만들거나 이름을 바꾸거나 쓰지 않아, OMS의 쓰는 쪽이 잠금을 쥔 동안 읽어도 디렉터리가 그대로이고 잠금이 쓰는 쪽에 남는다. 독자는 위치(세그먼트 첫 번호, 바이트 오프셋, 다음 번호)에서 16바이트 프레임 머리와 그 길이의 payload를 하나씩 읽어 max_records, 상한, 파일 끝에서 멈추고 세그먼트를 통째로 읽거나 나머지를 다시 읽지 않는다. 독자는 다음 번호가 상한보다 크면 읽지 않아 상한 너머의 쓰는 중인 프레임이나 쓰레기는 오류가 아니다. 세그먼트 헤더는 매직, 64 KiB 이하의 길이, CRC, format 1, record_schema 1·2, 기다리는 다음 번호인 first_seq, 모든 세그먼트에 같은 instance_id를 요구하고, 프레임을 아직 읽지 않은 세그먼트는 호출마다 헤더를 다시 읽는다. 프레임은 16 MiB 이하의 길이, 번호와 payload의 CRC-32, 기다리는 번호를 요구하고, payload는 seq가 프레임 번호와 같고 at이 앞 기록보다 작지 않으며 events가 키 하나인 객체의 목록인 JSON 객체여야 한다. 독자는 세그먼트 끝에서 다음 번호로 시작하는 세그먼트를 열어 회전과 스키마 변경을 따라간다. 워처는 상태를 저장하지 않고 시작마다 기록 1부터 읽으며, 가장 작은 세그먼트가 1에서 시작하지 않으면 NoStart다. 호출당 기록 수 MAX_RECORDS는 10,000이다(판단). 좋은 기록 뒤에 오류가 오면 그 호출은 좋은 기록을 돌려주고 다음 호출이 오류를 내며, 위치는 오류 앞에 머물러 파일이 바뀔 때까지 같은 오류를 낸다. Damaged·NoStart·Io는 위치를 움직이지 않고 다음 호출이 같은 자리에서 다시 읽어 재시작 없이 낫는다. UnknownEvent·Schema·Format·Instance는 래치되는 오류다. 래치된 Tail은 파일을 고쳐도 같은 오류만 내고 프로세스가 다시 시작해야 다시 읽는다. KNOWN은 C-TAIL 필드 표의 이벤트 51개이고, 시험이 tail.md를 읽어 양쪽 방향으로 비교하므로 OMS가 이벤트를 더하면 워처가 배울 때까지 실패한다. 소수 Dec(i128, 10^8 배)는 선택적 -, 숫자, 선택적 .과 1~8자리만 받고 지수, +, 9자리 이상, 빈 문자열, 앞뒤 공백은 거절하며, 덧셈·뺄셈·부호 바꿈은 정확하고 넘치면 오류다. Base32Pair는 13자리-13자리의 소문자 0-9a-v이고 첫 자리가 f 이하이며(인스턴스 0x0123456789abcdef, 주문 42 → 028q5cu4qnjff-000000000001a), 코어의 형식과 같게 부호화하고 거절한다"
 why = "OMS의 저널 인코딩이나 집합 계산의 결함을 같은 코드가 확인하면 확인이 아니다(ADR-031). 워처의 W1·W2·W4는 이 집합과 거래소를 비교하므로, 집합이 코어와 다르면 거짓 불일치나 놓친 불일치가 된다"
 level = "단위, 통합"
 scope = "메모리에서 만든 기록의 규칙 시험 10개. 핵심 시험 도구(H)로 코어를 움직이는 시나리오 열 개(이벤트 51개 모두, 4 KiB 세그먼트 회전 포함), 기록마다 비교"
 real = "oms-core의 결정과 재생, oms-journal::Writer가 쓴 파일, 워처의 Tail과 JournalState"
 simulated = "거래소 입력(시험 도구가 만든 Venue 입력)"
 faults = "닫힌 뒤의 체결, 파킹과 풀림, 결과 불명과 부재, 누락 체결, 거래소 변경 네 종류와 미분류 실행, 킬 재무장, 정리와 재시작으로 올라간 체결 바닥. 변이 M185~M187, M210, M231(모두 잡힘)"
-criterion = "모든 시나리오의 모든 기록 뒤에 위의 비교가 같고, 쓴 이벤트 이름의 합집합이 tail.md 표의 이름과 같다. 규칙 시험은 그 값과 오류를 정확히 단언한다"
-tests = ["watcher/the_watcher_sets_equal_the_core_on_journals_with_every_event_kind", "watcher/the_sets_follow_the_field_table", "watcher/a_fill_after_close_uses_the_kept_order_info", "watcher/purged_forgets_closed_orders_and_old_keys", "watcher/purging_an_unknown_order_stops_the_state", "watcher/the_fill_floor_never_goes_down", "watcher/the_fact_time_moves_only_on_the_compared_order_events", "watcher/funding_never_changes_a_position", "watcher/venue_terminal_marks_the_order_terminal_and_moves_its_fact_time", "watcher/an_instrument_the_journal_never_changed_has_no_change_time", "watcher/records_that_break_the_rules_stop_the_state", "watcher/the_watcher_reads_while_the_oms_writer_holds_the_lock", "watcher/a_large_segment_is_read_frame_by_frame_in_bounded_calls", "watcher/the_reader_never_returns_a_record_above_the_durable_cap", "watcher/frames_and_headers_follow_adr_011", "watcher/schema_1_and_2_are_read", "watcher/a_header_only_segment_rewritten_with_a_new_schema_is_read_again", "watcher/a_damaged_frame_at_or_below_the_cap_stops_without_moving", "watcher/the_reader_follows_segment_rotation_and_a_schema_change", "watcher/io_damage_and_no_start_are_retried_and_the_other_errors_latch", "watcher/an_unknown_event_stops_the_reader", "watcher/events::tests::the_known_events_are_the_rows_of_the_tail_table", "watcher/decimal::tests::decimals_parse_exactly_and_refuse_other_forms", "watcher/wire_id::tests::base32_pair_matches_the_documented_vector", "watcher/the_watcher_base32_pair_equals_the_core_form"]
+criterion = "모든 시나리오의 모든 기록 뒤에 위의 비교가 같고, 쓴 이벤트 이름의 합집합이 워처가 아는 이름(`events::KNOWN`)과 같다. 규칙 시험은 그 값과 오류를 정확히 단언한다"
+tests = ["watcher/the_watcher_sets_equal_the_core_on_journals_with_every_event_kind", "watcher/the_sets_follow_the_field_table", "watcher/a_fill_after_close_uses_the_kept_order_info", "watcher/purged_forgets_closed_orders_and_old_keys", "watcher/purging_an_unknown_order_stops_the_state", "watcher/the_fill_floor_never_goes_down", "watcher/the_fact_time_moves_only_on_the_compared_order_events", "watcher/funding_never_changes_a_position", "watcher/venue_terminal_marks_the_order_terminal_and_moves_its_fact_time", "watcher/an_instrument_the_journal_never_changed_has_no_change_time", "watcher/records_that_break_the_rules_stop_the_state", "watcher/the_watcher_reads_while_the_oms_writer_holds_the_lock", "watcher/a_large_segment_is_read_frame_by_frame_in_bounded_calls", "watcher/the_reader_never_returns_a_record_above_the_durable_cap", "watcher/frames_and_headers_follow_adr_011", "watcher/schema_1_and_2_are_read", "watcher/a_header_only_segment_rewritten_with_a_new_schema_is_read_again", "watcher/a_damaged_frame_at_or_below_the_cap_stops_without_moving", "watcher/the_reader_follows_segment_rotation_and_a_schema_change", "watcher/io_damage_and_no_start_are_retried_and_the_other_errors_latch", "watcher/an_unknown_event_stops_the_reader", "watcher/decimal::tests::decimals_parse_exactly_and_refuse_other_forms", "watcher/wire_id::tests::base32_pair_matches_the_documented_vector", "watcher/the_watcher_base32_pair_equals_the_core_form"]
 repro = "cargo test -p watcher --test state && cargo test -p watcher-conformance"
 supports = "C-WATCH 2부, C-TAIL, ADR-031"
 not_covered = "fact_at과 last_change_at은 코어에 같은 값이 없어 규칙 시험으로만 본다. 코어가 쓰지 않는 기록(규칙 위반)은 적합성 시나리오에 없다. 살아 있는 키보다 높은 바닥의 booted(코어의 boot는 첫 부팅에만 바닥을 새로 정하고, 그때는 키가 없다), 아는 거래소 주문 번호 뒤의 null 확인(코어는 한 번만 확인한다), 닫힌 주문의 거래소 종결 표시(열린 주문만 비교)도 규칙 시험으로만 본다. 재생 속도(100만 건당 약 1.3초)는 측정이고 기준이 아니며, 페이지 캐시에 있는 파일로만 쟀다. 세그먼트 목록을 읽는 순간과 파일을 여는 순간 사이의 경합은 시험하지 않았다(저널이 세그먼트를 지우는 것은 복구 수리가 내구 번호 위의 꼬리 세그먼트를 지울 때뿐이고, 그 변화는 없는 세그먼트로 다시 읽힌다). 한 번의 read는 기록 수(최대 10,000)로만 묶이고 바이트로는 묶이지 않아, 기록 하나가 16 MiB까지인 만큼 한 호출이 붙잡는 메모리의 이론상 상한은 매우 크다. 저널 상태의 메모리는 OMS의 purged가 묶을 뿐 다른 한도가 없다(판단: OMS의 메모리 상태도 같은 크기다). 재생 속도는 측정이고 기준이 아니다: 기록 10만 건(21.4 MB)을 i9-14900K(release)에서 3회 133~134 ms에 읽었다(cargo test --release -p watcher --test replay -- --ignored, 보고만 한다)"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Every relative link in a living Markdown document points at a file that
-# exists. ADRs are records and are not edited (adr_immutable.sh), so a link
+# exists. ADRs are records and are not edited, so a link
 # in an old ADR may name a document that was removed later; they are left
 # out, and so are the working notes under .scratch/.
 #
