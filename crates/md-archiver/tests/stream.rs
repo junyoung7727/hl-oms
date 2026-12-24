@@ -477,7 +477,8 @@ fn uuid_trade_ids_are_compared_as_strings() {
         vec![
             tr(at(0, 1, 0), 1, &[a, b]),
             tr(at(0, 2, 0), 2, &[a_upper, not_uuid]),
-            tr(at(3, 0, 0), 3, &[b, a]),
+            // A repeat keeps the time of its trade.
+            ws(at(3, 0, 0), 1, 3, trade_frame(at(0, 1, 0), &[b, a])),
         ],
     );
     s.write(&dir);

@@ -499,3 +499,13 @@ alternatives = ["숫자를 글자로 저장", "손으로 올리는 프로그램 
 chosen = "계약 3판: parser_ver는 int32, 프로그램의 버전은 커밋 수(crates/build-ver), builder_ver는 날짜의 gap 파일 메타데이터. 빈 날은 앞 날짜의 토픽마다 collector_down 행, 감사 상태 no_data. 네 프로그램은 hllake 계정"
 gives_up = "커밋하지 않은 빌드의 구별(0); 손으로 읽는 버전 이름"
 revisit = "둘째 수집기를 둘 때, L0 형식을 바꿀 때, 프로그램끼리 서로의 파일을 못 쓰게 해야 할 때"
+
+[[adr]]
+id = "ADR-053"
+title = "아카이버는 필요한 칸만 읽고 최근 한 시간의 체결 ID만 든다"
+file = "docs/adr/ADR-053-archiver-typed-frames-and-recent-ids.md"
+problem = "체결이 많은 하루를 만드는 데 324초와 2.85 GiB가 들었다. 메시지마다 JSON 전체를 범용 객체로 두 번 만들었고, 전날과 그날의 체결 ID를 모두 끝까지 들었다"
+alternatives = ["단위의 메모리 상한을 8 GiB로 올림", "체결 ID의 해시만 듦", "체결을 날짜 끝에 외부 정렬"]
+chosen = "호가와 체결은 정해진 칸만 원문에서 바로 읽고, 예상과 다르면 옛 방식으로 읽는다. 체결 ID는 최근 1시간만 든다. 30분 넘게 늦은 체결이 있으면 모든 ID를 드는 방식으로 그 날짜를 다시 만든다"
+gives_up = "늦은 체결이 있는 날의 시간(두 배까지)과 메모리"
+revisit = "거래소를 더할 때, 종목 수가 늘어 하루가 한 시간을 넘길 때, 늦은 체결로 다시 만드는 일이 잦을 때"

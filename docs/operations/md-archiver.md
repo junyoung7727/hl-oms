@@ -70,7 +70,7 @@ md-archiver version     # 빌드 번호(커밋 수)와 parser_ver
 
 ## 5. 한계와 메모리 (U7, ADR-048)
 
-- **메모리 모형.** 토픽 하나를 재생하는 동안 행을 그 `recv_ns`의 시간별로 들고 있다가, 남은 레코드와 아직 적용하지 않은 시간 시작이 그 시간에 행을 더할 수 없게 되는 즉시 정렬해 쓰고 버린다(완성된 시간, [ADR-048](../adr/ADR-048-archiver-writes-each-hour-when-complete.md)). 보통 읽는 시간과 그 앞 시간치다(시험 `a_replay_holds_about_two_hours_of_rows`). 날짜와 함께 커지는 것은 체결 ID 표다: 중복 제거가 D−1과 D의 모든 체결 ID를 끝까지 든다(UUID 하나에 표의 칸 57 B, 비어 있는 칸까지 대략 그 1.2~2배, 판단(모델 아님)). 그 밖에 늘 있는 것: `(market, channel)`마다 열린 시간 파일 24개의 행 그룹 버퍼(파일마다 바이트 추정 16 MiB 아래; 같은 문자열은 앞 행과 나눠 씀), 읽는 L0의 한 시간 프레임, 1차 읽기의 연결·노트. `--threads N`이면 토픽 N개의 몫이다. 이미 쓴 시간에 행이 오면 빌드는 결함으로 멈추고 아무것도 확정하지 않는다.
+- **메모리 모형.** 토픽 하나를 재생하는 동안 행을 그 `recv_ns`의 시간별로 들고 있다가, 남은 레코드와 아직 적용하지 않은 시간 시작이 그 시간에 행을 더할 수 없게 되는 즉시 정렬해 쓰고 버린다(완성된 시간, [ADR-048](../adr/ADR-048-archiver-writes-each-hour-when-complete.md)). 보통 읽는 시간과 그 앞 시간치다(시험 `a_replay_holds_about_two_hours_of_rows`). 체결 ID 표는 최근 1시간 치만 든다(ADR-053). 30분 넘게 늦은 체결이 있는 날만 D−1과 D의 모든 체결 ID를 끝까지 든다(UUID 하나에 표의 칸 57 B, 비어 있는 칸까지 대략 그 1.2~2배, 판단(모델 아님)). 그 밖에 늘 있는 것: `(market, channel)`마다 열린 시간 파일 24개의 행 그룹 버퍼(파일마다 바이트 추정 16 MiB 아래; 같은 문자열은 앞 행과 나눠 씀), 읽는 L0의 한 시간 프레임, 1차 읽기의 연결·노트. `--threads N`이면 토픽 N개의 몫이다. 이미 쓴 시간에 행이 오면 빌드는 결함으로 멈추고 아무것도 확정하지 않는다.
 - **실측, 실데이터** (이 PC, 2026-12-05, 릴리스, `--threads 1`, `systemd-run --user --scope -p MemoryMax=4G -p MemorySwapMax=0`, 운영 레이크의 L0를 읽기만 해 복사한 것에 `--rebuild D..D`, `/usr/bin/time -v`의 최대 RSS):
 
 | 날짜 · 채널 (Bybit linear, BTCUSDT·ETHUSDT) | 행 | 옛 코드(12bcdfa) | 이 코드 | 이 코드의 시간 |

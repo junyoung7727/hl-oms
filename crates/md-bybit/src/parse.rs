@@ -6,6 +6,8 @@ use md_core::decimal::to_int;
 use md_core::{BookUpdate, Level, Normalized, Side, StreamKey, Ticker, Trade};
 use serde_json::Value;
 
+use crate::fast;
+
 pub(crate) fn field<'a>(v: &'a Value, name: &str) -> Result<&'a Value, ParseError> {
     v.get(name)
         .ok_or_else(|| ParseError::new(format!("missing {name}")))
@@ -97,9 +99,35 @@ fn cts_ns(v: &Value) -> Result<Option<i64>, ParseError> {
     ms_to_ns(ms, "cts").map(Some)
 }
 
+/// An order book frame: [`fast::book`], else [`book_general`].
+pub(crate) fn book(
+    key: &StreamKey,
+    inst: &Instrument,
+    frame: &[u8],
+    recv_ns: i64,
+) -> Result<Vec<Normalized>, ParseError> {
+    match fast::book(key, inst, frame, recv_ns) {
+        Some(n) => Ok(vec![n]),
+        None => book_general(key, inst, frame, recv_ns),
+    }
+}
+
+/// A trade frame: [`fast::trades`], else [`trades_general`].
+pub(crate) fn trades(
+    key: &StreamKey,
+    inst: &Instrument,
+    frame: &[u8],
+    recv_ns: i64,
+) -> Result<Vec<Normalized>, ParseError> {
+    match fast::trades(key, inst, frame, recv_ns) {
+        Some(n) => Ok(n),
+        None => trades_general(key, inst, frame, recv_ns),
+    }
+}
+
 /// `orderbook.{depth}.{symbol}`: `type` snapshot or delta, `ts` and `cts`
 /// (ms), `data` with `s`, `b`, `a`, `u` and `seq`.
-pub(crate) fn book(
+fn book_general(
     key: &StreamKey,
     inst: &Instrument,
     frame: &[u8],
@@ -135,7 +163,7 @@ pub(crate) fn book(
 /// `publicTrade.{symbol}`: `data` is a list of up to 1,024 trades, each with
 /// `T` (ms), `s`, `S` (taker side), `v`, `p`, `i`, `BT`, `RPI`, `seq`. `L`
 /// (tick direction) is not an L1 column.
-pub(crate) fn trades(
+fn trades_general(
     key: &StreamKey,
     inst: &Instrument,
     frame: &[u8],
@@ -250,4 +278,79 @@ pub(crate) fn ticker(
         ref_px_exp,
         qty_exp: inst.qty_exp,
     })])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn inst() -> Instrument {
+        let body = br#"{"retCode":0,"result":{"category":"linear","list":[{"symbol":"BTCUSDT","status":"Trading","contractType":"LinearPerpetual","settleCoin":"USDT","priceFilter":{"tickSize":"0.10"},"lotSizeFilter":{"qtyStep":"0.001"}}]},"time":1}"#;
+        crate::instruments::parse(crate::Market::Linear, body, 1)
+            .expect("instruments")
+            .remove(0)
+    }
+
+    /// Every value of the frame replaced in turn by each of these, and every
+    /// field removed or doubled in turn: the fast reader never gives what
+    /// the general one does not.
+    #[test]
+    fn the_fast_reader_gives_what_the_general_one_gives() {
+        let inst = inst();
+        let odd = [
+            "null", "true", "false", "1", "-1", "0", "1.5", "9223372036854775807",
+            "9223372036854775808", r#""""#, r#""0""#, r#""1""#, r#""1.05""#, r#""0.0001""#,
+            r#""-1""#, r#""Sell""#, r#""snapshot""#, r#""\u0042uy""#, "[]", "{}", r#"[["1","2","3"]]"#,
+            r#"[["1"]]"#, r#"[["0","1"]]"#, r#"[["1","0"]]"#, "",
+        ];
+        let book_text = r#"{"topic":"orderbook.50.BTCUSDT","type":"delta","ts":1767312002997,"data":{"s":"BTCUSDT","b":[["42000.1","0.5"]],"a":[["42000.2","0"]],"u":7,"seq":9},"cts":1767312002995}"#;
+        let trade_text = r#"{"topic":"publicTrade.BTCUSDT","type":"snapshot","ts":1767312002997,"data":[{"T":1767312002996,"s":"BTCUSDT","S":"Buy","v":"0.001","p":"42000.1","L":"PlusTick","i":"e6bdfb4f","BT":false,"RPI":true,"seq":7}]}"#;
+        let (mut seen, mut quick) = (0, 0);
+        for (text, channel) in [(book_text, "orderbook.50"), (trade_text, "publicTrade")] {
+            let key = StreamKey::new(channel, "BTCUSDT");
+            let mut frames = vec![text.as_bytes().to_vec(), text.as_bytes()[..90].to_vec()];
+            for (at, _) in text.match_indices("\":") {
+                let start = at + 2;
+                let mut depth = 0;
+                let mut quoted = false;
+                let end = text[start..]
+                    .find(|c: char| {
+                        match c {
+                            '"' => quoted = !quoted,
+                            '[' | '{' if !quoted => depth += 1,
+                            ']' | '}' if !quoted => depth -= 1,
+                            _ => {}
+                        }
+                        !quoted && (depth < 0 || (depth == 0 && c == ','))
+                    })
+                    .map_or(text.len(), |n| start + n);
+                let name = text[..at].rfind('"').expect("a name");
+                for v in odd {
+                    frames.push(format!("{}{v}{}", &text[..start], &text[end..]).into_bytes());
+                }
+                let twice = format!("{},{}", &text[..end], &text[name..]);
+                frames.push(twice.into_bytes());
+                let gone = format!("{}\"x\":\"y{}", &text[..name], "\"");
+                frames.push(format!("{gone}{}", &text[end..]).into_bytes());
+                let mut raw = format!("{gone}{}", &text[end..]).into_bytes();
+                raw[name + 5] = 0xff;
+                frames.push(raw);
+            }
+            for f in frames {
+                let (got, want) = if channel == "publicTrade" {
+                    (fast::trades(&key, &inst, &f, 5), trades_general(&key, &inst, &f, 5))
+                } else {
+                    let one = fast::book(&key, &inst, &f, 5).map(|n| vec![n]);
+                    (one, book_general(&key, &inst, &f, 5))
+                };
+                seen += 1;
+                if let Some(got) = got {
+                    quick += 1;
+                    let text = String::from_utf8_lossy(&f).into_owned();
+                    assert_eq!(Ok(got), want, "{text}");
+                }
+            }
+        }
+        assert!(seen > 400 && quick > 20 && quick < seen, "{quick} of {seen}");
+    }
 }

@@ -60,3 +60,4 @@
 | [ADR-050](ADR-050-account-event-subscription.md) | 전략의 계좌 사건 구독: 거래 소켓의 `subscribe_account`가 그 전략에 관련된 펀딩, 거래소 포지션 변경(ADL·인수·인도·정산), 외부 체결, 포지션 조정을 주문 이벤트와 같은 채널에서 저널 순서로 보낸다. 재전송 없음, 구독하지 않은 클라이언트와 저널은 그대로 | 로컬 API |
 | [ADR-051](ADR-051-lake-dag-from-code.md) | 레이크 DAG를 코드에서 만든다: 작업 표 하나(`crates/lake-dag`)로 봉인·아카이버·감사가 작업별 결과를 올리고, `xtask docs`가 상태 규칙(OK·SKIPPED·WARN·FAIL)과 화면 D7과 문서를 만들며, CI가 다르면 실패하고 규칙 시험을 돌린다. 수집기는 그대로 | 운영 |
 | [ADR-052](ADR-052-lake-versions-account-and-empty-days.md) | 레이크의 버전은 모두 숫자로 쓴다(`parser_ver` int32, 프로그램은 커밋 수). 수집기·봉인·아카이버·감사는 `hllake` 계정으로 돈다. 하루 종일 수집이 없던 날은 `gap`에 `collector_down`, 감사에 `no_data`로 남는다 | 운영 |
+| [ADR-053](ADR-053-archiver-typed-frames-and-recent-ids.md) | 아카이버는 호가와 체결의 정해진 칸만 읽고 최근 1시간의 체결 ID만 든다. 30분 넘게 늦은 체결이 있으면 모든 ID로 그 날짜를 다시 만든다 | 시장 데이터 |

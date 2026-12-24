@@ -300,6 +300,37 @@ fn trade_dedup_against_the_date_before() {
     assert_eq!(d, ["x2"], "x1 was kept on the date before");
 }
 
+/// ADR-053: the ids of only the last hour stay, and a repeat of an older
+/// trade, also one of the date before, is still dropped.
+#[test]
+fn a_repeat_of_a_trade_made_hours_ago_is_dropped() {
+    let dir = common::test_dir("trade_old_repeat");
+    let mut s = base();
+    s.instruments(S, t0() - 12 * H_NS);
+    let old = t0() - 10 * H_NS;
+    let first = t0() + H_NS;
+    let late = t0() + 9 * H_NS;
+    s.topic("publicTrade", S, vec![ws(old, 1, 1, trade_frame(old, &["x1"]))]);
+    s.topic(
+        "publicTrade",
+        S,
+        vec![
+            ws(first, 1, 2, trade_frame(first, &["x2"])),
+            ws(late, 1, 3, trade_frame(old, &["x1"])),
+            ws(late + SEC_NS, 1, 4, trade_frame(first, &["x2"])),
+            ws(late + 2 * SEC_NS, 1, 5, trade_frame(late, &["x3"])),
+        ],
+    );
+    s.write(&dir);
+    let all = build(&dir, &["2026-02-01", D]);
+    let d: Vec<&str> = table(&all, "trade")
+        .iter()
+        .filter(|(p, _)| p.contains(&format!("date={D}")))
+        .map(|(_, r)| r["trade_id"].as_str().expect("id"))
+        .collect();
+    assert_eq!(d, ["x2", "x3"]);
+}
+
 #[test]
 fn parse_error_rows() {
     let dir = common::test_dir("parse_error");
