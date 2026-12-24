@@ -5,7 +5,7 @@
 | `CONTRIBUTING.md` | 작업 규칙(저장소, registry, 문서) |
 | `CODING_STANDARDS.md` | 코드 검토 기준 |
 | `README.md` | 무엇인가, 빌드·실행, 수용 시험 |
-| `docs/design.md`, `docs/design/` | 데이터 파이프라인 디자인 문서와 그림(SVG): 목표, 구조, 데이터 모델, 장애와 복구, 남은 결정 |
+| `docs/design.md`, `docs/design/` | 데이터 파이프라인 디자인 문서와 그림(SVG): 목표, 상세 설계, 대안, 장애와 성능과 보안, 운영과 배포, 남은 결정 |
 | `docs/explanation.md` | 상황별 동작 설명(응답이 안 오는 주문, 프로세스가 죽음, …)과 시험 ID |
 | `docs/generated/requirements.md` | 요구 R01~R15별 확인 현황(로직 / 실제 Bybit), 생성됨 |
 | `docs/generated/` | registry에서 만든 표(주장과 결과, 가정, 사용자 결정, 추적표), 생성됨 |
