@@ -11,7 +11,7 @@
 //! 3. What if the middle is damaged? `recover` refuses to start. It never
 //!    skips a record.
 //!
-//! What it relies on (see docs/research/lmax-durability-rust.md, Part 2):
+//! What it relies on (ADR-011):
 //! `fdatasync` makes written data and the file size durable; a directory
 //! `fsync` makes a created or renamed entry durable; after a failed sync the
 //! data may be lost even if a later sync succeeds, so a failure is final.

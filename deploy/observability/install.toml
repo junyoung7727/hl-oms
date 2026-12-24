@@ -1,11 +1,11 @@
 # Repository file (under deploy/observability/) -> install path and mode.
 # The operator installs with `install -D -m <mode> <src> <dst>`
-# (docs/operations/observability.md §8); this repository installs nothing.
+# (docs/runbook.md 2.3); this repository installs nothing.
 #
 # [[binary]]: a program of this workspace that a stack unit runs. The
 # operator builds it at the top of the repository with `cargo build --release
 # --locked -p <package> --target-dir target/install` and installs
-# `target/install/release/<package>` with `install -D -m <mode>` (§8).
+# `target/install/release/<package>` with `install -D -m <mode>`.
 
 [[binary]]
 package = "tg-relay"

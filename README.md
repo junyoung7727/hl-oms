@@ -1,15 +1,16 @@
 # OrderManagementSystem
 
 단일 계좌·다중 전략용 주문 관리 시스템(OMS). Rust. 거래소는 Bybit USDT 무기한(먼저 테스트넷)이고, 코어는 거래소 중립이다. Hyperliquid 게이트웨이와 가상 거래소도 있다.
-LMAX의 원칙 가운데 **단일 writer의 결정적 코어 + 입력 저널**을 따르고, 복제 노드·Disruptor·busy-spin은 채택하지 않았다([ADR-001](docs/adr/ADR-001-lmax-scope.md)).
+LMAX의 원칙 가운데 **단일 writer의 결정적 코어 + 입력 저널**을 따르고, 복제 노드·Disruptor·busy-spin은 채택하지 않았다(ADR-001, [registry/decisions.toml](registry/decisions.toml)).
 
 ## 무엇을 읽나
 
 - 상황별로 어떻게 동작하나(응답이 안 오는 주문, 프로세스가 죽음, 연결이 끊김, 킬 …): [docs/explanation.md](docs/explanation.md)
 - 요구 R01~R15가 무엇으로 확인됐고 무엇이 미실행인가: [docs/generated/requirements.md](docs/generated/requirements.md)
-- 왜 이렇게 만들었나: [docs/adr/](docs/adr/README.md)
-- 운영 절차: [docs/operations/runbook.md](docs/operations/runbook.md)
-- 어디에 무엇이 있나: [AGENTS.md](AGENTS.md). 작업 규칙: [CONTRIBUTING.md](CONTRIBUTING.md)
+- 무엇을 어떻게 시험했고 무엇을 확인하지 않았나: [docs/verification.md](docs/verification.md)
+- 왜 이렇게 만들었나: [registry/decisions.toml](registry/decisions.toml)
+- 설치, 시작·정지, 장애 절차: [docs/runbook.md](docs/runbook.md)
+- 어디에 무엇이 있나, 작업 규칙: [AGENTS.md](AGENTS.md)
 
 진행 상황은 PR에만 적는다.
 
@@ -32,7 +33,7 @@ $T/release/omsctl --socket data/sim/oms.sock --strategy demo new --key k1 --inst
 $T/release/omsctl --socket data/sim/admin.sock status
 ```
 
-비밀 키는 환경 변수로만 받는다. 자금을 가진 마스터 지갑의 키는 이 시스템에 넣지 않는다.
+비밀 키는 설정에 적지 않는다: Hyperliquid는 환경 변수, Bybit는 저장소 밖 0600 파일로 받는다. 자금을 가진 마스터 지갑의 키는 이 시스템에 넣지 않는다.
 
 ## 수용 시험
 

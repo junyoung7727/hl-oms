@@ -1313,6 +1313,7 @@ dependencies = [
  "proptest",
  "serde",
  "serde_json",
+ "toml",
 ]
 
 [[package]]
@@ -2721,6 +2722,7 @@ dependencies = [
  "oms-journal",
  "oms-node",
  "serde_json",
+ "toml",
  "watcher",
 ]
 

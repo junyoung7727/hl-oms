@@ -963,3 +963,10 @@ fn venue_changes_and_adjustments_move_the_average_cost_position() {
     assert_eq!(x.avg, None, "an adjustment from flat has no price");
     assert_eq!(p.core().account_book(&iid("X")).pos, sq("2"));
 }
+
+/// The shipped example passes every check.
+#[test]
+fn the_shipped_example_loads() {
+    let text = include_str!("../../../config/oms-projector.example.toml");
+    oms_projector::config::Config::parse(text).unwrap();
+}

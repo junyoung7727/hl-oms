@@ -95,11 +95,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: tools/ci/rustfmt_added.sh "${{ github.event.pull_request.base.sha }}"
 
-      - name: ADRs are not edited (only their status line)
-        if: github.event_name == 'pull_request'
-        run: tools/ci/adr_immutable.sh "${{ github.event.pull_request.base.sha }}"
-
-  # The OMS and watcher joint tests (docs/verification/joint.md, ADR-039):
+  # The OMS and watcher joint tests (docs/verification.md 1.5, ADR-039):
   # both real binaries against one fake Bybit, five runs in a row. A
   # parallel job, so the check job's 30 minutes stay as they are.
   joint:

@@ -1,6 +1,6 @@
 //! The watcher's own journal reader (C-WATCH part 1), written from the
 //! documents only: the file format of ADR-011 §7 and the reading rules of
-//! C-TAIL (`docs/contracts/tail.md`). It shares no code with `oms-journal`.
+//! C-TAIL (`contracts/journal/events.toml`). It shares no code with `oms-journal`.
 //!
 //! ```text
 //! segment  journal-<first seq, 20 digits>.oj

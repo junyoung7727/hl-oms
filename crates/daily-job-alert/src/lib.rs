@@ -203,10 +203,10 @@ fn summary(job: &Job, mode: Mode, outcome: Option<&(String, u32)>) -> String {
     let more = match job.kind {
         Kind::Seal => "",
         Kind::Archiver => {
-            " 메모리 상한(Result=oom-kill)이면 docs/operations/observability.md §4의 손 실행(더 높은 MemoryMax)으로 한 번 돌린다."
+            " 메모리 상한(Result=oom-kill)이면 docs/runbook.md 11.3의 손 실행(더 높은 MemoryMax)으로 한 번 돌린다."
         }
-        Kind::Audit => " 종료 코드의 뜻은 docs/operations/observability.md §4.1.",
-        Kind::Export => " 종료 코드의 뜻은 docs/operations/observability.md §13.7.",
+        Kind::Audit => " 종료 코드의 뜻은 docs/runbook.md 11.4.",
+        Kind::Export => " 종료 코드의 뜻은 docs/runbook.md 11.5.",
     };
     format!("{what} 실패: {unit}, {how}. 다음: journalctl -u {unit}로 원인을 본다.{more}")
 }

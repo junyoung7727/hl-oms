@@ -1,4 +1,4 @@
-//! The independent watcher of the OMS (U19a, [ADR-031]).
+//! The independent watcher of the OMS (U19a, ADR-031).
 //!
 //! It shares no code with the OMS: it reads the journal with its own reader,
 //! built from the documented frame format (ADR-011) and the C-TAIL field
@@ -16,8 +16,6 @@
 //! position block (`kill`). U19b3a W5, the OMS silence check (`w5`),
 //! the clock of the kill path (`clock::Steady`), the `watcher_kill` client
 //! and the stopper of the OMS's unit (`stop`); nothing starts them yet.
-//!
-//! [ADR-031]: ../../docs/adr/ADR-031-watcher.md
 
 pub mod alert;
 pub mod clock;

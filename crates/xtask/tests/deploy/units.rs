@@ -329,7 +329,7 @@ const BIN_DIR: &str = "/usr/local/bin/";
 const BIN_MODE: &str = "0755";
 
 /// Files under `deploy/observability/` that are not installed (U14).
-const NOT_INSTALLED: &[&str] = &["README.md", "install.toml", "venues.toml", "metrics.toml"];
+const NOT_INSTALLED: &[&str] = &["install.toml", "venues.toml", "metrics.toml"];
 const NOT_INSTALLED_DIRS: &[&str] = &["vmalert/tests/"];
 
 #[derive(Clone, Copy)]

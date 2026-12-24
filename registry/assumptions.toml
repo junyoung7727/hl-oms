@@ -107,7 +107,7 @@ depends_on = "운영 절차"
 basis = "주문 번호는 저널에서 복원한 계수기에서 이어진다. 사본 이후에 쓴 번호를 저널이 모르면 다시 쓴다"
 if_broken = "새 주문의 클라이언트 주문 ID가 옛 주문과 같아진다. 조회가 옛 주문의 상태를 새 주문의 증거로 돌려줄 수 있고, 체결이 다른 주문에 기장될 수 있다"
 detection = "사본 이후의 주문이 OrphanOrder로 드러나 신규 주문을 막는다. 운영자가 그것을 확인 처리하고 재개하면 더는 탐지되지 않는다"
-checked = "확인하지 않았다. 절차(운영 문서 §7.6)로만 막는다"
+checked = "확인하지 않았다. 절차(런북 7.6)로만 막는다"
 
 [[assumption]]
 id = "A-13"
@@ -196,7 +196,7 @@ statement = "systemd 259는 StopUnit의 polkit 검사(org.freedesktop.systemd1.m
 depends_on = "systemd 259, polkit(JavaScript 규칙, 0.106 이상)"
 basis = "man polkit의 action.lookup(key)(메커니즘이 넘긴 변수). org.freedesktop.systemd1(5)에는 이 세부 항목이 적혀 있지 않다. libsystemd-core-259.so에 verb, polkit.message 문자열이 함께 있다(약한 근거)"
 if_broken = "규칙이 맞지 않아 워처의 K3(systemctl stop)가 거절된다. 워처는 OMS 정지 실패를 알리고 watcher_kill_step{step=\"stop\"} = 0이며 정지를 빚는다. 살아 있는 OMS는 K2(watcher_kill)가 여전히 래치한다. 규칙이 더 넓게 맞으면 hloms가 그 단위를 시작할 수도 있다"
-detection = "설치 확인(docs/operations/observability.md §13.6): OMS를 처음 띄우기 전에 sudo -u hloms systemctl --no-ask-password stop oms-node.service는 되고, stop grafana.service와 start oms-node.service는 거절돼야 한다"
+detection = "설치 확인(docs/runbook.md 2.6): OMS를 처음 띄우기 전에 sudo -u hloms systemctl --no-ask-password stop oms-node.service는 되고, stop grafana.service와 start oms-node.service는 거절돼야 한다"
 checked = "확인하지 않았다. polkit 규칙은 root 없이 불러올 수 없다. 규칙의 글은 node --check(문법만)를 통과했고, 배치 검사가 글자를 고정한다"
 
 [[assumption]]
@@ -288,3 +288,105 @@ basis = "이 PC(2026-12-08): /proc/pressure 세 파일의 some·full 줄과 tota
 if_broken = "VmalertIterationMissed의 문자가 원인 정보 없음이나 틀린 원인을 적는다. D3의 '이 PC가 무엇 때문에 멈췄나'가 빈다. 알림 자체와 수집은 그대로다(읽기 실패는 그 값만 뺌)"
 detection = "D3 패널이 수집기가 살아 있는데 비어 있음. curl -G 127.0.0.1:8428/api/v1/series --data-urlencode 'match[]=host_pressure_stall_seconds_total'"
 checked = "개발자 계정으로 읽었다. 수집기 사용자로, 단위 안에서 읽은 적은 없다(설치 X1에서 D3 패널로 확인)"
+
+# == 증거금 규칙의 가정 T1~T11 (ADR-018, C-MARGIN)
+# Hyperliquid의 실제 응답으로 확인하지 않았다. testnet에서만 확인할 수 있다(docs/runbook.md 10장). 확인하면 checked를 더한다.
+# 어느 답이 나와도 규칙은 안전한 쪽으로 실패하게 만들었다. 예외는 T1이다: 틀리면 유지증거금 여유 규칙이 양쪽으로 틀릴 수 있다.
+
+[[margin_assumption]]
+id = "T1"
+statement = "격리 포지션의 `marginUsed`는 미실현 손익을 포함한 그 포지션의 자산이다"
+basis = "문서 예 하나에서 유도"
+used_by = "유지증거금 여유"
+
+[[margin_assumption]]
+id = "T2"
+statement = "`marginSummary.accountValue`는 격리 포지션의 자산을 포함한다"
+basis = "문서 예에서 유도"
+used_by = "레버리지 검사, 일 손실"
+
+[[margin_assumption]]
+id = "T3"
+statement = "격리 포지션의 수수료와 펀딩이 격리 증거금에서 나가는가, 교차 잔고에서 나가는가"
+basis = "문서에 없다"
+used_by = "거래소 레버리지 2배"
+
+[[margin_assumption]]
+id = "T4"
+statement = "포지션이 있을 때 레버리지를 낮추거나 증거금 방식을 바꿀 수 있는가"
+basis = "문서에 없다"
+used_by = "운영 절차"
+
+[[margin_assumption]]
+id = "T5"
+statement = "포지션보다 큰 감소 전용 주문은 줄여서 받는가 거절하는가. 여러 건이 걸려 있을 때는"
+basis = "문서에 없다"
+used_by = "어느 주문이 남는가(안전에는 영향 없음)"
+
+[[margin_assumption]]
+id = "T6"
+statement = "청산 체결이 `userFills`에 어떤 모양으로 오는가"
+basis = "확인하지 않았다"
+used_by = "청산 시나리오"
+
+[[margin_assumption]]
+id = "T7"
+statement = "감소 전용 청산 주문은 최소 주문 금액에서 예외인가"
+basis = "문서에 없다"
+used_by = "소액 포지션 닫기"
+
+[[margin_assumption]]
+id = "T8"
+statement = "미체결 격리 주문이 증거금을 잡아 두는가"
+basis = "문서에 없다"
+used_by = "한도 근처의 거래소 거부"
+
+[[margin_assumption]]
+id = "T9"
+statement = "포지션의 `maxLeverage`가 증거금 구간을 따라 바뀌는가"
+basis = "문서에 없다"
+used_by = "1구간 밖의 유지증거금률"
+
+[[margin_assumption]]
+id = "T10"
+statement = "`userAbstraction`의 어느 값이 표준 모드인가"
+basis = "문서에 없다"
+used_by = "허용 목록의 기본값"
+
+[[margin_assumption]]
+id = "T11"
+statement = "포지션이 없을 때 `activeAssetData`가 레버리지를 주는가"
+basis = "문서에 없다"
+used_by = "포지션이 없을 때의 설정 확인"
+
+# == 증거금 규칙에서 합의로 정한 값 O1~O6 (ADR-018). 소유자가 바꿀 수 있다.
+
+[[margin_choice]]
+id = "O1"
+chosen = "거래소 레버리지를 계좌 한도와 같은 2배 격리로 둔다"
+alternative = "3배"
+
+[[margin_choice]]
+id = "O2"
+chosen = "유지증거금 여유 0.25 %p를 마지막 경고선으로 유지한다"
+alternative = "더 큰 여유"
+
+[[margin_choice]]
+id = "O3"
+chosen = "미체결 주문의 취소와 재전송은 전략이 한다. OMS는 자동 취소 타이머를 두지 않는다"
+alternative = "OMS에 주문 수명 제한"
+
+[[margin_choice]]
+id = "O4"
+chosen = "해제하면 현재 계좌 가치가 새 기준 금액이 된다"
+alternative = "다음 UTC 하루까지 해제 없음"
+
+[[margin_choice]]
+id = "O5"
+chosen = "노드가 도는 동안 입출금하지 않고, 한 뒤에는 `rebase-day`를 실행한다"
+alternative = "입출금 자동 감지"
+
+[[margin_choice]]
+id = "O6"
+chosen = "계좌를 표준 모드로 둔다"
+alternative = "통합 계좌, 포트폴리오 증거금"

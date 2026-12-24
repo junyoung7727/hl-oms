@@ -6,7 +6,7 @@ to make the new size durable (a file-system journal commit). This probe
 compares that with overwriting blocks that were written with zeros and
 flushed beforehand, where fdatasync has only data to flush.
 
-It is an experiment for a design decision (docs/adr/ADR-012), not part of the
+It is an experiment for a design decision (ADR-012, registry/decisions.toml), not part of the
 product. It writes to the given directory and removes its files.
 
 usage: prealloc_probe.py <directory on the device to test> [--out result.json]

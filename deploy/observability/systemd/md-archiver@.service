@@ -1,4 +1,4 @@
-# Not installed or enabled by this repository: docs/operations/observability.md.
+# Not installed or enabled by this repository: docs/runbook.md 2.
 # Instance = venue. Builds every day-sealed date without L1, oldest first.
 [Unit]
 Description=md-archiver L0 to L1 build for %i
@@ -16,10 +16,10 @@ Environment=LAKE=/mnt/nvme/lake
 ReadOnlyPaths=/mnt/nvme/lake/crypto/l0 /mnt/nvme/lake/crypto/audit
 # Per thread: about two hours of a topic's rows and the trade ids of two
 # days (ADR-048); 2026-12-03 peaked at 1.77 GB with one thread
-# (docs/operations/md-archiver.md §5).
+# (docs/runbook.md 11.3).
 Environment=THREADS=1
 # Unset = keep L1 forever. Two conditions come first
-# (docs/operations/observability.md §4), e.g. --retain-l1-days 14.
+# (docs/runbook.md 11.3), e.g. --retain-l1-days 14.
 Environment=RETAIN_ARGS=
 # The daily-job cap; the daily-job lock below keeps two daily jobs from
 # running (and adding their caps) at once (ADR-035).

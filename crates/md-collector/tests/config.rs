@@ -247,3 +247,12 @@ fn silence_ms_is_read_and_checked() {
     let e = err(&EXAMPLE.replace("conn_budget = 100", "conn_budget = 100\nsilence_ms = 999"));
     assert!(e.contains("silence_ms"), "{e}");
 }
+
+/// The shipped example passes every check. `[alert]`, its last table, is
+/// left out: loading it reads the installed token file.
+#[test]
+fn the_shipped_example_loads() {
+    let text = include_str!("../../../config/md-collector.example.toml");
+    let (text, _) = text.split_once("[alert]").expect("an [alert] table");
+    Config::from_toml(text).expect("the example loads");
+}

@@ -959,6 +959,12 @@ strategies = {{ a = 5000 }}
         assert_eq!((cfg.runtime.margin_poll_ms, cfg.runtime.venue_setting_poll_ms), (5_000, 60_000));
         assert!(matches!(&cfg.venue, VenueConfig::Hyperliquid(h) if h.network == "testnet"));
 
+        // The Bybit example names installed paths (the marker's directory, the
+        // token file), so its text is checked without `load`.
+        let bybit = include_str!("../../../config/oms-bybit-testnet.example.toml");
+        let bybit: NodeConfig = toml::from_str(bybit).expect("the Bybit example must parse");
+        bybit.validate().expect("the Bybit example must pass every check");
+        assert!(bybit.strategies_without_liveness().is_empty());
         let sim = shipped("sim.toml").expect("the shipped simulated-venue example must load");
         assert_eq!(sim.core.policy.margin, None);
     }

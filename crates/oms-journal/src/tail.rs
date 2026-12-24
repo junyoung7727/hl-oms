@@ -1,4 +1,4 @@
-//! A read-only follower of a live journal (U14, docs/contracts/tail.md).
+//! A read-only follower of a live journal (U14, contracts/journal/events.toml).
 //!
 //! Another process (the projector, the watcher) reads the journal while the
 //! OMS writes it. The follower never takes `LOCK`, never writes, and never

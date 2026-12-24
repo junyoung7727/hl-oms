@@ -1,4 +1,4 @@
-# Not installed or enabled by this repository: docs/operations/observability.md §13.
+# Not installed or enabled by this repository: docs/runbook.md 2.
 [Unit]
 Description=oms-projector: the OMS journal to VictoriaMetrics and VictoriaLogs
 After=network-online.target oms-node.service victoriametrics.service victorialogs.service

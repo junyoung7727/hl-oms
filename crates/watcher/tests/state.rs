@@ -1,5 +1,5 @@
 //! The watcher's journal state (C-WATCH part 2): every rule is a row of the
-//! C-TAIL table "이벤트가 바꾸는 상태" (`docs/contracts/tail.md`). The
+//! C-TAIL table "이벤트가 바꾸는 상태" (`contracts/journal/events.toml`). The
 //! records are built in memory as the reader returns them.
 
 #![allow(clippy::unwrap_used)]

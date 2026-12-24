@@ -431,8 +431,10 @@ pub fn run(root: &Path) -> i32 {
         }
     }
     for d in &decisions {
-        if !exists(s(d, "file")) {
-            errors.push(format!("{}: no such file {}", s(d, "id"), s(d, "file")));
+        // A decision is never edited; a later one replaces it.
+        let by = s(d, "replaced_by");
+        if !by.is_empty() && (by == s(d, "id") || !adr_ids.contains(by)) {
+            errors.push(format!("{}: replaced_by names no other decision: {by}", s(d, "id")));
         }
     }
     let events = event_names(root);
@@ -491,9 +493,6 @@ pub fn run(root: &Path) -> i32 {
         }
     }
     check_requirements(&requirements, &claims, &claim_ids, &mut errors);
-    for d in &decisions {
-        check_adr_status(root, d, &adr_ids, &mut errors);
-    }
     check_explanation(root, &claim_ids, &assumption_ids, &mut errors);
     if !errors.is_empty() {
         eprintln!("registry has {} problems:", errors.len());
@@ -620,34 +619,6 @@ fn check_requirements(requirements: &[Value], claims: &[Value], claim_ids: &BTre
         if r.get("untested").and_then(|x| x.as_array()).is_none() {
             errors.push(format!("{id}: no `untested` list"));
         }
-    }
-}
-
-/// An ADR is never edited after it is accepted. Its status line is the one
-/// line that changes, and it holds one of two values.
-fn check_adr_status(root: &Path, d: &Value, adr_ids: &BTreeSet<String>, errors: &mut Vec<String>) {
-    let id = s(d, "id");
-    let text = std::fs::read_to_string(root.join(s(d, "file"))).unwrap_or_default();
-    let Some(line) = text.lines().find(|l| l.starts_with("상태:")) else {
-        errors.push(format!("{id}: no `상태:` line"));
-        return;
-    };
-    let value = line.trim_start_matches("상태:").trim().trim_end_matches('.');
-    // The date the decision was accepted may follow: `채택 (2026-11-24)`.
-    let value = match value.rsplit_once(" (") {
-        Some((v, date))
-            if date.len() == 11
-                && date.ends_with(')')
-                && date[..10].chars().enumerate().all(|(i, c)| if i == 4 || i == 7 { c == '-' } else { c.is_ascii_digit() }) =>
-        {
-            v
-        }
-        _ => value,
-    };
-    let ok = value == "채택"
-        || value.strip_prefix("대체됨 → ").is_some_and(|by| adr_ids.contains(by) && by != id);
-    if !ok {
-        errors.push(format!("{id}: status {value:?} is not `채택` or `대체됨 → ADR-0xx` (a date `(YYYY-MM-DD)` may follow)"));
     }
 }
 

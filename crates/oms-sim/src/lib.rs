@@ -1,7 +1,7 @@
 //! Deterministic simulation of the OMS core against a simulated venue.
 //!
 //! See `world.rs` for what is real and what is modelled, and
-//! docs/verification/simulation.md for the properties checked and their
+//! docs/verification.md 1.4 for the properties checked and their
 //! limits.
 
 pub mod rng;

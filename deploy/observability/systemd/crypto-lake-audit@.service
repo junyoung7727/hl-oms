@@ -1,4 +1,4 @@
-# Not installed or enabled by this repository: docs/operations/observability.md.
+# Not installed or enabled by this repository: docs/runbook.md 2.
 # Instance = venue. Runs md-lake verify on the changed dates of the last 9
 # days, then the qdp auditor (bin/crypto-lake-audit.sh; exit statuses in §4).
 [Unit]

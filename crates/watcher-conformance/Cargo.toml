@@ -14,6 +14,7 @@ oms-journal = { workspace = true }
 # The OMS's own kill marker reader against the watcher's marker writer (U19b3b).
 oms-node = { path = "../oms-node" }
 serde_json = { workspace = true }
+toml = "1.1.6"
 
 [lints]
 workspace = true

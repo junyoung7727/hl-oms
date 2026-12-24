@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 # Every relative link in a living Markdown document points at a file that
-# exists. ADRs are records and are not edited (adr_immutable.sh), so a link
-# in an old ADR may name a document that was removed later; they are left
-# out, and so are the working notes under .scratch/.
+# exists. The working notes under .scratch/ are left out.
 #
 # usage: doc_links.sh
 set -euo pipefail
@@ -26,7 +24,7 @@ while IFS= read -r -d '' f; do
     echo "doc-links: $f has a link target in <...>; write it without"
     bad=1
   fi
-done < <(git ls-files -z -- '*.md' ':!:docs/adr/ADR-*.md' ':!:.scratch/**')
+done < <(git ls-files -z -- '*.md' ':!:.scratch/**')
 if [[ $bad -ne 0 ]]; then
   echo "doc-links: FAILED"
   exit 1
