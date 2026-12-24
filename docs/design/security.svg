@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 470" width="1500" height="470" font-family="'Noto Sans CJK KR','Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif">
+<!-- Icons: Lucide (ISC), Simple Icons (CC0). Edit this file directly. -->
+<defs>
+<marker id="m1a1a1a" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="6.5" markerHeight="5.5" orient="auto">
+<path d="M0,0 L10,4 L0,8z" fill="#1a1a1a"/>
+</marker>
+</defs>
+<rect width="1500" height="470" fill="#fff"/>
+<rect width="1500" height="470" fill="#ffffff"/>
+<rect x="0" y="0" width="330" height="470" rx="10" fill="#f6f6f6" stroke="#c4c4c4" stroke-width="1.4"/>
+<text x="20" y="38" font-size="23" fill="#1a1a1a" text-anchor="start" font-weight="700">Internet</text>
+<rect x="410" y="0" width="700" height="470" rx="10" fill="#ffffff" stroke="#1a1a1a" stroke-width="3"/>
+<text x="430" y="38" font-size="23" fill="#1a1a1a" text-anchor="start" font-weight="700">Server</text>
+<rect x="1190" y="0" width="310" height="470" rx="10" fill="#f6f6f6" stroke="#c4c4c4" stroke-width="1.4"/>
+<text x="1210" y="38" font-size="23" fill="#1a1a1a" text-anchor="start" font-weight="700">Private network</text>
+<rect x="20" y="80" width="290" height="100" rx="8" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+<g transform="translate(36,112) scale(1.5)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M10 12h4" />
+  <path d="M10 8h4" />
+  <path d="M14 21v-3a2 2 0 0 0-4 0v3" />
+  <path d="M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2" />
+  <path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16" />
+</g>
+<text x="86" y="126" font-size="21" fill="#1a1a1a" text-anchor="start" font-weight="700">Exchange</text>
+<text x="86" y="154" font-size="18" fill="#5f6368" text-anchor="start">public data, no key</text>
+<rect x="20" y="320" width="290" height="100" rx="8" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+<path transform="translate(36,352) scale(1.5)" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z" fill="#26a5e4"/>
+<text x="86" y="366" font-size="21" fill="#1a1a1a" text-anchor="start" font-weight="700">Telegram</text>
+<text x="86" y="394" font-size="18" fill="#5f6368" text-anchor="start">alerts only</text>
+<rect x="430" y="80" width="320" height="100" rx="8" fill="#ffffff" stroke="#d93025" stroke-width="2"/>
+<g transform="translate(446,112) scale(1.5)" fill="none" stroke="#d93025" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+  <path d="M12 8v4" />
+  <path d="M12 16h.01" />
+</g>
+<text x="496" y="126" font-size="21" fill="#d93025" text-anchor="start" font-weight="700">Data programs</text>
+<text x="496" y="154" font-size="18" fill="#5f6368" text-anchor="start">run as root: to fix</text>
+<rect x="770" y="80" width="320" height="100" rx="8" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+<g transform="translate(786,112) scale(1.5)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <ellipse cx="12" cy="5" rx="9" ry="3" />
+  <path d="M3 5v14a9 3 0 0 0 18 0V5" />
+  <path d="M3 12a9 3 0 0 0 18 0" />
+</g>
+<text x="836" y="126" font-size="21" fill="#1a1a1a" text-anchor="start" font-weight="700">Raw data</text>
+<text x="836" y="154" font-size="18" fill="#5f6368" text-anchor="start">SHA-256 checked daily</text>
+<rect x="430" y="200" width="320" height="100" rx="8" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+<g transform="translate(446,232) scale(1.5)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+  <circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
+</g>
+<text x="496" y="246" font-size="21" fill="#1a1a1a" text-anchor="start" font-weight="700">Secrets</text>
+<text x="496" y="274" font-size="18" fill="#5f6368" text-anchor="start">outside the repository</text>
+<rect x="770" y="200" width="320" height="100" rx="8" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+<path transform="translate(786,232) scale(1.5)" d="M23.02 10.59a8.578 8.578 0 0 0-.862-3.034 8.911 8.911 0 0 0-1.789-2.445c.337-1.342-.413-2.505-.413-2.505-1.292-.08-2.113.4-2.416.62-.052-.02-.102-.044-.154-.064-.22-.089-.446-.172-.677-.247-.231-.073-.47-.14-.711-.197a9.867 9.867 0 0 0-.875-.161C14.557.753 12.94 0 12.94 0c-1.804 1.145-2.147 2.744-2.147 2.744l-.018.093c-.098.029-.2.057-.298.088-.138.042-.275.094-.413.143-.138.055-.275.107-.41.166a8.869 8.869 0 0 0-1.557.87l-.063-.029c-2.497-.955-4.716.195-4.716.195-.203 2.658.996 4.33 1.235 4.636a11.608 11.608 0 0 0-.607 2.635C1.636 12.677.953 15.014.953 15.014c1.926 2.214 4.171 2.351 4.171 2.351.003-.002.006-.002.006-.005.285.509.615.994.986 1.446.156.19.32.371.488.548-.704 2.009.099 3.68.099 3.68 2.144.08 3.553-.937 3.849-1.173a9.784 9.784 0 0 0 3.164.501h.08l.055-.003.107-.002.103-.005.003.002c1.01 1.44 2.788 1.646 2.788 1.646 1.264-1.332 1.337-2.653 1.337-2.94v-.058c0-.02-.003-.039-.003-.06.265-.187.52-.387.758-.6a7.875 7.875 0 0 0 1.415-1.7c1.43.083 2.437-.885 2.437-.885-.236-1.49-1.085-2.216-1.264-2.354l-.018-.013-.016-.013a.217.217 0 0 1-.031-.02c.008-.092.016-.18.02-.27.011-.162.016-.323.016-.48v-.253l-.005-.098-.008-.135a1.891 1.891 0 0 0-.01-.13c-.003-.042-.008-.083-.013-.125l-.016-.124-.018-.122a6.215 6.215 0 0 0-2.032-3.73 6.015 6.015 0 0 0-3.222-1.46 6.292 6.292 0 0 0-.85-.048l-.107.002h-.063l-.044.003-.104.008a4.777 4.777 0 0 0-3.335 1.695c-.332.4-.592.84-.768 1.297a4.594 4.594 0 0 0-.312 1.817l.003.091c.005.055.007.11.013.164a3.615 3.615 0 0 0 .698 1.82 3.53 3.53 0 0 0 1.827 1.282c.33.098.66.14.971.137.039 0 .078 0 .114-.002l.063-.003c.02 0 .041-.003.062-.003.034-.002.065-.007.099-.01.007 0 .018-.003.028-.003l.031-.005.06-.008a1.18 1.18 0 0 0 .112-.02c.036-.008.072-.013.109-.024a2.634 2.634 0 0 0 .914-.415c.028-.02.056-.041.085-.065a.248.248 0 0 0 .039-.35.244.244 0 0 0-.309-.06l-.078.042c-.09.044-.184.083-.283.116a2.476 2.476 0 0 1-.475.096c-.028.003-.054.006-.083.006l-.083.002c-.026 0-.054 0-.08-.002l-.102-.006h-.012l-.024.006c-.016-.003-.031-.003-.044-.006-.031-.002-.06-.007-.091-.01a2.59 2.59 0 0 1-.724-.213 2.557 2.557 0 0 1-.667-.438 2.52 2.52 0 0 1-.805-1.475 2.306 2.306 0 0 1-.029-.444l.006-.122v-.023l.002-.031c.003-.021.003-.04.005-.06a3.163 3.163 0 0 1 1.352-2.29 3.12 3.12 0 0 1 .937-.43 2.946 2.946 0 0 1 .776-.101h.06l.07.002.045.003h.026l.07.005a4.041 4.041 0 0 1 1.635.49 3.94 3.94 0 0 1 1.602 1.662 3.77 3.77 0 0 1 .397 1.414l.005.076.003.075c.002.026.002.05.002.075 0 .024.003.052 0 .07v.065l-.002.073-.008.174a6.195 6.195 0 0 1-.08.639 5.1 5.1 0 0 1-.267.927 5.31 5.31 0 0 1-.624 1.13 5.052 5.052 0 0 1-3.237 2.014 4.82 4.82 0 0 1-.649.066l-.039.003h-.287a6.607 6.607 0 0 1-1.716-.265 6.776 6.776 0 0 1-3.4-2.274 6.75 6.75 0 0 1-.746-1.15 6.616 6.616 0 0 1-.714-2.596l-.005-.083-.002-.02v-.056l-.003-.073v-.096l-.003-.104v-.07l.003-.163c.008-.22.026-.45.054-.678a8.707 8.707 0 0 1 .28-1.355c.128-.444.286-.872.473-1.277a7.04 7.04 0 0 1 1.456-2.1 5.925 5.925 0 0 1 .953-.763c.169-.111.343-.213.524-.306.089-.05.182-.091.273-.135.047-.02.093-.042.138-.062a7.177 7.177 0 0 1 .714-.267l.145-.045c.049-.015.098-.026.148-.041.098-.029.197-.052.296-.076.049-.013.1-.02.15-.033l.15-.032.151-.028.076-.013.075-.01.153-.024c.057-.01.114-.013.171-.023l.169-.021c.036-.003.073-.008.106-.01l.073-.008.036-.003.042-.002c.057-.003.114-.008.171-.01l.086-.006h.023l.037-.003.145-.007a7.999 7.999 0 0 1 1.708.125 7.917 7.917 0 0 1 2.048.68 8.253 8.253 0 0 1 1.672 1.09l.09.077.089.078c.06.052.114.107.171.159.057.052.112.106.166.16.052.055.107.107.159.164a8.671 8.671 0 0 1 1.41 1.978c.012.026.028.052.04.078l.04.078.075.156c.023.051.05.1.07.153l.065.15a8.848 8.848 0 0 1 .45 1.34.19.19 0 0 0 .201.142.186.186 0 0 0 .172-.184c.01-.246.002-.532-.024-.856z" fill="#f46800"/>
+<text x="836" y="246" font-size="21" fill="#1a1a1a" text-anchor="start" font-weight="700">Grafana</text>
+<text x="836" y="274" font-size="18" fill="#5f6368" text-anchor="start">password</text>
+<rect x="430" y="320" width="320" height="100" rx="8" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+<g transform="translate(446,352) scale(1.5)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M10.03 15.76a3 3 0 0 0-1.8-1.8l-5.71-2.08a1 1 0 0 1 .1-1.8l17-7a1 1 0 0 1 1.3 1.3l-7 17a1 1 0 0 1-1.86-.04z" />
+  <path d="M20.7 3.3 9.34 14.66" />
+</g>
+<text x="496" y="366" font-size="21" fill="#1a1a1a" text-anchor="start" font-weight="700">Alert relay</text>
+<text x="496" y="394" font-size="18" fill="#5f6368" text-anchor="start">own account, no login</text>
+<rect x="770" y="320" width="320" height="100" rx="8" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+<g transform="translate(786,352) scale(1.5)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+  <circle cx="12" cy="12" r="3" />
+</g>
+<text x="836" y="366" font-size="21" fill="#1a1a1a" text-anchor="start" font-weight="700">Metrics, logs</text>
+<text x="836" y="394" font-size="18" fill="#5f6368" text-anchor="start">this server only</text>
+<rect x="1210" y="200" width="270" height="100" rx="8" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+<g transform="translate(1226,232) scale(1.5)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <rect width="20" height="14" x="2" y="3" rx="2" />
+  <line x1="8" x2="16" y1="21" y2="21" />
+  <line x1="12" x2="12" y1="17" y2="21" />
+</g>
+<text x="1276" y="246" font-size="21" fill="#1a1a1a" text-anchor="start" font-weight="700">Browser</text>
+<text x="1276" y="274" font-size="18" fill="#5f6368" text-anchor="start">Tailscale</text>
+<polyline points="310,130 426,130" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round" marker-end="url(#m1a1a1a)"/>
+<text x="368" y="118" font-size="18" fill="#5f6368" text-anchor="middle">TLS</text>
+<polyline points="430,370 314,370" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round" marker-end="url(#m1a1a1a)"/>
+<text x="368" y="358" font-size="18" fill="#5f6368" text-anchor="middle">TLS</text>
+<polyline points="1210,250 1094,250" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round" marker-end="url(#m1a1a1a)"/>
+<polyline points="750,130 766,130" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round" marker-end="url(#m1a1a1a)"/>
+</svg>

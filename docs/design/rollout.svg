@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 400" width="1500" height="400" font-family="'Noto Sans CJK KR','Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif">
+<!-- Icons: Lucide (ISC), Simple Icons (CC0). Edit this file directly. -->
+<defs>
+<marker id="m1a1a1a" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="6.5" markerHeight="5.5" orient="auto">
+<path d="M0,0 L10,4 L0,8z" fill="#1a1a1a"/>
+</marker>
+</defs>
+<rect width="1500" height="400" fill="#fff"/>
+<rect width="1500" height="400" fill="#ffffff"/>
+<rect x="6" y="46" width="226" height="130" rx="8" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+<circle cx="119" cy="46" r="20" fill="#4285f4"/>
+<text x="119" y="53" font-size="21" fill="#ffffff" text-anchor="middle" font-weight="700">1</text>
+<g transform="translate(102,78) scale(1.4166666666666667)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+  <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+  <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+  <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+  <circle cx="12" cy="12" r="3" />
+  <path d="m16 16-1.9-1.9" />
+</g>
+<text x="119" y="152" font-size="21" fill="#1a1a1a" text-anchor="middle" font-weight="700">Auditor</text>
+<g transform="translate(10,200) scale(1.0)" fill="none" stroke="#188038" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="12" r="10" />
+  <path d="m16 9-5.5 5.5L8 12" />
+</g>
+<text x="40" y="220" font-size="19" fill="#1a1a1a" text-anchor="start">date is clean</text>
+<rect x="256" y="46" width="226" height="130" rx="8" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+<circle cx="369" cy="46" r="20" fill="#4285f4"/>
+<text x="369" y="53" font-size="21" fill="#ffffff" text-anchor="middle" font-weight="700">2</text>
+<g transform="translate(352,78) scale(1.4166666666666667)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <rect width="20" height="8" x="2" y="2" rx="2" ry="2" />
+  <rect width="20" height="8" x="2" y="14" rx="2" ry="2" />
+  <line x1="6" x2="6.01" y1="6" y2="6" />
+  <line x1="6" x2="6.01" y1="18" y2="18" />
+</g>
+<text x="369" y="152" font-size="21" fill="#1a1a1a" text-anchor="middle" font-weight="700">Seal, archiver</text>
+<g transform="translate(260,200) scale(1.0)" fill="none" stroke="#188038" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="12" r="10" />
+  <path d="m16 9-5.5 5.5L8 12" />
+</g>
+<text x="290" y="220" font-size="19" fill="#1a1a1a" text-anchor="start">version is right</text>
+<polyline points="232,111 253,111" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round" marker-end="url(#m1a1a1a)"/>
+<rect x="506" y="46" width="226" height="130" rx="8" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+<circle cx="619" cy="46" r="20" fill="#4285f4"/>
+<text x="619" y="53" font-size="21" fill="#ffffff" text-anchor="middle" font-weight="700">3</text>
+<g transform="translate(602,78) scale(1.4166666666666667)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="12" r="10" />
+  <path d="M12 6v6l4 2" />
+</g>
+<text x="619" y="152" font-size="21" fill="#1a1a1a" text-anchor="middle" font-weight="700">Timers, script</text>
+<g transform="translate(510,200) scale(1.0)" fill="none" stroke="#188038" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="12" r="10" />
+  <path d="m16 9-5.5 5.5L8 12" />
+</g>
+<text x="540" y="220" font-size="19" fill="#1a1a1a" text-anchor="start">next hour is sealed</text>
+<polyline points="482,111 503,111" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round" marker-end="url(#m1a1a1a)"/>
+<rect x="756" y="46" width="226" height="130" rx="8" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+<circle cx="869" cy="46" r="20" fill="#4285f4"/>
+<text x="869" y="53" font-size="21" fill="#ffffff" text-anchor="middle" font-weight="700">4</text>
+<g transform="translate(852,78) scale(1.4166666666666667)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <rect width="20" height="14" x="2" y="3" rx="2" />
+  <line x1="8" x2="16" y1="21" y2="21" />
+  <line x1="12" x2="12" y1="17" y2="21" />
+</g>
+<text x="869" y="152" font-size="21" fill="#1a1a1a" text-anchor="middle" font-weight="700">Rules, board</text>
+<g transform="translate(760,200) scale(1.0)" fill="none" stroke="#188038" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="12" r="10" />
+  <path d="m16 9-5.5 5.5L8 12" />
+</g>
+<text x="790" y="220" font-size="19" fill="#1a1a1a" text-anchor="start">boxes turn OK</text>
+<polyline points="732,111 753,111" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round" marker-end="url(#m1a1a1a)"/>
+<rect x="1006" y="46" width="226" height="130" rx="8" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+<circle cx="1119" cy="46" r="20" fill="#4285f4"/>
+<text x="1119" y="53" font-size="21" fill="#ffffff" text-anchor="middle" font-weight="700">5</text>
+<g transform="translate(1102,78) scale(1.4166666666666667)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+  <circle cx="12" cy="12" r="3" />
+</g>
+<text x="1119" y="152" font-size="21" fill="#1a1a1a" text-anchor="middle" font-weight="700">Watch a day</text>
+<g transform="translate(1010,200) scale(1.0)" fill="none" stroke="#188038" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="12" r="10" />
+  <path d="m16 9-5.5 5.5L8 12" />
+</g>
+<text x="1040" y="220" font-size="19" fill="#1a1a1a" text-anchor="start">11 tasks are OK</text>
+<polyline points="982,111 1003,111" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round" marker-end="url(#m1a1a1a)"/>
+<rect x="1256" y="46" width="226" height="130" rx="8" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+<circle cx="1369" cy="46" r="20" fill="#4285f4"/>
+<text x="1369" y="53" font-size="21" fill="#ffffff" text-anchor="middle" font-weight="700">6</text>
+<g transform="translate(1352,78) scale(1.4166666666666667)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+  <path d="M3 3v5h5" />
+</g>
+<text x="1369" y="152" font-size="21" fill="#1a1a1a" text-anchor="middle" font-weight="700">Rebuild old days</text>
+<g transform="translate(1260,200) scale(1.0)" fill="none" stroke="#188038" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="12" r="10" />
+  <path d="m16 9-5.5 5.5L8 12" />
+</g>
+<text x="1290" y="220" font-size="19" fill="#1a1a1a" text-anchor="start">row counts match</text>
+<polyline points="1232,111 1253,111" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round" marker-end="url(#m1a1a1a)"/>
+<rect x="6" y="280" width="1476" height="92" rx="10" fill="#f6f6f6" stroke="#c4c4c4" stroke-width="1.4"/>
+<g transform="translate(26,308) scale(1.5)" fill="none" stroke="#d93025" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M9 14 4 9l5-5" />
+  <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11" />
+</g>
+<text x="80" y="320" font-size="22" fill="#1a1a1a" text-anchor="start" font-weight="700">Roll back</text>
+<text x="80" y="350" font-size="20" fill="#5f6368" text-anchor="start">Reinstall the old programs, then rebuild the new days. Raw data never changes.</text>
+</svg>

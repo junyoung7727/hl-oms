@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 500" width="1500" height="500" font-family="'Noto Sans CJK KR','Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif">
+<!-- Icons: Lucide (ISC), Simple Icons (CC0). Edit this file directly. -->
+<defs>
+<marker id="m1a1a1a" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="6.5" markerHeight="5.5" orient="auto">
+<path d="M0,0 L10,4 L0,8z" fill="#1a1a1a"/>
+</marker>
+</defs>
+<rect width="1500" height="500" fill="#fff"/>
+<rect width="1500" height="500" fill="#ffffff"/>
+<rect x="0" y="8" width="1500" height="150" rx="10" fill="#f6f6f6" stroke="#c4c4c4" stroke-width="1.4"/>
+<text x="22" y="76" font-size="23" fill="#1a1a1a" text-anchor="start" font-weight="700">Connection lost</text>
+<text x="22" y="106" font-size="19" fill="#5f6368" text-anchor="start">retry</text>
+<rect x="300" y="38" width="262" height="90" rx="8" fill="#ffffff" stroke="#d93025" stroke-width="2"/>
+<g transform="translate(314,67) scale(1.3333333333333333)" fill="none" stroke="#d93025" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="m19 5 3-3" />
+  <path d="m2 22 3-3" />
+  <path d="M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z" />
+  <path d="M7.5 13.5 10 11" />
+  <path d="M10.5 16.5 13 14" />
+  <path d="m12 6 6 6 2.3-2.3a2.4 2.4 0 0 0 0-3.4l-2.6-2.6a2.4 2.4 0 0 0-3.4 0Z" />
+</g>
+<text x="356" y="90" font-size="20.5" fill="#1a1a1a" text-anchor="start" font-weight="700">Closed or silent</text>
+<rect x="602" y="38" width="262" height="90" rx="8" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+<g transform="translate(616,67) scale(1.3333333333333333)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="12" r="10" />
+  <path d="M12 6v6l4 2" />
+</g>
+<text x="658" y="90" font-size="20.5" fill="#1a1a1a" text-anchor="start" font-weight="700">Wait, then double</text>
+<polyline points="562,83 598,83" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round" marker-end="url(#m1a1a1a)"/>
+<rect x="904" y="38" width="262" height="90" rx="8" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+<g transform="translate(918,67) scale(1.3333333333333333)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z" />
+  <path d="m2 22 3-3" />
+  <path d="M7.5 13.5 10 11" />
+  <path d="M10.5 16.5 13 14" />
+  <path d="m18 3-4 4h6l-4 4" />
+</g>
+<text x="960" y="90" font-size="20.5" fill="#1a1a1a" text-anchor="start" font-weight="700">Reconnect</text>
+<polyline points="864,83 900,83" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round" marker-end="url(#m1a1a1a)"/>
+<rect x="1206" y="38" width="262" height="90" rx="8" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+<g transform="translate(1220,67) scale(1.3333333333333333)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+  <path d="M12 9v4" />
+  <path d="M12 17h.01" />
+</g>
+<text x="1262" y="90" font-size="20.5" fill="#1a1a1a" text-anchor="start" font-weight="700">Mark the gap</text>
+<polyline points="1166,83 1202,83" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round" marker-end="url(#m1a1a1a)"/>
+<rect x="0" y="174" width="1500" height="150" rx="10" fill="#f6f6f6" stroke="#c4c4c4" stroke-width="1.4"/>
+<text x="22" y="242" font-size="23" fill="#1a1a1a" text-anchor="start" font-weight="700">Too many messages</text>
+<text x="22" y="272" font-size="19" fill="#5f6368" text-anchor="start">backpressure</text>
+<rect x="300" y="204" width="262" height="90" rx="8" fill="#ffffff" stroke="#d93025" stroke-width="2"/>
+<g transform="translate(314,233) scale(1.3333333333333333)" fill="none" stroke="#d93025" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" />
+  <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" />
+  <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" />
+</g>
+<text x="356" y="256" font-size="20.5" fill="#1a1a1a" text-anchor="start" font-weight="700">Queue is full</text>
+<rect x="602" y="204" width="262" height="90" rx="8" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+<g transform="translate(616,233) scale(1.3333333333333333)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="m19 5 3-3" />
+  <path d="m2 22 3-3" />
+  <path d="M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z" />
+  <path d="M7.5 13.5 10 11" />
+  <path d="M10.5 16.5 13 14" />
+  <path d="m12 6 6 6 2.3-2.3a2.4 2.4 0 0 0 0-3.4l-2.6-2.6a2.4 2.4 0 0 0-3.4 0Z" />
+</g>
+<text x="658" y="256" font-size="20.5" fill="#1a1a1a" text-anchor="start" font-weight="700">Cut the connection</text>
+<polyline points="562,249 598,249" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round" marker-end="url(#m1a1a1a)"/>
+<rect x="904" y="204" width="262" height="90" rx="8" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+<g transform="translate(918,233) scale(1.3333333333333333)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z" />
+  <path d="m2 22 3-3" />
+  <path d="M7.5 13.5 10 11" />
+  <path d="M10.5 16.5 13 14" />
+  <path d="m18 3-4 4h6l-4 4" />
+</g>
+<text x="960" y="256" font-size="20.5" fill="#1a1a1a" text-anchor="start" font-weight="700">Reconnect</text>
+<polyline points="864,249 900,249" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round" marker-end="url(#m1a1a1a)"/>
+<rect x="1206" y="204" width="262" height="90" rx="8" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+<g transform="translate(1220,233) scale(1.3333333333333333)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+  <path d="M12 9v4" />
+  <path d="M12 17h.01" />
+</g>
+<text x="1262" y="256" font-size="20.5" fill="#1a1a1a" text-anchor="start" font-weight="700">Mark the gap</text>
+<polyline points="1166,249 1202,249" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round" marker-end="url(#m1a1a1a)"/>
+<rect x="0" y="340" width="1500" height="150" rx="10" fill="#f6f6f6" stroke="#c4c4c4" stroke-width="1.4"/>
+<text x="22" y="408" font-size="23" fill="#1a1a1a" text-anchor="start" font-weight="700">Unreadable message</text>
+<text x="22" y="438" font-size="19" fill="#5f6368" text-anchor="start">no dead letter queue</text>
+<rect x="300" y="370" width="262" height="90" rx="8" fill="#ffffff" stroke="#d93025" stroke-width="2"/>
+<g transform="translate(314,399) scale(1.3333333333333333)" fill="none" stroke="#d93025" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+  <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+  <path d="m14.5 12.5-5 5" />
+  <path d="m9.5 12.5 5 5" />
+</g>
+<text x="356" y="422" font-size="20.5" fill="#1a1a1a" text-anchor="start" font-weight="700">Parser fails</text>
+<rect x="602" y="370" width="262" height="90" rx="8" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+<g transform="translate(616,399) scale(1.3333333333333333)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+  <path d="M12 9v4" />
+  <path d="M12 17h.01" />
+</g>
+<text x="658" y="422" font-size="20.5" fill="#1a1a1a" text-anchor="start" font-weight="700">Mark the gap</text>
+<polyline points="562,415 598,415" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round" marker-end="url(#m1a1a1a)"/>
+<rect x="904" y="370" width="262" height="90" rx="8" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+<g transform="translate(918,399) scale(1.3333333333333333)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M12 22V12" />
+  <path d="m16 17 2 2 4-4" />
+  <path d="M21 11.127V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.729l7 4a2 2 0 0 0 2 .001l1.32-.753" />
+  <path d="M3.29 7 12 12l8.71-5" />
+  <path d="m7.5 4.27 8.997 5.148" />
+</g>
+<text x="960" y="422" font-size="20.5" fill="#1a1a1a" text-anchor="start" font-weight="700">Fix the parser</text>
+<polyline points="864,415 900,415" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round" marker-end="url(#m1a1a1a)"/>
+<rect x="1206" y="370" width="262" height="90" rx="8" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+<g transform="translate(1220,399) scale(1.3333333333333333)" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+  <path d="M3 3v5h5" />
+</g>
+<text x="1262" y="422" font-size="20.5" fill="#1a1a1a" text-anchor="start" font-weight="700">Rebuild that day</text>
+<polyline points="1166,415 1202,415" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round" marker-end="url(#m1a1a1a)"/>
+</svg>
