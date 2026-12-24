@@ -711,7 +711,8 @@ fn u7_daily_lock(p: &Parsed, out: &mut Vec<Finding>) {
             }
             for key in ["ExecStart", "ExecStartPre", "ExecStartPost"] {
                 for v in u.ini.values("Service", key) {
-                    if !v.starts_with(LOCK) && !(key == "ExecStartPre" && v == LOCK_FILE) {
+                    let makes_lock_file = key == "ExecStartPre" && v == LOCK_FILE;
+                    if !v.starts_with(LOCK) && !makes_lock_file {
                         finding(
                             out,
                             &u.path,
