@@ -28,7 +28,7 @@ pub fn check(t: &Tree) -> Vec<Finding> {
     let cat = catalogue::build(t, &p, &mut out);
     rules::check(t, &p, &cat, &mut out);
     alertmanager::check(t, &p, &mut out);
-    grafana::check(t, &p, &cat, &mut out);
+    grafana::check(&p, &cat, &mut out);
     out
 }
 

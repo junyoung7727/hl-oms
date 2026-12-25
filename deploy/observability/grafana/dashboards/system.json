@@ -1,6 +1,6 @@
 {
-  "uid": "d3-system",
-  "title": "D3 시스템: 서비스가 살아 있고 자원이 남았나",
+  "uid": "system",
+  "title": "시스템",
   "description": "수집기와 모니터링 프로그램이 살아 있는지, 메모리·CPU·디스크·시계가 괜찮은지, 이 PC의 메모리와 스왑이 남았는지, 매일 도는 감사 결과가 어떤지 봐요.",
   "tags": [
     "hl-oms"
@@ -184,7 +184,7 @@
       "id": 18,
       "type": "timeseries",
       "title": "CPU를 얼마나 쓰나 (코어 수)",
-      "description": "**무엇**: 프로그램마다 최근 5분 동안 평균으로 쓴 CPU예요. 1이면 코어 하나를 꽉 쓴 것이에요. 시세 수집기와 모니터링 프로그램(작업별)이 왼쪽 축, 이 PC 전체가 바빴던 비율(user+system 시간 / user+system+idle+iowait 시간)이 오른쪽 축(%)이에요.\n\n**정상**: 수집기와 모니터링 프로그램은 코어 하나보다 한참 아래, 이 PC 전체는 연구 작업이 돌지 않을 때 낮아요.\n\n**이상할 때**: 수집기가 코어 하나 가까이 계속 쓰면 받는 데이터를 제때 처리하지 못할 수 있어요. D2의 '데이터가 늦게 도착한 정도'와 '받았지만 아직 저장 못 한 데이터'를 함께 봐요. 이 PC 전체가 오래 100% 가까이면 무엇이 쓰는지 top으로 봐요.\n\n(알림 없음)",
+      "description": "**무엇**: 프로그램마다 최근 5분 동안 평균으로 쓴 CPU예요. 1이면 코어 하나를 꽉 쓴 것이에요. 시세 수집기와 모니터링 프로그램(작업별)이 왼쪽 축, 이 PC 전체가 바빴던 비율(user+system 시간 / user+system+idle+iowait 시간)이 오른쪽 축(%)이에요.\n\n**정상**: 수집기와 모니터링 프로그램은 코어 하나보다 한참 아래, 이 PC 전체는 연구 작업이 돌지 않을 때 낮아요.\n\n**이상할 때**: 수집기가 코어 하나 가까이 계속 쓰면 받는 데이터를 제때 처리하지 못할 수 있어요. 코인 화면의 '데이터가 늦게 도착한 정도'와 '받았지만 아직 저장 못 한 데이터'를 함께 봐요. 이 PC 전체가 오래 100% 가까이면 무엇이 쓰는지 top으로 봐요.\n\n(알림 없음)",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -899,7 +899,7 @@
       "id": 15,
       "type": "table",
       "title": "지금 울리는 알림",
-      "description": "**무엇**: 지금 조건에 걸려 있는 알림 목록이에요. 텔레그램으로 실제로 보낼지와 언제 보낼지는 알림 발송기(Alertmanager)가 정해요.\n\n**정상**: 'Watchdog' 한 줄만 있어요. Watchdog은 알림 장치가 살아 있다는 표시라서 늘 울려요.\n\n**이상할 때**: 다른 줄이 있으면 그 이름의 알림이 걸린 거예요. 각 그래프 설명 끝의 '알림 이름'에서 찾아요.\n\n일일 작업 실패(DailyJobFailed)는 여기 나오지 않아요: 그 알림은 작업 처리기가 알림 발송기에 바로 올리고 이 목록(vmalert)을 거치지 않아요. 일일 작업의 결과는 D6 '하루 데이터 파이프라인' 화면에서 봐요.",
+      "description": "**무엇**: 지금 조건에 걸려 있는 알림 목록이에요. 텔레그램으로 실제로 보낼지와 언제 보낼지는 알림 발송기(Alertmanager)가 정해요.\n\n**정상**: 'Watchdog' 한 줄만 있어요. Watchdog은 알림 장치가 살아 있다는 표시라서 늘 울려요.\n\n**이상할 때**: 다른 줄이 있으면 그 이름의 알림이 걸린 거예요. 각 그래프 설명 끝의 '알림 이름'에서 찾아요.\n\n일일 작업 실패(DailyJobFailed)는 여기 나오지 않아요: 그 알림은 작업 처리기가 알림 발송기에 바로 올리고 이 목록(vmalert)을 거치지 않아요. 일일 작업의 결과는 코인 화면과 거시 화면에서 봐요.",
       "gridPos": {
         "h": 8,
         "w": 24,
@@ -998,8 +998,24 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "매일(또는 매시) 자동으로 도는 작업 넷(파일 마감 `md-lake-seal@`, 정리본 만들기 `md-archiver@`, 데이터 감사 `crypto-lake-audit@`, 주문 기록 내보내기 `oms-export`)의 결과는 **D6 하루 데이터 파이프라인** 화면에서 봐요: 마지막 성공·실패, 걸린 시간, 메모리 최대치와 상한, CPU. 거시지표 수집(`macro.service`)의 결과는 **D8** 화면에 있어요.\n\n하나가 실패하면 텔레그램에 `[MON P2] DailyJobFailed`가 와요(소리 없음). 같은 작업이 다음에 성공하면 '해소' 문자가 와요.\n\n알림 발송기(Alertmanager)나 텔레그램 중계(`tg-relay`)가 죽어 있으면 문자가 안 와요. 작업 처리기가 지표 저장소에 결과를 못 보냈으면 D6에도 안 나와요. 그럴 때는 이 PC 터미널에서 직접 확인해요:\n\n```\nsystemctl list-units --failed 'md-*' 'crypto-lake-audit*' 'oms-export*' 'macro.service'\n```\n\n아무것도 안 나오면 실패한 작업이 없어요. 자세한 절차: docs/runbook.md 11장."
+        "content": "매일(또는 매시) 자동으로 도는 작업 넷(파일 마감 `md-lake-seal@`, 정리본 만들기 `md-archiver@`, 데이터 감사 `crypto-lake-audit@`, 주문 기록 내보내기 `oms-export`)의 결과는 **코인** 화면에서 봐요: 마지막 성공·실패, 걸린 시간, 메모리 최대치와 상한, CPU. 거시지표 수집(`macro.service`)의 결과는 **거시** 화면에 있어요.\n\n하나가 실패하면 텔레그램에 `[MON P2] DailyJobFailed`가 와요(소리 없음). 같은 작업이 다음에 성공하면 '해소' 문자가 와요.\n\n알림 발송기(Alertmanager)나 텔레그램 중계(`tg-relay`)가 죽어 있으면 문자가 안 와요. 작업 처리기가 지표 저장소에 결과를 못 보냈으면 그 화면에도 안 나와요. 그럴 때는 이 PC 터미널에서 직접 확인해요:\n\n```\nsystemctl list-units --failed 'md-*' 'crypto-lake-audit*' 'oms-export*' 'macro.service'\n```\n\n아무것도 안 나오면 실패한 작업이 없어요. 자세한 절차: docs/runbook.md 11장."
       }
+    }
+  ],
+  "links": [
+    {
+      "type": "dashboards",
+      "title": "",
+      "tags": [
+        "hl-oms"
+      ],
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "targetBlank": false,
+      "icon": "external link",
+      "tooltip": "",
+      "url": ""
     }
   ]
 }

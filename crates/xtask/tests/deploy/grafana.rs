@@ -2,11 +2,9 @@
 //! access and Grafana's /metrics off, G3 the admin password from a file, G4 the two datasources,
 //! G5 the dashboard provider and the provisioning path, G6 the panels'
 //! datasources and targets, G7 the dashboards' expressions against the
-//! metric catalogue, G8 the seven dashboards and the panels pinned to an
-//! alert or a design question, G9 Grafana's data on the lake disk, G10 the
-//! event timeline's kinds against the journal's event names, G11 the scale
-//! rule of the market-data dashboards (ADR-044) and of D6's content rows
-//! (ADR-046).
+//! metric catalogue, G8 the three dashboards and the panels pinned to an
+//! alert, G9 Grafana's data on the lake disk, G11 the scale rule of the
+//! crypto dashboard (ADR-044, ADR-046).
 
 use std::collections::BTreeSet;
 
@@ -52,6 +50,7 @@ const INI_KEYS: &[(&str, &str)] = &[
     ("paths", "provisioning"),
     ("security", "admin_password"),
     ("security", "disable_gravatar"),
+    ("dashboards", "default_home_dashboard_path"),
     ("auth.anonymous", "enabled"),
     ("metrics", "enabled"),
     ("unified_alerting", "enabled"),
@@ -119,100 +118,39 @@ const DATASOURCE_UIDS: &[&str] = &["vm", "vl"];
 /// G6, G7: the VictoriaMetrics datasource. Its targets and the variables
 /// are MetricsQL; VictoriaLogs targets are LogsQL and are not scanned.
 const METRICS_UID: &str = "vm";
-/// G6: D3's one text panel: a failed daily job sends `[MON P2]
+/// G6: the system board's one text panel: a failed daily job sends `[MON P2]
 /// DailyJobFailed` (ADR-043), and the command that shows the failed jobs
 /// when Alertmanager or the relay is down (no metric shows an audit date's
 /// write error after the push, a failed verify, a killed archiver run, an
 /// export's lake or schema error; no exporter of unit state exists).
-const SYSTEM_UID: &str = "d3-system";
+const SYSTEM_UID: &str = "system";
 const FAILED_JOBS_TITLE: &str = "매일 도는 작업이 실패했을 때";
 const FAILED_JOBS_ALERT: &str = "[MON P2] DailyJobFailed";
 const FAILED_JOBS_COMMAND: &str =
     "systemctl list-units --failed 'md-*' 'crypto-lake-audit*' 'oms-export*' 'macro.service'";
-/// G8: the dashboards of design §8.4 (uid, title: the one question each
-/// answers).
+/// G8: the dashboards (uid, title). The macro board is quant-data-platform's.
 const BOARDS: &[(&str, &str)] = &[
-    (TRADING_UID, "D1 거래: 지금 한도까지 얼마나 남았나"),
-    (
-        HEALTH_UID,
-        "D2 시세 수집 감시: 수집이 비거나 늦는 곳이 있나",
-    ),
-    ("d3-system", "D3 시스템: 서비스가 살아 있고 자원이 남았나"),
-    (EVENTS_UID, "D4 사건 타임라인: 무슨 일이 어떤 순서로 있었나"),
-    (
-        MARKET_UID,
-        "D5 시세 데이터: 종목의 스프레드와 호가는 어떤가",
-    ),
-    (
-        PIPELINE_UID,
-        "D6 하루 데이터 파이프라인: 어제 데이터가 다 저장되고 검증됐나",
-    ),
-    ("d7-lake-dag", "D7 레이크 DAG: 어느 작업이 멈췄나"),
+    ("quality", "데이터 품질"),
+    (CRYPTO_UID, "코인"),
+    (SYSTEM_UID, "시스템"),
 ];
-/// D6: the daily pipeline (ADR-045).
-const PIPELINE_UID: &str = "d6-pipeline";
-/// G8: D1's answer to its question (design §8.4 "각 값 옆에 한도와 거리"):
-/// one table with exactly these targets, every limit beside its distance by
-/// `kind` and `symbol`.
-const TRADING_UID: &str = "d1-trading";
-const LIMITS_TITLE: &str = "한도와 거리";
-const LIMIT_TARGETS: &[&str] = &[
-    "oms_limit{venue=~\"$venue\"}",
-    "oms_limit_distance{venue=~\"$venue\"}",
-];
-/// G8: the panel's transformations, exactly. Grafana's `merge` joins rows
-/// on every field present in all frames; the raw selectors' table frames
-/// both carry `__name__` with different values, so it is dropped first
-/// (and `Time`, the same instant in both) and the rows join on `venue`,
-/// `kind`, `symbol`.
-const LIMIT_TRANSFORMS: &str = r#"[
-    {"id": "filterFieldsByName", "options": {"exclude": {"names": ["__name__", "Time"]}}},
-    {"id": "merge", "options": {}}
-]"#;
-/// G8, G10: D4's two event panels (orders and fills; holds, kills and
-/// mismatches) on VictoriaLogs, each one query of this frame around its
-/// list of event kinds: the projector's line per journal event, every
-/// field a person needs to tell one event from its repeat after a
-/// projector restart (`seq`, `event_index`).
-const EVENTS_UID: &str = "d4-events";
-const EVENT_PANELS: &[&str] = &["주문·체결", "정지·킬·불일치"];
-const EVENT_QUERY: (&str, &str) = (
-    "_stream:{service=\"oms\"} venue:=\"$venue\" kind:in(",
-    ") | fields _time, seq, event_index, kind, order_id, wire_id, symbol, side, qty, px, phase, reason, unconfirmed | sort by (_time desc) | limit 1000",
-);
-const LOGS_UID: &str = "vl";
-/// G10: the journal event kinds D4 leaves out, each frequent or periodic,
-/// or bookkeeping without a state a person acts on (판단(모델 아님)).
-/// With D4's two lists they hold every name of `Event::name` once.
-const LEFT_OUT: &[&str] = &[
-    "watcher_heartbeat",
-    "ref_price_updated",
-    "margin_reported",
-    "open_orders_swept",
-    "positions_verified",
-    "status_noted",
-    "venue_oid_learned",
-    "purged",
-    "day_base_set",
-];
-const EVENT_RS: &str = "crates/oms-core/src/event.rs";
+const CRYPTO_UID: &str = "crypto";
 /// G8: panels that show the value an alert compares with its threshold,
 /// so the panel and the alert cannot drift apart: (dashboard uid, alert,
 /// threshold, the dashboard's variable filter put first in each selector).
-/// D3: `LakeAuditFailed`, new failures in 26 h. D2: `MdTopicsStale`, the
-/// share of stale order-book topics per market and channel;
-/// `MdReconnectsHigh` and `MdGapsHigh`, the 10-minute sums per market over
-/// every channel (ADR-044). D6: `LakeNotAudited`, the sealed files without
-/// a verify result (ADR-045).
+/// `LakeAuditFailed`: new failures in 26 h. `LakeNotAudited`: the sealed
+/// files without a verify result (ADR-045). `MdTopicsStale`: the share of
+/// stale order-book topics per market and channel. `MdReconnectsHigh` and
+/// `MdGapsHigh`: the 10-minute sums per market over every channel (ADR-044).
 const PINNED: &[(&str, &str, &str, &str)] = &[
     (SYSTEM_UID, "LakeAuditFailed", " > 0", ""),
-    (PIPELINE_UID, "LakeNotAudited", " > 0", VENUE_FILTER),
-    (HEALTH_UID, "MdTopicsStale", " > 0.1", VENUE_FILTER),
-    (HEALTH_UID, "MdReconnectsHigh", " > 10", VENUE_FILTER),
-    (HEALTH_UID, "MdGapsHigh", " > 20", VENUE_FILTER),
+    (CRYPTO_UID, "LakeNotAudited", " > 0", VENUE_FILTER),
+    (CRYPTO_UID, "MdTopicsStale", " > 0.1", VENUE_FILTER),
+    (CRYPTO_UID, "MdReconnectsHigh", " > 10", VENUE_FILTER),
+    (CRYPTO_UID, "MdGapsHigh", " > 20", VENUE_FILTER),
 ];
 const VENUE_FILTER: &str = "venue=~\"$venue\"";
-/// G8 (ADR-046): D6's goal stat reads `LakeDailyIncomplete`'s age term
+/// G8 (ADR-046): the crypto board's goal stat reads `LakeDailyIncomplete`'s age term
 /// (its expression before ` > `, the venue matcher replaced by the
 /// dashboard's filter), and the built-through date its series and window
 /// (that term without `time() - `).
@@ -221,7 +159,7 @@ const DAILY_GOAL: (&str, &str, &str) = (
     "어제 데이터 완료",
     "L1이 만들어진 마지막 날짜",
 );
-/// G8: D2's table of the oldest topics among those `MdTopicsStale` counts,
+/// G8: the crypto board's table of the oldest topics among those `MdTopicsStale` counts,
 /// so it names the alert's cause: the selector takes the venue filter and
 /// the alert's channel matcher. Over every channel, quiet trade channels
 /// (always past 60 s) would fill the rows (ADR-044).
@@ -232,25 +170,18 @@ const STALE_CAUSE: (&str, (&str, &str)) = (
         "}))",
     ),
 );
-/// G8: D3's memory panel divides each scraped component's memory by its
+/// G8: the system board's memory panel divides each scraped component's memory by its
 /// unit's `MemoryMax` (rule U6), one term per scrape job.
 const MEMORY_METRIC: &str = "process_resident_memory_bytes";
 /// G8 (ADR-047): and the collector's cgroup memory by its cgroup limit, the
 /// value `ObsMemoryNearCap`'s collector term compares with 0.9.
 const COLLECTOR_MEMORY: &str = "md_collector_memory_bytes / md_collector_memory_max_bytes";
 
-/// G11 (ADR-044): D2 answers whether collection is healthy and must not grow
-/// with the number of symbols (hundreds planned): no symbol variable, and
-/// every selector of a metric with a symbol label (in the catalogue) is
-/// inside an aggregation that drops it, or the expression is a bounded
-/// table. D6's content rows (ADR-046) follow the same rule. D5
-/// shows market data: its time series draw only the chosen symbols (the
-/// symbol variable has no "All"), its tables over all symbols are bounded.
-const HEALTH_UID: &str = "d2-market-data";
-const MARKET_UID: &str = "d5-market-data";
+/// G11 (ADR-044, ADR-046): the crypto board must not grow with the number of
+/// symbols (hundreds planned): no symbol variable, and every selector of a
+/// metric with a symbol label (in the catalogue) is inside an aggregation
+/// that drops it, or the expression is a bounded table.
 const SYMBOL: &str = "symbol";
-/// D5's symbol filter, the matcher every selector of a D5 time series has.
-const SYMBOL_FILTER: (&str, &str, &str) = ("symbol", "=~", "$symbol");
 /// A bounded table: the whole expression is one of these with N at most
 /// `TOP_MAX`, in a table panel, on an instant query and not also a range
 /// query (a range query keeps the top N of every step, so up to every
@@ -293,7 +224,7 @@ fn on_data_disk(path: &str) -> bool {
     })
 }
 
-pub fn check(t: &Tree, p: &Parsed, cat: &Catalogue, out: &mut Vec<Finding>) {
+pub fn check(p: &Parsed, cat: &Catalogue, out: &mut Vec<Finding>) {
     let boards: Vec<(&str, &Value)> = p
         .json
         .iter()
@@ -302,9 +233,7 @@ pub fn check(t: &Tree, p: &Parsed, cat: &Catalogue, out: &mut Vec<Finding>) {
         .collect();
     g6_panels(&boards, out);
     g7_expressions(&boards, cat, out);
-    if let Some(lists) = g8_boards(p, &boards, out) {
-        g10_event_kinds(t, &lists, out);
-    }
+    g8_boards(p, &boards, out);
     g11_scale(&boards, cat, out);
     let Some(ini) = p.ini.get(INI) else {
         finding(out, INI, "G1", "missing");
@@ -774,12 +703,7 @@ fn g7_expressions(boards: &[(&str, &Value)], cat: &Catalogue, out: &mut Vec<Find
     }
 }
 
-/// G8, and the kind lists of D4's event panels when their frame is right.
-fn g8_boards(
-    p: &Parsed,
-    boards: &[(&str, &Value)],
-    out: &mut Vec<Finding>,
-) -> Option<Vec<Vec<String>>> {
+fn g8_boards(p: &Parsed, boards: &[(&str, &Value)], out: &mut Vec<Finding>) {
     let uid = |d: &Value| d.get("uid").and_then(Value::as_str).map(str::to_string);
     for &(want_uid, want_title) in BOARDS {
         let found: Vec<&&Value> = boards
@@ -844,9 +768,9 @@ fn g8_boards(
             }
         }
     }
-    // D2's table naming the cause of `MdTopicsStale` ranks the topics of
+    // The table naming the cause of `MdTopicsStale` ranks the topics of
     // the alert's channels only (its first channel matcher).
-    if let (Some((path, exprs)), Some(a)) = (board_exprs(HEALTH_UID), alert(STALE_CAUSE.0)) {
+    if let (Some((path, exprs)), Some(a)) = (board_exprs(CRYPTO_UID), alert(STALE_CAUSE.0)) {
         let channel = a.find("channel=").and_then(|i| {
             let m = &a[i..];
             let open = m.find('"')?;
@@ -875,7 +799,7 @@ fn g8_boards(
     };
     // An alert without its age term is rule R6's finding.
     let goal_alert = alert(DAILY_GOAL.0).and_then(|a| Some(a.split_once(" > ")?.0.to_string()));
-    if let (Some((path, d)), Some(head)) = (board(PIPELINE_UID), goal_alert) {
+    if let (Some((path, d)), Some(head)) = (board(CRYPTO_UID), goal_alert) {
         let (name, goal, through) = DAILY_GOAL;
         let age = venue_filtered(&head);
         let series = age.strip_prefix("time() - ").unwrap_or(&age).to_string();
@@ -898,63 +822,8 @@ fn g8_boards(
             }
         }
     }
-    if let Some((path, d)) = board(TRADING_UID) {
-        let found: Vec<&Value> = panels(d)
-            .into_iter()
-            .filter(|x| x.get("title").and_then(Value::as_str) == Some(LIMITS_TITLE))
-            .collect();
-        let transforms: Value = serde_json::from_str(LIMIT_TRANSFORMS).expect("LIMIT_TRANSFORMS");
-        let ok = matches!(found[..], [x] if panel_type(x) == "table"
-            && targets(x)
-                .iter()
-                .map(|t| crate::rules::norm(t.get("expr").and_then(Value::as_str).unwrap_or("")))
-                .eq(LIMIT_TARGETS.iter().map(|e| e.to_string()))
-            && x.get("transformations") == Some(&transforms));
-        if !ok {
-            finding(
-                out,
-                path,
-                "G8",
-                format!(
-                    "one table panel {LIMITS_TITLE:?} with exactly the targets {LIMIT_TARGETS:?} and the transformations {transforms}"
-                ),
-            );
-        }
-    }
-    let mut lists = None;
-    if let Some((path, d)) = board(EVENTS_UID) {
-        let mut got = Vec::new();
-        for title in EVENT_PANELS {
-            let found: Vec<&Value> = panels(d)
-                .into_iter()
-                .filter(|x| x.get("title").and_then(Value::as_str) == Some(*title))
-                .collect();
-            let list = match found[..] {
-                [x] if ds_uid(x) == Some(LOGS_UID) => match &targets(x)[..] {
-                    [t] => kind_list(t.get("expr").and_then(Value::as_str).unwrap_or("")),
-                    _ => None,
-                },
-                _ => None,
-            };
-            match list {
-                Some(l) => got.push(l),
-                None => finding(
-                    out,
-                    path,
-                    "G8",
-                    format!(
-                        "one {LOGS_UID} panel {title:?} with one query {}<kinds>{}",
-                        EVENT_QUERY.0, EVENT_QUERY.1
-                    ),
-                ),
-            }
-        }
-        if got.len() == EVENT_PANELS.len() {
-            lists = Some(got);
-        }
-    }
     let Some((path, exprs)) = board_exprs(SYSTEM_UID) else {
-        return lists;
+        return;
     };
     let want: BTreeSet<String> = crate::rules::SCRAPE_JOBS
         .iter()
@@ -990,7 +859,6 @@ fn g8_boards(
             ),
         );
     }
-    lists
 }
 
 /// An alert's per-venue term with its `venue="<v>"` matchers replaced by
@@ -1016,69 +884,6 @@ fn venue_filtered(term: &str) -> String {
     out
 }
 
-/// The event kinds of a D4 query in `EVENT_QUERY`'s frame; `None` when the
-/// frame differs.
-fn kind_list(e: &str) -> Option<Vec<String>> {
-    let rest = crate::rules::norm(e);
-    let rest = rest.strip_prefix(EVENT_QUERY.0)?;
-    let (list, tail) = rest.split_once(')')?;
-    let tail = format!("){tail}");
-    (tail == EVENT_QUERY.1).then(|| list.split(',').map(|k| k.trim().to_string()).collect())
-}
-
-/// The names of `Event::name`: the `"<name>"` after `=>` in each arm of
-/// `pub fn name(&self)` of `impl Event` (not `impl Input`, whose names
-/// are inputs).
-fn event_names(text: &str) -> Option<Vec<String>> {
-    let body = &text[text.find("\nimpl Event {")?..];
-    let body = &body[body.find("pub fn name(&self)")?..];
-    let body = &body[..body.find("\n    }\n")?];
-    let names = body
-        .lines()
-        .filter_map(|l| l.split_once("=> \"")?.1.split_once('"'))
-        .map(|(name, _)| name.to_string())
-        .collect();
-    Some(names)
-}
-
-/// The G10 partition: every event kind is in exactly one of `lists` (D4's
-/// two panels and `LEFT_OUT`), and every listed name is an event kind.
-fn kind_partition(events: &[String], lists: &[Vec<String>]) -> Vec<String> {
-    let listed: Vec<&String> = lists.iter().flatten().collect();
-    let mut out = Vec::new();
-    for e in events {
-        let n = listed.iter().filter(|k| **k == e).count();
-        if n != 1 {
-            out.push(format!(
-                "{e} is in {n} of D4's two event lists and the left-out list (exactly one)"
-            ));
-        }
-    }
-    for k in listed {
-        if !events.contains(k) {
-            out.push(format!("{k} is no event kind of Event::name"));
-        }
-    }
-    out
-}
-
-fn g10_event_kinds(t: &Tree, panel_lists: &[Vec<String>], out: &mut Vec<Finding>) {
-    let Some(events) = t.files.get(EVENT_RS).and_then(|s| event_names(s)) else {
-        finding(
-            out,
-            EVENT_RS,
-            "G10",
-            "no `pub fn name(&self)` in `impl Event` to read the event kinds from",
-        );
-        return;
-    };
-    let mut lists = panel_lists.to_vec();
-    lists.push(LEFT_OUT.iter().map(|s| s.to_string()).collect());
-    for text in kind_partition(&events, &lists) {
-        finding(out, &format!("{DASHBOARDS}d4-events.json"), "G10", text);
-    }
-}
-
 /// N of a target whose whole expression is `topk(N, …)` or `bottomk(N, …)`.
 fn bounded(e: &str) -> Option<u64> {
     let f = expr::outer_call(e)?;
@@ -1089,9 +894,8 @@ fn bounded(e: &str) -> Option<u64> {
     args.split_once(',')?.0.trim().parse().ok()
 }
 
-/// G11 for one target of D2 or D5. `chosen`: D5, whose time series filter
-/// the chosen symbols; D2 aggregates the symbol away.
-fn scale_findings(panel: &Value, t: &Value, chosen: bool, cat: &Catalogue) -> Vec<String> {
+/// G11 for one target.
+fn scale_findings(panel: &Value, t: &Value, cat: &Catalogue) -> Vec<String> {
     let e = t.get("expr").and_then(Value::as_str).unwrap_or("");
     if let Some(n) = bounded(e) {
         let ok = (1..=TOP_MAX).contains(&n)
@@ -1111,42 +915,26 @@ fn scale_findings(panel: &Value, t: &Value, chosen: bool, cat: &Catalogue) -> Ve
     expr::keeping(e, SYMBOL)
         .into_iter()
         .filter(|(name, _)| per_symbol(name))
-        .filter(|(_, m)| {
-            !chosen
-                || !m.iter().any(|(l, op, v)| {
-                    (l.as_str(), op.as_str(), v.as_str()) == SYMBOL_FILTER
-                })
-        })
         .map(|(name, _)| {
-            if chosen {
-                format!(
-                    "{name} draws every symbol: filter {}{}\"{}\" or make a {BOUNDED:?} table",
-                    SYMBOL_FILTER.0, SYMBOL_FILTER.1, SYMBOL_FILTER.2
-                )
-            } else {
-                format!(
-                    "{name} keeps the {SYMBOL} label: aggregate it away (by without {SYMBOL}) or make a {BOUNDED:?} table"
-                )
-            }
+            format!(
+                "{name} keeps the {SYMBOL} label: aggregate it away (by without {SYMBOL}) or make a {BOUNDED:?} table"
+            )
         })
         .collect()
 }
 
 fn g11_scale(boards: &[(&str, &Value)], cat: &Catalogue, out: &mut Vec<Finding>) {
     for &(path, d) in boards {
-        let uid = d.get("uid").and_then(Value::as_str).unwrap_or("");
-        let chosen = match uid {
-            HEALTH_UID | PIPELINE_UID => false,
-            MARKET_UID => true,
-            _ => continue,
-        };
+        if d.get("uid").and_then(Value::as_str) != Some(CRYPTO_UID) {
+            continue;
+        }
         for p in panels(d) {
             let title = p.get("title").and_then(Value::as_str).unwrap_or("");
             for t in targets(p)
                 .into_iter()
                 .filter(|t| ds_uid(t) == Some(METRICS_UID))
             {
-                for f in scale_findings(p, t, chosen, cat) {
+                for f in scale_findings(p, t, cat) {
                     finding(out, path, "G11", format!("{title}: {f}"));
                 }
             }
@@ -1160,22 +948,12 @@ fn g11_scale(boards: &[(&str, &Value)], cat: &Catalogue, out: &mut Vec<Finding>)
                         .is_some_and(|(_, l)| l == SYMBOL)
             })
             .collect();
-        if !chosen && !symbol_vars.is_empty() {
+        if !symbol_vars.is_empty() {
             finding(
                 out,
                 path,
                 "G11",
-                format!("{uid} must have no variable over the symbols (found {})", symbol_vars.len()),
-            );
-        }
-        let ok = matches!(symbol_vars[..], [v] if v.get("name").and_then(Value::as_str) == Some(SYMBOL)
-            && v.get("includeAll").and_then(Value::as_bool) == Some(false));
-        if chosen && !ok {
-            finding(
-                out,
-                path,
-                "G11",
-                format!("{MARKET_UID} has one variable {SYMBOL} over the symbols, with includeAll false"),
+                format!("no variable over the symbols (found {})", symbol_vars.len()),
             );
         }
     }
@@ -1484,14 +1262,15 @@ fn the_dashboard_provider_reads_the_installed_dashboards() {
     // A dashboard installed outside the provider's path.
     plant(
         "deploy/observability/install.toml",
-        "dst = \"/etc/hl-oms-obs/grafana/dashboards/d3-system.json\"",
+        "dst = \"/etc/hl-oms-obs/grafana/dashboards/system.json\"",
         "dst = \"/etc/hl-oms-obs/grafana/other/d3-system.json\"",
         &["U14", "G5"],
     );
 }
 
-const D2: &str = "deploy/observability/grafana/dashboards/d2-market-data.json";
-const D3: &str = "deploy/observability/grafana/dashboards/d3-system.json";
+const CRYPTO: &str = "deploy/observability/grafana/dashboards/crypto.json";
+const QUALITY: &str = "deploy/observability/grafana/dashboards/quality.json";
+const SYSTEM: &str = "deploy/observability/grafana/dashboards/system.json";
 
 fn panel_mut<'a>(v: &'a mut Value, title: &str) -> &'a mut Value {
     v["panels"]
@@ -1568,22 +1347,22 @@ fn a_dashboard_panel_with_an_unknown_datasource_fails() {
         }),
     ];
     for f in cases {
-        plant_json(D2, f, &["G6"]);
+        plant_json(CRYPTO, f, &["G6"]);
     }
     // The text panel holds no query.
     plant_json(
-        D3,
+        SYSTEM,
         |v| panel_mut(v, TEXT_TITLE)["datasource"] = json!({"type": "prometheus", "uid": "vm"}),
         &["G6"],
     );
     plant_json(
-        D3,
+        SYSTEM,
         |v| panel_mut(v, TEXT_TITLE)["targets"] = json!([{"refId": "A", "expr": "up"}]),
         &["G6"],
     );
     // A row holds no query either.
     plant_json(
-        D2,
+        CRYPTO,
         |v| {
             v["panels"].as_array_mut().unwrap().push(json!({
                 "type": "row", "title": "행", "collapsed": false, "panels": [],
@@ -1593,19 +1372,19 @@ fn a_dashboard_panel_with_an_unknown_datasource_fails() {
         &["G6"],
     );
     // Two dashboards with one uid: Grafana loads one of them.
-    plant_json(D2, |v| v["uid"] = json!("d3-system"), &["G6", "G8"]);
+    plant_json(CRYPTO, |v| v["uid"] = json!("system"), &["G6", "G8"]);
     // A third dashboard, installed, without a uid: Grafana would invent one.
     let mut t = Tree::real();
-    let mut d4: Value = serde_json::from_str(&t.files[D2]).unwrap();
-    d4.as_object_mut().unwrap().remove("uid");
-    d4["title"] = json!("D4");
+    let mut extra: Value = serde_json::from_str(&t.files[CRYPTO]).unwrap();
+    extra.as_object_mut().unwrap().remove("uid");
+    extra["title"] = json!("extra");
     t.set(
-        "deploy/observability/grafana/dashboards/d4.json",
-        &serde_json::to_string_pretty(&d4).unwrap(),
+        "deploy/observability/grafana/dashboards/extra.json",
+        &serde_json::to_string_pretty(&extra).unwrap(),
     );
     let install = "deploy/observability/install.toml";
     let entries = format!(
-        "{}\n[[file]]\nsrc = \"grafana/dashboards/d4.json\"\ndst = \"/etc/hl-oms-obs/grafana/dashboards/d4.json\"\nmode = \"0644\"\n",
+        "{}\n[[file]]\nsrc = \"grafana/dashboards/extra.json\"\ndst = \"/etc/hl-oms-obs/grafana/dashboards/extra.json\"\nmode = \"0644\"\n",
         t.files[install]
     );
     t.set(install, &entries);
@@ -1658,13 +1437,13 @@ fn the_system_dashboard_has_the_failed_jobs_text_panel() {
         }),
     ];
     for f in cases {
-        plant_json(D3, f, &["G6"]);
+        plant_json(SYSTEM, f, &["G6"]);
     }
     // Another dashboard may have text panels.
     let mut t = Tree::real();
     let mut panel = serde_json::Value::Null;
-    edit(&mut t, D3, |v| panel = panel_mut(v, TEXT_TITLE).clone());
-    edit(&mut t, D2, |v| {
+    edit(&mut t, SYSTEM, |v| panel = panel_mut(v, TEXT_TITLE).clone());
+    edit(&mut t, CRYPTO, |v| {
         v["panels"].as_array_mut().unwrap().push(panel)
     });
     assert_rules(&crate::check(&t), &[]);
@@ -1676,7 +1455,7 @@ fn the_daily_check_names_the_export() {
     // has no metric and no alert: the daily command is its only signal.
     assert!(FAILED_JOBS_COMMAND.contains(" 'oms-export*'"));
     plant_json(
-        D3,
+        SYSTEM,
         |v| {
             let c = panel_mut(v, TEXT_TITLE)["options"]["content"]
                 .as_str()
@@ -1720,16 +1499,8 @@ fn a_dashboard_with_an_unknown_metric_fails() {
         Box::new(|v| var_mut(v, "venue")["query"] = json!("label_values(nosuch, venue)")),
     ];
     for f in cases {
-        plant_json(D2, f, &["G7"]);
+        plant_json(CRYPTO, f, &["G7"]);
     }
-    plant_json(
-        D5,
-        query(
-            "symbol",
-            "label_values(md_spread_bp{venu=~\"$venue\"}, symbol)",
-        ),
-        &["G7"],
-    );
     // vmalert's ALERTS left out of the catalogue: the open-alert panels
     // read a name nobody writes (and a label no entry has).
     let mut t = Tree::real();
@@ -1747,7 +1518,7 @@ fn a_dashboard_with_an_unknown_metric_fails() {
     );
     // A VictoriaLogs panel's LogsQL is not read as MetricsQL.
     let mut t = Tree::real();
-    edit(&mut t, D2, |v| {
+    edit(&mut t, CRYPTO, |v| {
         let p = panel_mut(v, QUEUE);
         p["datasource"] = json!({"type": "victoriametrics-logs-datasource", "uid": "vl"});
         p["targets"] = json!([{
@@ -1760,15 +1531,17 @@ fn a_dashboard_with_an_unknown_metric_fails() {
 }
 
 #[test]
-fn the_market_data_and_system_dashboards_exist() {
-    let mut t = Tree::real();
-    t.remove(D2);
-    assert_rules(&crate::check(&t), &["U14", "G8"]);
-    plant_json(D3, |v| v["uid"] = json!("d3"), &["G8"]);
-    plant_json(D2, |v| v["title"] = json!("D2 시세"), &["G8"]);
+fn the_boards_exist_and_show_what_the_alerts_read() {
+    for board in [QUALITY, CRYPTO, SYSTEM] {
+        let mut t = Tree::real();
+        t.remove(board);
+        assert_rules(&crate::check(&t), &["U14", "G8"]);
+    }
+    plant_json(SYSTEM, |v| v["uid"] = json!("d3"), &["G8"]);
+    plant_json(CRYPTO, |v| v["title"] = json!("시세"), &["G8"]);
     // The audit panel shows the alert's own value, not `increase`.
     plant_json(
-        D3,
+        SYSTEM,
         |v| {
             panel_mut(v, AUDIT_PANEL)["targets"][0]["expr"] =
                 json!("max by (venue) (increase(lake_audit_fail_total[26h]))")
@@ -1800,7 +1573,7 @@ fn the_market_data_and_system_dashboards_exist() {
             "count by (venue, market, channel) (md_last_msg_age_s{venue=~\"$venue\", channel=~\"orderbook.*\"} > 60) / count by (venue, market, channel) (md_last_msg_age_s{venue=~\"$venue\", channel=~\"orderbook.*\"}) or 0 * count by (venue, market, channel) (md_last_msg_age_s{venue=~\"$venue\"})",
         ),
     ] {
-        plant_json(D2, f, &["G8"]);
+        plant_json(CRYPTO, f, &["G8"]);
     }
     // `MdTopicsStale` changed without its panel.
     plant(
@@ -1829,7 +1602,7 @@ fn the_market_data_and_system_dashboards_exist() {
             "sum by (venue, market) (increase(md_reconnects_total{venue=~\"$venue\"}[5m]))",
         ),
     ] {
-        plant_json(D2, f, &["G8"]);
+        plant_json(CRYPTO, f, &["G8"]);
     }
     // `MdReconnectsHigh` and `MdGapsHigh` changed without their panels.
     for (from, to) in [
@@ -1856,7 +1629,7 @@ fn the_market_data_and_system_dashboards_exist() {
         "topk(20, max by (venue, market, symbol, channel) (md_last_msg_age_s{venue=~\"$venue\"}))",
         "topk(20, max by (venue, market, symbol, channel) (md_last_msg_age_s{venue=~\"$venue\", channel=~\"publicTrade\"}))",
     ] {
-        plant_json(D2, move |v| panel_mut(v, STALEST)["targets"][0]["expr"] = json!(e), &["G8"]);
+        plant_json(CRYPTO, move |v| panel_mut(v, STALEST)["targets"][0]["expr"] = json!(e), &["G8"]);
     }
     // `MdTopicsStale`'s channels changed without the table (and the ratio
     // panel).
@@ -1899,7 +1672,7 @@ fn the_market_data_and_system_dashboards_exist() {
             "{job=\"alertmanager\"} / 104857600 or process_resident_memory_bytes{job=\"grafana\"} / 536870912",
         ),
     ] {
-        plant_json(D3, f, &["G8"]);
+        plant_json(SYSTEM, f, &["G8"]);
     }
     // The collector's memory over its own cgroup limit (ADR-047), the
     // alert's term without `0.9 *`: gone, over a fixed cap, or the peak.
@@ -1909,7 +1682,7 @@ fn the_market_data_and_system_dashboards_exist() {
         Some("md_collector_memory_peak_bytes / md_collector_memory_max_bytes"),
     ] {
         plant_json(
-            D3,
+            SYSTEM,
             move |v| {
                 let t = panel_mut(v, MEMORY_PANEL)["targets"].as_array_mut().unwrap();
                 assert_eq!(t.len(), 2);
@@ -1925,178 +1698,101 @@ fn the_market_data_and_system_dashboards_exist() {
     }
 }
 
-const D1: &str = "deploy/observability/grafana/dashboards/d1-trading.json";
-const D4: &str = "deploy/observability/grafana/dashboards/d4-events.json";
-
-#[test]
-fn the_trading_and_event_dashboards_exist() {
-    for (path, rules) in [(D1, &["U14", "G8"][..]), (D4, &["U14", "G8"][..])] {
-        let mut t = Tree::real();
-        t.remove(path);
-        assert_rules(&crate::check(&t), rules);
-    }
-    plant_json(D1, |v| v["uid"] = json!("d1"), &["G8"]);
-    plant_json(D4, |v| v["title"] = json!("D4 사건"), &["G8"]);
-    // The open alerts are vmalert's ALERTS (G4 allows vm and vl only).
-    let t = Tree::real();
-    let d1: Value = serde_json::from_str(&t.files[D1]).unwrap();
-    let alerts = d1["panels"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|p| p["title"] == "열린 알림")
-        .unwrap();
-    assert_eq!(alerts["targets"][0]["expr"], "ALERTS{alertstate=\"firing\"}");
-    assert_eq!(alerts["datasource"]["uid"], "vm");
-}
-
-#[test]
-fn the_trading_dashboard_shows_limits_and_distances() {
-    let limits = |f: fn(&mut Value)| -> Edit {
-        Box::new(move |v| f(panel_mut(v, LIMITS_TITLE)))
-    };
-    let cases: Vec<Edit> = vec![
-        // A target dropped: the limits without the distance, or the reverse.
-        limits(|p| {
-            p["targets"].as_array_mut().unwrap().pop();
-        }),
-        limits(|p| {
-            p["targets"].as_array_mut().unwrap().remove(0);
-        }),
-        // Another series, a filter that hides a kind, a third target.
-        limits(|p| p["targets"][1]["expr"] = json!("oms_limit_distance{venue=~\"$venue\", kind=\"daily_loss\"}")),
-        limits(|p| p["targets"][0]["expr"] = json!("oms_position_qty{venue=~\"$venue\"}")),
-        limits(|p| {
-            let t = p["targets"][0].clone();
-            p["targets"].as_array_mut().unwrap().push(t);
-        }),
-        // Not a table, or the panel gone.
-        limits(|p| p["type"] = json!("timeseries")),
-        limits(|p| p["title"] = json!("한도")),
-        // The rows not joined: merge alone keys on `__name__`, which differs
-        // between the two targets, so a limit and its distance stay on two
-        // rows; no merge at all; the name kept.
-        limits(|p| p["transformations"] = json!([{"id": "merge", "options": {}}])),
-        limits(|p| p["transformations"] = json!([])),
-        limits(|p| {
-            p.as_object_mut().unwrap().remove("transformations");
-        }),
-        limits(|p| p["transformations"][0]["options"]["exclude"]["names"] = json!(["Time"])),
-    ];
-    for f in cases {
-        plant_json(D1, f, &["G8"]);
-    }
-    // A name the projector does not push is G7 as anywhere else.
-    plant_json(
-        D1,
-        |v| panel_mut(v, "포지션")["targets"][0]["expr"] = json!("oms_position_value{venue=~\"$venue\"}"),
-        &["G7"],
-    );
-}
-
-#[test]
-fn the_event_dashboard_names_only_journal_event_kinds() {
-    let order = |f: fn(&mut Value)| -> Edit { Box::new(move |v| f(panel_mut(v, EVENT_PANELS[0]))) };
-    let expr = |p: &mut Value, from: &str, to: &str| {
-        let e = p["targets"][0]["expr"].as_str().unwrap().to_string();
-        assert_eq!(e.matches(from).count(), 1, "{from}");
-        p["targets"][0]["expr"] = json!(e.replacen(from, to, 1));
-    };
-    // A misspelt kind: order_accepted is in no list, order_acepted is no
-    // event kind.
-    let mut t = Tree::real();
-    edit(&mut t, D4, |v| {
-        expr(panel_mut(v, EVENT_PANELS[0]), "kind:in(order_accepted,", "kind:in(order_acepted,")
-    });
-    let f = crate::check(&t);
-    assert_rules(&f, &["G10"]);
-    assert_eq!(f.len(), 2, "{f:?}");
-    // A kind in both panels.
-    let mut t = Tree::real();
-    edit(&mut t, D4, |v| {
-        expr(panel_mut(v, EVENT_PANELS[1]), "kind:in(config_activated,", "kind:in(fill_parked, config_activated,")
-    });
-    let f = crate::check(&t);
-    assert_rules(&f, &["G10"]);
-    assert!(f.len() == 1 && f[0].text.contains("fill_parked is in 2"), "{f:?}");
-    // A new event kind with no place.
-    let mut t = Tree::real();
-    t.replace(
-        EVENT_RS,
-        "            Event::MonitorChanged { .. } => \"monitor_changed\",\n",
-        "            Event::MonitorChanged { .. } => \"monitor_changed\",\n            Event::MarginCalled { .. } => \"margin_called\",\n",
-    );
-    let f = crate::check(&t);
-    assert_rules(&f, &["G10"]);
-    assert!(f.len() == 1 && f[0].text.contains("margin_called is in 0"), "{f:?}");
-    // The names of `impl Input` are not event kinds; nor is Event::name
-    // found under another name.
-    let mut t = Tree::real();
-    t.replace(EVENT_RS, "impl Event {", "impl Evnt {");
-    assert_rules(&crate::check(&t), &["G10"]);
-    let events = event_names(&Tree::real().files[EVENT_RS]).unwrap();
-    assert_eq!(events.len(), 51);
-    assert!(!events.iter().any(|e| e == "boot"));
-    let mut d4: Value = serde_json::from_str(&Tree::real().files[D4]).unwrap();
-    let panel_lists: Vec<Vec<String>> = EVENT_PANELS
-        .iter()
-        .map(|title| {
-            let e = panel_mut(&mut d4, title)["targets"][0]["expr"].as_str().unwrap().to_string();
-            kind_list(&e).unwrap()
-        })
-        .collect();
-    assert_eq!(panel_lists.iter().map(Vec::len).collect::<Vec<_>>(), [19, 23]);
-    let lists = |left: &[&str]| -> Vec<Vec<String>> {
-        let mut l = panel_lists.clone();
-        l.push(left.iter().map(|s| s.to_string()).collect());
-        l
-    };
-    assert!(kind_partition(&events, &lists(LEFT_OUT)).is_empty());
-    let mut boot = LEFT_OUT.to_vec();
-    boot.push("boot");
-    let f = kind_partition(&events, &lists(&boot));
-    assert!(f.len() == 1 && f[0].starts_with("boot is no event kind"), "{f:?}");
-    let f = kind_partition(&events, &lists(&LEFT_OUT[1..]));
-    assert!(f.len() == 1 && f[0].starts_with("watcher_heartbeat is in 0"), "{f:?}");
-    // The frame of a query: another stream, no venue filter, fewer fields,
-    // a smaller limit, the panel on VictoriaMetrics.
-    for (from, to) in [
-        ("_stream:{service=\"oms\"}", "_stream:{service=\"oms-projector\"}"),
-        (" venue:=\"$venue\"", ""),
-        (" order_id, wire_id,", " order_id,"),
-        ("limit 1000", "limit 10"),
-    ] {
-        let mut t = Tree::real();
-        edit(&mut t, D4, |v| expr(panel_mut(v, EVENT_PANELS[1]), from, to));
-        assert_rules(&crate::check(&t), &["G8"]);
-    }
-    plant_json(D4, order(|p| p["title"] = json!("주문")), &["G8"]);
-    // On VictoriaMetrics the LogsQL is also read as MetricsQL (G7).
-    plant_json(
-        D4,
-        order(|p| {
-            p["datasource"] = json!({"type": "prometheus", "uid": "vm"});
-            p["targets"][0]["datasource"] = json!({"type": "prometheus", "uid": "vm"});
-        }),
-        &["G7", "G8"],
-    );
-}
-
-const D5: &str = "deploy/observability/grafana/dashboards/d5-market-data.json";
 const STALEST: &str = "호가가 가장 오래 안 들어온 종목 20개";
 const LAG_TOP: &str = "가장 늦게 도착하는 종목 20개";
-const SPREAD_TOP: &str = "매수·매도 가격 차이가 큰 종목 20개";
-const THIN_QUOTE: &str = "주문이 얇은 종목 20개 (USDT 환산)";
-const SPREAD: &str = "고른 종목의 매수·매도 가격 차이";
-const DEPTH_10: &str = "고른 종목 주문 쌓인 양: 가까운 10개 가격대";
+
+/// The targets of quant-data-platform's design documents, in percent.
+const SLO: &[(&str, &[(&str, &str)])] = &[
+    (
+        "crypto",
+        &[
+            ("completeness", "99"),
+            ("uniqueness", "100"),
+            ("validity", "99.9"),
+            ("accuracy", "100"),
+            ("timeliness", "99"),
+        ],
+    ),
+    (
+        "macro",
+        &[
+            ("completeness", "99"),
+            ("uniqueness", "100"),
+            ("validity", "99"),
+            ("accuracy", "100"),
+            ("timeliness", "99"),
+        ],
+    ),
+];
 
 #[test]
-fn the_collection_dashboard_does_not_grow_with_the_symbols() {
+fn the_quality_board_uses_one_target_everywhere_and_is_the_first_screen() {
+    let t = Tree::real();
+    let board: Value = serde_json::from_str(&t.files[QUALITY]).unwrap();
+    let all = panels(&board);
+    let exprs = |p: &Value| -> Vec<String> {
+        targets(p)
+            .iter()
+            .map(|t| t["expr"].as_str().unwrap().to_string())
+            .collect()
+    };
+    for (pipeline, slis) in SLO {
+        for (sli, percent) in *slis {
+            // Rounded: 99.9 / 100 is not 0.999 in binary.
+            let ratio = (percent.parse::<f64>().unwrap() * 10.0).round() / 1000.0;
+            let series = format!("data_sli_ratio{{pipeline=\"{pipeline}\",sli=\"{sli}\"}}");
+            let tile = all
+                .iter()
+                .find(|p| {
+                    panel_type(p) == "stat"
+                        && targets(p).len() == 2
+                        && exprs(p)[0].contains(&series)
+                })
+                .unwrap_or_else(|| panic!("no tile for {series}"));
+            let title = tile["title"].as_str().unwrap();
+            assert!(title.ends_with(&format!(" ≥ {percent}%")), "{series}: {title}");
+            let step = &tile["fieldConfig"]["defaults"]["thresholds"]["steps"][1]["value"];
+            assert_eq!(step.as_f64(), Some(ratio), "{series}");
+            // The count and the history compare the same series with the same target.
+            for op in [">=", "<"] {
+                let n = all
+                    .iter()
+                    .flat_map(|p| exprs(p))
+                    .flat_map(|e| e.split(" or ").map(str::to_string).collect::<Vec<_>>())
+                    .filter(|e| {
+                        e.contains(&series)
+                            && e.split_once(&format!(" {op} bool "))
+                                .is_some_and(|(_, v)| v.trim_end_matches(')') == ratio.to_string())
+                    })
+                    .count();
+                assert_eq!(n, 1, "{series} {op} {ratio}");
+            }
+        }
+    }
+    // Every mean needs a new value: old samples alone stay healthy for 28 days.
+    for e in all.iter().flat_map(|p| exprs(p)) {
+        for part in e.split(" or ").filter(|x| x.contains("avg_over_time")) {
+            assert!(part.contains(" and last_over_time("), "{part}");
+        }
+    }
+    // The first screen is the installed file.
+    let home = t.files[INI]
+        .lines()
+        .find_map(|l| l.strip_prefix("default_home_dashboard_path = "))
+        .unwrap();
+    let map = &t.files["deploy/observability/install.toml"];
+    assert!(map.contains(&format!(
+        "src = \"grafana/dashboards/quality.json\"\ndst = \"{home}\""
+    )));
+}
+
+#[test]
+fn the_crypto_board_does_not_grow_with_the_symbols() {
     let set = |title: &'static str, e: &'static str| -> Edit {
         Box::new(move |v| panel_mut(v, title)["targets"][0]["expr"] = json!(e))
     };
     let cases: Vec<Edit> = vec![
-        // The symbol variable put back into D2.
+        // The symbol variable put back into the board.
         Box::new(|v| {
             v["templating"]["list"].as_array_mut().unwrap().push(json!({
                 "name": "symbol", "label": "종목", "type": "query",
@@ -2114,7 +1810,7 @@ fn the_collection_dashboard_does_not_grow_with_the_symbols() {
                 "multi": true, "includeAll": true
             }))
         }),
-        // A per-symbol panel put back into D2: one line per symbol.
+        // A per-symbol panel put back into the board: one line per symbol.
         Box::new(|v| {
             let mut p = panel_mut(v, QUEUE).clone();
             p["id"] = json!(99);
@@ -2145,7 +1841,7 @@ fn the_collection_dashboard_does_not_grow_with_the_symbols() {
         Box::new(|v| panel_mut(v, LAG_TOP)["targets"][0]["range"] = json!(true)),
     ];
     for f in cases {
-        plant_json(D2, f, &["G11"]);
+        plant_json(CRYPTO, f, &["G11"]);
     }
     // An aggregation without the symbol in either form passes.
     for e in [
@@ -2153,79 +1849,20 @@ fn the_collection_dashboard_does_not_grow_with_the_symbols() {
         "sum without (symbol) (md_gaps_total{venue=~\"$venue\"})",
     ] {
         let mut t = Tree::real();
-        edit(&mut t, D2, |v| panel_mut(v, QUEUE)["targets"][0]["expr"] = json!(e));
+        edit(&mut t, CRYPTO, |v| panel_mut(v, QUEUE)["targets"][0]["expr"] = json!(e));
         assert_rules(&crate::check(&t), &[]);
     }
 }
 
-#[test]
-fn the_market_data_dashboard_draws_only_chosen_symbols() {
-    let cases: Vec<Edit> = vec![
-        // "All" would draw every symbol in every time series.
-        Box::new(|v| var_mut(v, "symbol")["includeAll"] = json!(true)),
-        Box::new(|v| {
-            var_mut(v, "symbol")
-                .as_object_mut()
-                .unwrap()
-                .remove("includeAll");
-        }),
-        Box::new(|v| {
-            v["templating"]["list"]
-                .as_array_mut()
-                .unwrap()
-                .retain(|x| x["name"] != "symbol");
-        }),
-        // A time series without the symbol filter, or with another one.
-        Box::new(|v| {
-            panel_mut(v, SPREAD)["targets"][0]["expr"] =
-                json!("md_spread_bp{venue=~\"$venue\", market=~\"$market\"}")
-        }),
-        Box::new(|v| {
-            panel_mut(v, DEPTH_10)["targets"][1]["expr"] = json!(
-                "md_depth_qty{venue=~\"$venue\", market=~\"$market\", symbol=~\".*\", levels=\"10\", side=\"ask\"}"
-            )
-        }),
-        // A table over all symbols that is not bounded.
-        Box::new(|v| panel_mut(v, SPREAD_TOP)["targets"][0]["instant"] = json!(false)),
-        Box::new(|v| panel_mut(v, SPREAD_TOP)["targets"][0]["range"] = json!(true)),
-        Box::new(|v| panel_mut(v, THIN_QUOTE)["type"] = json!("timeseries")),
-    ];
-    for f in cases {
-        plant_json(D5, f, &["G11"]);
-    }
-}
-
-#[test]
-fn the_market_data_dashboard_exists() {
-    let mut t = Tree::real();
-    t.remove(D5);
-    assert_rules(&crate::check(&t), &["U14", "G8"]);
-    plant_json(D5, |v| v["uid"] = json!("d5"), &["G8"]);
-    plant_json(D5, |v| v["title"] = json!("D5 시세"), &["G8"]);
-    // G6 and G7 read D5 as every dashboard.
-    plant_json(D5, |v| panel_mut(v, SPREAD)["datasource"]["uid"] = json!("x"), &["G6"]);
-    plant_json(
-        D5,
-        |v| panel_mut(v, SPREAD)["targets"][0]["expr"] = json!("md_spread{venue=~\"$venue\", symbol=~\"$symbol\"}"),
-        &["G7"],
-    );
-    plant_json(
-        D5,
-        |v| var_mut(v, "market")["query"]["query"] = json!("label_values(md_spread_bp{venue=~\"$venue\"}, side)"),
-        &["G7"],
-    );
-}
-
-const D6: &str = "deploy/observability/grafana/dashboards/d6-pipeline.json";
 const NOT_AUDITED: &str = "아직 검증 안 된 파일 수";
 const JOBS_TABLE: &str = "일일 작업마다 마지막 결과";
 
 #[test]
-fn the_pipeline_dashboard_leaves_the_macro_job_to_its_own_board() {
-    // D6 answers for the four jobs of the coin lake; `macro` is on D8.
+fn the_crypto_board_leaves_the_macro_job_to_its_own_board() {
+    // This board answers for the four jobs of the coin lake.
     let mut t = Tree::real();
     let mut selectors = Vec::new();
-    edit(&mut t, D6, |v| {
+    edit(&mut t, CRYPTO, |v| {
         let text = v.to_string();
         for (at, _) in text.match_indices("daily_job_") {
             let name_end = text[at..]
@@ -2238,17 +1875,17 @@ fn the_pipeline_dashboard_leaves_the_macro_job_to_its_own_board() {
     });
     assert!(!selectors.is_empty());
     for labels in selectors {
-        assert!(labels.contains("job!=\"macro\""), "{labels}");
+        // The DAG's history names one coin job in each selector.
+        let coin = ["job=\"md-", "job=\"crypto-lake-audit"];
+        assert!(
+            labels.contains("job!=\"macro\"") || coin.iter().any(|j| labels.contains(j)),
+            "{labels}"
+        );
     }
 }
 
 #[test]
-fn the_pipeline_dashboard_exists_and_follows_the_not_audited_alert() {
-    let mut t = Tree::real();
-    t.remove(D6);
-    assert_rules(&crate::check(&t), &["U14", "G8"]);
-    plant_json(D6, |v| v["uid"] = json!("d6"), &["G8"]);
-    plant_json(D6, |v| v["title"] = json!("D6 파이프라인"), &["G8"]);
+fn the_crypto_board_follows_the_not_audited_alert() {
     // The not-audited panel shows `LakeNotAudited`'s value with the venue
     // filter: not the raw gauge (it drops out between audits), not another
     // window.
@@ -2258,7 +1895,7 @@ fn the_pipeline_dashboard_exists_and_follows_the_not_audited_alert() {
         "max by (venue) (last_over_time(lake_audit_not_audited_files[3d]))",
     ] {
         plant_json(
-            D6,
+            CRYPTO,
             move |v| panel_mut(v, NOT_AUDITED)["targets"][0]["expr"] = json!(e),
             &["G8"],
         );
@@ -2270,14 +1907,14 @@ fn the_pipeline_dashboard_exists_and_follows_the_not_audited_alert() {
         "last_over_time(lake_audit_not_audited_files[2d])) > 0",
         &["G8"],
     );
-    // G6 and G7 read D6 as every dashboard: the job metrics are catalogued.
+    // The job metrics are catalogued.
     plant_json(
-        D6,
+        CRYPTO,
         |v| panel_mut(v, JOBS_TABLE)["datasource"]["uid"] = json!("x"),
         &["G6"],
     );
     plant_json(
-        D6,
+        CRYPTO,
         |v| {
             panel_mut(v, JOBS_TABLE)["targets"][0]["expr"] =
                 json!("max by (job, venue) (last_over_time(daily_job_ok{venue=~\"$venue|\"}[30d]))")
@@ -2304,7 +1941,7 @@ fn the_pipeline_goal_reads_what_the_daily_alert_reads() {
         ),
     ] {
         plant_json(
-            D6,
+            CRYPTO,
             move |v| {
                 let t = &mut panel_mut(v, title)["targets"][0]["expr"];
                 let e = t.as_str().unwrap().replacen(from, to, 1);
@@ -2315,7 +1952,7 @@ fn the_pipeline_goal_reads_what_the_daily_alert_reads() {
     }
     // The panel gone.
     plant_json(
-        D6,
+        CRYPTO,
         |v| {
             v["panels"]
                 .as_array_mut()
@@ -2336,19 +1973,19 @@ fn the_pipeline_content_rows_do_not_grow_with_the_symbols() {
         "topk(50, max by (venue, market, symbol) (last_over_time(lake_l1_trade_px_range_bp{venue=~\"$venue\"}[2d])))",
     ] {
         plant_json(
-            D6,
+            CRYPTO,
             move |v| panel_mut(v, PX_TABLE)["targets"][0]["expr"] = json!(e),
             &["G11"],
         );
     }
     plant_json(
-        D6,
+        CRYPTO,
         |v| panel_mut(v, PX_TABLE)["targets"][1]["range"] = json!(true),
         &["G11"],
     );
     // A variable over the symbols.
     plant_json(
-        D6,
+        CRYPTO,
         |v| {
             v["templating"]["list"].as_array_mut().unwrap().push(json!({
                 "name": "symbol", "label": "종목", "type": "query",
@@ -2362,7 +1999,7 @@ fn the_pipeline_content_rows_do_not_grow_with_the_symbols() {
     );
     // Aggregated over the symbols: no finding.
     plant_json(
-        D6,
+        CRYPTO,
         |v| {
             panel_mut(v, PX_TABLE)["targets"][0]["expr"] = json!(
                 "max by (venue, market) (last_over_time(lake_l1_trade_px_range_bp{venue=~\"$venue\"}[2d]))"

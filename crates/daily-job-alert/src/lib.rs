@@ -4,7 +4,7 @@
 //! `daily-job-resolve@.service` (`OnSuccess=`) posts the same labels with
 //! `endsAt` = now, which resolves it. The instance of both is the job unit's
 //! full name (`%n`). Then both push the job's gauges (result, duration,
-//! memory peak and cap, CPU) to the loopback VictoriaMetrics for the D6
+//! memory peak and cap, CPU) to the loopback VictoriaMetrics for the crypto
 //! dashboard.
 //!
 //! Only five jobs are accepted: `md-lake-seal@<venue>.service`,

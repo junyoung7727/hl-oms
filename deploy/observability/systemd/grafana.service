@@ -1,6 +1,6 @@
 # Not installed or enabled by this repository: docs/runbook.md 2.
 [Unit]
-Description=Grafana: dashboards D2 and D3
+Description=Grafana: the observability dashboards
 After=network-online.target victoriametrics.service victorialogs.service
 Wants=network-online.target
 

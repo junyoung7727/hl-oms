@@ -601,3 +601,11 @@ name = "ALERTS"
 labels = ["alertname", "alertstate", "severity", "venue", "alertgroup"]
 component = "vmalert"
 version = "v1.157.0"
+
+# quant-data-platform: `quant_data.crypto sli` pushes one sample per UTC date
+# (labels with venue), its macro rules record one per minute (without).
+[[stack]]
+name = "data_sli_ratio"
+labels = ["pipeline", "venue", "sli"]
+component = "quant-data-platform"
+version = "main"

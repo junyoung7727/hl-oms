@@ -1133,7 +1133,7 @@ fn set_expr(file: &str, name: &str, e: &str, rules: &[&str]) -> Vec<Finding> {
 
 const GAPS: &str = "sum by (venue, market) (increase(md_gaps_total[10m])) > 20";
 /// The alert the expression cases below are put in: one that neither R7
-/// nor G8 pins (G8 pins `MdGapsHigh` to its D2 panel), so each case is its
+/// nor G8 pins (G8 pins `MdGapsHigh` to its panel), so each case is its
 /// own rule's finding only.
 const UNPINNED: &str = "MdRecvLagHigh";
 
@@ -1599,7 +1599,7 @@ fn every_configured_venue_has_a_daily_incomplete_rule() {
     ] {
         set_expr(LAKE, "LakeDailyIncomplete", e, &["R6"]);
     }
-    // The raw gauge: D6's goal no longer reads what the alert reads (G8).
+    // The raw gauge: the crypto board's goal no longer reads what the alert reads (G8).
     set_expr(
         LAKE,
         "LakeDailyIncomplete",

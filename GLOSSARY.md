@@ -424,7 +424,7 @@ The alert `DailyJobFailed` (P2) that a daily job (seal, archiver, audit, export,
 _Avoid_: unit-state metric (the handler's gauges are the daily-job metrics, below), OnFailure hook (that is the unit key, not the alert)
 
 **Daily-job metrics** (일일 작업 지표):
-The gauges `daily_job_*` (last result, last end and success time, duration, memory peak and cap, CPU seconds), labelled `job` (the template name) and `venue`, that the daily-job alert's handler pushes to the loopback VictoriaMetrics after its alert, from `systemctl show` of the job unit that just ended. One sample per run; the D6 dashboard draws them (ADR-045), except those of `macro`, which are on D8 of quant-data-platform.
+The gauges `daily_job_*` (last result, last end and success time, duration, memory peak and cap, CPU seconds), labelled `job` (the template name) and `venue`, that the daily-job alert's handler pushes to the loopback VictoriaMetrics after its alert, from `systemctl show` of the job unit that just ended. One sample per run; the crypto dashboard draws them (ADR-045), except those of `macro`, which are on the macro dashboard of quant-data-platform.
 _Avoid_: job exporter (nothing is scraped; the handler pushes once per run), unit state (only the ended run's values, not the running unit)
 
 **Lake content metrics** (레이크 내용 지표):
@@ -432,8 +432,8 @@ The gauges the archiver pushes with `--vm` for each date it commits: rows per L1
 _Avoid_: audit metrics (`lake_audit_*` come from the qdp auditor and say whether files are intact, not whether a day looks normal), date label
 
 **Daily goal** (하루 목표):
-Yesterday's UTC date is in L1 by 03:00 UTC (12:00 KST) and audited after it. D6's stat "어제 데이터 완료" shows both halves; the alert `LakeDailyIncomplete` (P2, per venue) covers the L1 half from `lake_l1_built_through_ts`, and `LakeAuditStale` and `LakeAuditFailed` the audit half (ADR-046).
-_Avoid_: SLA (no one outside is promised anything), freshness (the per-stage ages on D6 are its parts)
+Yesterday's UTC date is in L1 by 03:00 UTC (12:00 KST) and audited after it. The crypto dashboard's stat "어제 데이터 완료" shows both halves; the alert `LakeDailyIncomplete` (P2, per venue) covers the L1 half from `lake_l1_built_through_ts`, and `LakeAuditStale` and `LakeAuditFailed` the audit half (ADR-046).
+_Avoid_: SLA (no one outside is promised anything), freshness (the per-stage ages on that dashboard are its parts)
 
 **Baseline** (기준선):
 The median of a series over earlier days or hours, drawn beside it to show what a normal value is: 7 days for the L1 rows per table and the bytes per message, 1 day for a symbol's spread. A judgement (판단(모델 아님)), not a rule; only `LakeDailyIncomplete` alerts (ADR-046).
@@ -455,12 +455,8 @@ _Avoid_: venue list (that is the collector's `venues`)
 One of the four groups a hold reason of `Core::holds(None)` belongs to for alerting: latched (P1 at once, also while the OMS is down; a person clears it with a command, except `storage_low`, which clears by itself once space is made), gate (`unmonitored`, on at every start until the watcher's first heartbeat; P1 after 2 min with the OMS up, that is not `OmsDown` in the same 30 s window), passing (clears by itself; P1 after 5 min with the OMS up) and operator (`operator_account`; P3). Rule R12 keeps every reason in exactly one class (ADR-037).
 _Avoid_: hold severity (a class decides the delay and the OMS-up gate as well as the severity)
 
-**Event kind partition** (사건 종류 분할):
-The rule (G10) that every journal event name of `Event::name` is in exactly one of three lists: the order and fill panel of the event timeline D4, its hold, kill and mismatch panel, or the deploy check's left-out list (frequent, periodic or bookkeeping kinds). A new event kind without a place, a kind in two panels and a misspelt kind fail the check (ADR-038).
-_Avoid_: event filter (the lists are a partition, not a choice of what to show)
-
 **Dashboard scale rule** (대시보드 규모 규칙):
-The rule (G11) that the collection-health dashboard D2 does not grow with the number of symbols: no symbol variable, and every selector of a metric with a `symbol` label is inside an aggregation that drops it, or the whole expression is a `topk`/`bottomk` table of at most 20 rows on an instant query. On the market-data dashboard D5 the symbol variable has no "All" and every line is filtered to the chosen symbols (ADR-044).
+The rule (G11) that a dashboard does not grow with the number of symbols: no symbol variable, and every selector of a metric with a `symbol` label is inside an aggregation that drops it, or the whole expression is a `topk`/`bottomk` table of at most 20 rows on an instant query (ADR-044).
 _Avoid_: cardinality limit (the rule is on what a dashboard draws, not on the series stored)
 
 **Install map** (설치 지도):

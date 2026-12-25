@@ -109,7 +109,7 @@ target/install/release/watcher --version         # 정확히 watcher <버전>
 3. 감사용 qdp: `/opt/qdp-crypto`에 quant-data-platform main을 따로 체크아웃하고 그 안에서 `uv sync --frozen`을 한 번 돌린다. KR 파이프라인의 체크아웃을 쓰지 않는다.
 4. `/etc/systemd/system/md-lake-seal@.service`의 `FIRST_HOUR`(이 레이크가 봉인하는 첫 UTC 시간)를 한 번 정하고 뒤로 옮기지 않는다.
 5. 설치본 `/etc/hl-oms-obs/grafana/grafana.ini`의 `http_addr`를 이 PC의 Tailscale 주소(`tailscale ip -4`)로 바꾼다. 저장소의 `192.0.2.1`은 자리 표시이고 그대로면 Grafana가 시작하지 않는다. 다시 설치하면 다시 바꾼다.
-6. VictoriaLogs 플러그인(D4 화면이 쓴다)을 깐다. 고른 판을 적어 둔다:
+6. VictoriaLogs 플러그인(코인 화면과 거시 화면의 로그 표가 쓴다)을 깐다. 고른 판을 적어 둔다:
 
    ```sh
    sudo -u hlobs /opt/grafana/bin/grafana cli --homepath /opt/grafana --pluginsDir /mnt/nvme/observability/grafana/plugins \
@@ -237,8 +237,9 @@ $A resume --note "연습 끝"
 
 ## 5. 매일 보는 것
 
-- **D6 하루 데이터 파이프라인**을 먼저 본다: 어제 데이터 완료, 작업마다 마지막 결과. 실패나 빈 줄이 있으면 11장.
-- **D1 거래**와 `$A status`: 차단 사유, 결과 불명, 불일치가 비었는가. 소스 다이제스트가 배포한 것과 같은가.
+- **데이터 품질**(Grafana 첫 화면)을 먼저 본다: 목표를 지키지 못한 SLI가 있으면 그 파이프라인의 화면을 연다.
+- **코인** 화면: 어제 데이터 완료, DAG, 작업마다 마지막 결과. 실패나 빈 줄이 있으면 11장.
+- `$A status`: 차단 사유, 결과 불명, 불일치가 비었는가. 소스 다이제스트가 배포한 것과 같은가.
 - 거래소 화면의 포지션과 장부가 같은가.
 - 증거금 정책이 있으면 `core.margin`: `reducing`이 null인가, `day_base`와 `age_us`, `venue_settings`와 `account_mode`가 정책과 맞는가, `last_rejection`이 없는가.
 - 매주: 알림마다 울린 횟수와 조치 여부를 보고, 조치가 없던 알림은 문턱값을 고치거나 지운다. `oms-node verify --data-dir <dir>`가 통과하는가. `timedatectl`이 동기화 상태인가(거래소와 2초 넘게 어긋나면 체결 동기화 판정이 틀릴 수 있다).
@@ -809,7 +810,7 @@ sudo -u hllake md-lake verify --venue bybit --lake /mnt/nvme/lake --date <YYYY-M
 
 `unconfirmed=true` 줄은 OMS가 죽은 동안 디스크에서 읽은 기록이다. 같은 `seq`가 표시 없이 다시 오면 그쪽이 맞다.
 
-### 11.7 화면 D7: 어느 작업이 멈췄나
+### 11.7 코인 화면의 DAG: 어느 작업이 멈췄나
 
 작업과 순서는 `crates/lake-dag`에서 만들고, 상태의 기준은 [generated/lake-dag.md](generated/lake-dag.md)에 있다.
 
@@ -821,7 +822,7 @@ sudo -u hllake md-lake verify --venue bybit --lake /mnt/nvme/lake --date <YYYY-M
 | `hour_seal`이 실패 기록 없이 FAIL | 두 시간 넘게 봉인하지 못했다. 봉인 출력의 `waiting_on`을 본다 |
 
 - 날짜 봉인을 손으로 고칠 때는 `md-lake seal-days`에도 `--vm 127.0.0.1:8428`을 준다. 주지 않으면 다음 날짜 봉인까지 앞 결과가 남는다.
-- 설치 순서는 `md-lake`, `md-archiver`, 감사 스크립트, 봉인 단위, 규칙, 화면이다. 옛 `md-lake`는 `--vm`을 무시하므로 봉인 단위부터 바꾸면 D7이 FAIL로 보인다. 설치 뒤 작업이 한 번 돌 때까지 그 상자는 FAIL이다.
+- 설치 순서는 `md-lake`, `md-archiver`, 감사 스크립트, 봉인 단위, 규칙, 화면이다. 옛 `md-lake`는 `--vm`을 무시하므로 봉인 단위부터 바꾸면 DAG가 FAIL로 보인다. 설치 뒤 작업이 한 번 돌 때까지 그 상자는 FAIL이다.
 
 ## 12. PC와 관측 스택
 
@@ -841,7 +842,7 @@ sudo -u hllake md-lake verify --venue bybit --lake /mnt/nvme/lake --date <YYYY-M
 
 - `HostMemoryLow`(P2, 10% 아래): `systemd-cgtop -m -n 1`, `ps -eo pid,rss,cmd --sort=-rss | head`. 일일 작업이 도는 시각인지 11장 표와 맞춘다.
 - `HostSwapHigh`(P3): `grep VmSwap /proc/[0-9]*/status | sort -t: -k3 -n | tail`. `swapoff -a`를 돌리지 않는다. 쓸 수 있는 메모리가 스왑보다 작으면 커널이 프로세스를 끝낸다.
-- 수집기의 `ObsMemoryNearCap`(P3): D3 메모리 선이 오르내리며 머물면 파일 캐시일 수 있다. 계속 오르고 D2의 "받았지만 아직 저장 못 한 데이터"가 차 있으면 디스크가 느린 것이다.
+- 수집기의 `ObsMemoryNearCap`(P3): 시스템 화면의 메모리 선이 오르내리며 머물면 파일 캐시일 수 있다. 계속 오르고 코인 화면의 "받았지만 아직 저장 못 한 데이터"가 차 있으면 디스크가 느린 것이다.
 
 ### 12.2 연구 작업 돌리기
 
@@ -870,7 +871,7 @@ WHERE kind = 'clock_step';
 |---|---|
 | `systemctl status alertmanager tg-relay vmalert-metrics vmalert-logs` | 죽은 것을 살린다. Alertmanager가 다시 시작되면 울리던 `DailyJobFailed`는 사라진다 |
 | `journalctl -u tg-relay` | 경로마다의 상태나 오류. 두 경로가 모두 실패하면 네트워크 문제다 |
-| D3의 `AlertmanagerTelegramFailing`, `ObsComponentDown` | 이 알림들은 문자로 오지 못하고 화면에만 보인다 |
+| 시스템 화면의 `AlertmanagerTelegramFailing`, `ObsComponentDown` | 이 알림들은 문자로 오지 못하고 화면에만 보인다 |
 | `systemctl list-units --failed 'daily-job-*'` | 일일 작업 알림의 처리기 실패. 이유는 `journalctl -u 'daily-job-alert@*'` |
 | 텔레그램 401·404·403 | 토큰이 폐기됐거나 봇이 채팅에서 빠졌다. 비밀 파일(2.4)을 고치고 그 프로그램을 다시 띄운다 |
 | `amtool silence query` | 막아 둔 알림이 남아 있는지 |
@@ -893,7 +894,7 @@ WHERE kind = 'clock_step';
    ```
 
 3. `summary`를 고치면 `vmalert/tests/*.test.json`의 `exp_annotations`도 같은 글로 고친다.
-4. 2.3의 설치 명령으로 넣고 그 단위를 다시 시작한다. Grafana 화면은 파일만 바꾸면 다시 읽는다. `grafana.ini`를 넣었으면 `http_addr`를 다시 바꾼다.
+4. 2.3의 설치 명령으로 넣고 그 단위를 다시 시작한다. 설치 명령은 파일을 지우지 않으므로, `install.toml`에서 뺀 화면은 `/etc/hl-oms-obs/grafana/dashboards/`에서 손으로 지운다(`macro.json`은 quant-data-platform의 것이라 남기고, 그 옛 이름인 `d8-macro.json`은 지운다). Grafana 화면은 파일만 바꾸면 다시 읽는다. `grafana.ini`를 넣었으면 `http_addr`를 다시 바꾼다.
 
 관리자 암호 파일을 첫 시작 뒤에 바꾸면 이렇게 맞춘다(시험하지 않았다):
 

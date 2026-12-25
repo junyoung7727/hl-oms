@@ -191,7 +191,7 @@
         "venue": "bybit"
        },
        "exp_annotations": {
-        "summary": "bybit 프로젝터의 값이 2분 동안 없다. 그동안 거래 화면과 oms_* 알림(OmsDown 포함)이 모두 조용하고 OMS·워처의 직접 알림만 남는다. systemctl status oms-projector와 journalctl -u oms-projector를 본다."
+        "summary": "bybit 프로젝터의 값이 2분 동안 없다. 그동안 OMS 지표와 oms_* 알림(OmsDown 포함)이 모두 조용하고 OMS·워처의 직접 알림만 남는다. systemctl status oms-projector와 journalctl -u oms-projector를 본다."
        }
       }
      ]
@@ -595,7 +595,7 @@
         "symbol": "BTCUSDT"
        },
        "exp_annotations": {
-        "summary": "OMS 한도 position_max BTCUSDT를 이미 넘었다(거리 < 0). D1 화면에서 한도와 거리를 보고 포지션이나 주문을 줄인다."
+        "summary": "OMS 한도 position_max BTCUSDT를 이미 넘었다(거리 < 0). 지표 oms_limit_distance로 거리를 보고 포지션이나 주문을 줄인다."
        }
       }
      ]
@@ -624,7 +624,7 @@
         "kind": "open_orders"
        },
        "exp_annotations": {
-        "summary": "OMS 한도 open_orders 를 이미 넘었다(거리 < 0). D1 화면에서 한도와 거리를 보고 포지션이나 주문을 줄인다."
+        "summary": "OMS 한도 open_orders 를 이미 넘었다(거리 < 0). 지표 oms_limit_distance로 거리를 보고 포지션이나 주문을 줄인다."
        }
       }
      ]
@@ -852,7 +852,7 @@
         "venue": "bybit"
        },
        "exp_annotations": {
-        "summary": "프로젝터가 저널을 읽다 오류(체크섬 등)를 만나 그 뒤를 읽지 않는다. 거래 화면이 멈춘 값이다. journalctl -u oms-projector를 보고 oms-node verify로 저널을 검사한다."
+        "summary": "프로젝터가 저널을 읽다 오류(체크섬 등)를 만나 그 뒤를 읽지 않는다. OMS 지표가 멈춘 값이다. journalctl -u oms-projector를 보고 oms-node verify로 저널을 검사한다."
        }
       }
      ]
@@ -886,7 +886,7 @@
         "venue": "bybit"
        },
        "exp_annotations": {
-        "summary": "프로젝터가 저널보다 1만 기록 넘게 뒤처졌다. 거래 화면과 oms_* 알림이 늦다. 프로젝터의 CPU·메모리와 VictoriaMetrics를 본다."
+        "summary": "프로젝터가 저널보다 1만 기록 넘게 뒤처졌다. OMS 지표와 oms_* 알림이 늦다. 프로젝터의 CPU·메모리와 VictoriaMetrics를 본다."
        }
       }
      ]
