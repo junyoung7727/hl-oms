@@ -1,5 +1,5 @@
 //! The usual frame read without a `serde_json::Value`: the text fields stay
-//! in the frame's bytes (ADR-053). `None` means only "not here": `parse` and
+//! in the frame's bytes. `None` means only "not here": `parse` and
 //! `route` then read the frame the general way, which also names the error.
 
 use md_core::adapter::Instrument;

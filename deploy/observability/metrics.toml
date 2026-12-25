@@ -454,7 +454,7 @@ name = "daily_job_cpu_seconds"
 labels = ["job", "venue"]
 source = "crates/daily-job-alert/src/lib.rs"
 
-# The results of the lake's tasks (ADR-051), pushed at the end of each run.
+# The results of the lake's tasks, pushed at the end of each run.
 
 [[metric]]
 name = "lake_task_state"

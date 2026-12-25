@@ -79,7 +79,7 @@ pub struct SealSettings {
     pub session_gap_ns: i64,
     pub layout: Layout,
     pub measure_layouts: bool,
-    /// The results of the run's two tasks (ADR-051).
+    /// The results of the run's two tasks.
     pub tasks: lake_dag::Recorder,
     #[doc(hidden)]
     pub fault: Option<Fault>,

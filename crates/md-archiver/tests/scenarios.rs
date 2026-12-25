@@ -300,7 +300,7 @@ fn trade_dedup_against_the_date_before() {
     assert_eq!(d, ["x2"], "x1 was kept on the date before");
 }
 
-/// ADR-053: the ids of only the last hour stay, and a repeat of an older
+/// The ids of only the last hour stay, and a repeat of an older
 /// trade, also one of the date before, is still dropped.
 #[test]
 fn a_repeat_of_a_trade_made_hours_ago_is_dropped() {
