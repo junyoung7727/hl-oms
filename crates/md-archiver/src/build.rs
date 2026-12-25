@@ -58,7 +58,7 @@ pub struct Settings {
     /// Topics replayed at once; their rows are written in symbol order.
     pub threads: usize,
     pub disk_check: Option<DiskCheck>,
-    /// The results of the date's five tasks (ADR-051).
+    /// The results of the date's five tasks.
     pub tasks: Recorder,
     /// Test only (`MD_ARCHIVER_TEST_HOLD_DATE=1`, `tests/memory.rs`): a
     /// replay writes its rows only at its end, holding the whole date as
@@ -92,7 +92,7 @@ pub enum BuildError {
     /// Free disk space fell below the floor (spec R7).
     Disk(String),
     /// A trade was received long after it was made, so it may repeat one
-    /// whose id is forgotten: build with every id kept (ADR-053).
+    /// whose id is forgotten: build with every id kept.
     OldTrade,
 }
 
@@ -353,7 +353,7 @@ struct Ctx<'a> {
     carriers: BTreeMap<Topic, Vec<ConnKey>>,
     /// Instruments in effect per `(market, file date)`.
     instruments: BTreeMap<(String, String), InstrumentsInEffect>,
-    /// Keep the id of every trade until the end (ADR-053).
+    /// Keep the id of every trade until the end.
     all_ids: bool,
 }
 
@@ -1534,9 +1534,11 @@ impl TradeId {
 }
 
 /// How long a trade id stays, and how late a trade may be received before
-/// the ids of the whole date are needed (ADR-053). A repeat of a forgotten
+/// the ids of the whole date are needed. A repeat of a forgotten
 /// id is at least the difference later than allowed, which leaves 30 minutes
 /// for the difference of the two clocks (judgement, not a model).
+/// All ids of two dates were about 60 % of the memory: 2.85 GiB for
+/// 2026-12-05, 1.19 GiB now. Hashes of them could take two trades for one.
 const ID_KEEP_NS: i64 = HOUR_NS;
 const LATE_TRADE_NS: i64 = HOUR_NS / 2;
 
@@ -1565,7 +1567,7 @@ struct Kept {
 /// (ADR-048). The ids of the last hour stay. A repeat of an older one is
 /// received at least [`ID_KEEP_NS`] after its trade was made: a trade that
 /// late is [`BuildError::OldTrade`], and with `ctx.all_ids` every id stays
-/// until the end, so a repeat arriving hours later is still dropped (ADR-053).
+/// until the end, so a repeat arriving hours later is still dropped.
 fn replay_trades(
     fs: &dyn Fs,
     ctx: &Ctx,

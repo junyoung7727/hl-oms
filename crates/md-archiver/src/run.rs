@@ -284,7 +284,7 @@ impl Metrics<'_> {
         }
     }
 
-    /// The task results of the last date this run built or tried (ADR-051);
+    /// The task results of the last date this run built or tried;
     /// none when it had nothing to build. Kept when not taken: the next run
     /// may have nothing to build, and these would then never arrive.
     fn push_tasks(&mut self, body: &str) {

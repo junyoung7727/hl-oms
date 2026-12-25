@@ -1,5 +1,5 @@
-//! What `xtask docs` generates from the lake's task table (`lake-dag`,
-//! ADR-051): the status rules, the DAG dashboard, its document and picture. `xtask dag`
+//! What `xtask docs` generates from the lake's task table (`lake-dag`): the
+//! status rules, the DAG dashboard, its document and picture. `xtask dag`
 //! writes the two files that are installed; CI fails when those differ from the committed ones.
 
 use std::fmt::Write as _;

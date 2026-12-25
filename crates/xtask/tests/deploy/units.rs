@@ -130,7 +130,7 @@ const AUDIT_DIR: &str = "/mnt/nvme/lake/crypto/audit";
 const KR_CHECKOUT: &str = "/mnt/nvme/gitproject/quant-data-platform";
 /// The auditor's state file in the script: the unit's state directory.
 const AUDIT_STATE: &str = "--state \"$STATE_DIRECTORY/audit-$venue.json\"";
-/// The value check's state file, beside it (ADR-054).
+/// The value check's state file, beside it.
 const VALUES_STATE: &str = "--state \"$STATE_DIRECTORY/values-$venue.json\"";
 /// The auditor pushes to the local VictoriaMetrics only.
 const AUDIT_VM_URL: &str = "--vm-url http://127.0.0.1:8428";
@@ -143,14 +143,14 @@ const AUDIT_SCRIPT_LINES: &[&str] = &[
     "if ! changed=$(sealed \"$d\" -cnewer \"$stamp\"); then",
     "rm -f \"$stamp.new\"",
     "exit 5",
-    // The value check (ADR-054): public files over HTTPS only, its result in
+    // The value check: public files over HTTPS only, its result in
     // the exit status.
     "if mkdir \"$files\" && wanted=$(values --wanted); then",
     "curl -fsS --proto =https --retry 3 --max-time 900 -o \"$file.part\" \"$url\" && mv \"$file.part\" \"$file\"",
     "values --files \"$files\" || values_failed=1",
     "[ \"$status\" -eq 0 ] || exit \"$status\"",
     "exit 6",
-    // The two DAG tasks' results (ADR-051), to the loopback only.
+    // The two DAG tasks' results, to the loopback only.
     "\"$MD_LAKE\" task --venue \"$venue\" --vm 127.0.0.1:8428 --task \"$1\" --result \"$2\" --value \"$3\" --seconds \"$(($(date -u +%s) - $4))\" ||",
     "damaged=$([ -z \"$results\" ] || grep -lE '\"framing_errors\":[1-9]|\"error\":\"' $results)",
     "if [ -n \"$verify_failed\" ] || [ -n \"$damaged\" ]; then",
@@ -1862,7 +1862,7 @@ fn u25_job_handlers(p: &Parsed, out: &mut Vec<Finding>) {
 }
 
 fn u26_archiver_metrics(p: &Parsed, out: &mut Vec<Finding>) {
-    // The seal's task results (ADR-051); its own network is Telegram too.
+    // The seal's task results; its own network is Telegram too.
     for u in required(p, SEAL, "U26", out) {
         if flag_values(u, "vm") != [ARCHIVER_VM] {
             finding(

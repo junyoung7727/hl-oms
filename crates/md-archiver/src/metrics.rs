@@ -204,7 +204,7 @@ pub fn pending_path(lake: &Path, venue: &str) -> PathBuf {
 
 /// The line before each batch of the pending file, then the date.
 const PENDING_HEAD: &str = "# md-archiver date ";
-/// The pending file's name for the task results (ADR-051), after any date.
+/// The pending file's name for the task results, after any date.
 pub const PENDING_TASKS: &str = "tasks";
 
 /// The batches of the pending file by date; none without the file. A file

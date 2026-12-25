@@ -1,10 +1,15 @@
-//! The lake's DAG (ADR-051): which tasks exist, which job runs each, what
+//! The lake's DAG: which tasks exist, which job runs each, what
 //! each one waits for, and when its result counts as OK, WARN or FAIL.
 //!
 //! The programs record their results with these [`Task`]s, and
 //! `xtask docs` generates the status rules and the DAG dashboard from the
 //! same table, so a task that is not here cannot be recorded and one that
 //! is here is drawn.
+//!
+//! A table and not Airflow or Dagster: the batch jobs are systemd timers
+//! on one host, nothing here starts a task, and the archiver's tasks share
+//! one read of the data that a process for each would repeat. Look again when a task has to be
+//! run again from the screen or the jobs run on several hosts.
 //!
 //! The two collector tasks are not recorded: their state is read from the
 //! gauges the collector already pushes, so nothing is added to its
