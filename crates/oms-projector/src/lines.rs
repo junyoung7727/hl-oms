@@ -33,16 +33,18 @@ pub struct Ctx<'a> {
     pub wire_id_form: Option<WireIdForm>,
 }
 
-/// Instrument and side of an order, looked up before its record is applied
+/// Strategy, instrument and side of an order, looked up before its record is applied
 /// (a fill does not carry them).
 #[derive(Clone, Debug)]
 pub struct OrderInfo {
+    pub strategy: String,
     pub instrument: String,
     pub side: Side,
 }
 
 pub fn order_info(core: &Core, id: OrderId) -> Option<OrderInfo> {
     core.order(id).map(|o| OrderInfo {
+        strategy: o.strategy.to_string(),
         instrument: o.instrument.to_string(),
         side: o.side,
     })
