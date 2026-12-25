@@ -774,6 +774,7 @@ sudo -u hllake flock /run/lock/hl-oms-daily.lock md-archiver run --venue bybit -
 | 4 | 지표를 보내지 못했다 | VictoriaMetrics |
 | 5 | 감사는 됐지만 어느 날짜의 verify가 돌지 못했다 | 아래 |
 | 6 | 감사와 verify는 됐지만 값 대조가 차이를 찾았거나 돌지 못했거나, 3일이 넘은 날짜의 Bybit 파일이 없다 | `journalctl -u crypto-lake-audit@bybit`의 `"status": "fail"` 줄에서 날짜와 종류를 본다. 대조한 날짜는 다시 대조하지 않으므로 다음 날 알림이 풀려도 차이는 남아 있다. 날짜를 다시 만든 뒤에는 `values --date <날짜>`를 손으로 돌린다. 나머지 인자는 감사 스크립트와 같다 |
+| 7 | 나머지는 됐지만 어느 날짜의 SLI를 재지 못했거나 보내지 못했다. 값이 낮은 것은 실패가 아니다 | 로그의 `sli:` 줄을 본다. 다음 실행이 남은 날짜를 다시 한다 |
 
 값 대조는 Bybit의 체결 파일을 `/var/lib/qdp-crypto-audit/venue-files/`에 받아 `lake_house`의 체결·호가와 비교하고 받은 파일을 지운다. 한 번에 최근 날짜부터 7일치이고 날짜마다 약 250 MB와 1분이다. 결과는 `/var/lib/qdp-crypto-audit/values-bybit.json`에 남고, 칸의 뜻은 qdp의 `quant_data/crypto/values.py`에 있다.
 

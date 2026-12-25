@@ -11,10 +11,13 @@
 #    not checked yet and compares lake_house with them.
 #    The auditor sees form and order only: it missed 73,343 trades of
 #    2026-12-20 that were in no gap row either.
+# 4. The five data-quality SLIs of the dates not measured yet, which read the
+#    result of 3 (qdp docs/crypto/design.md 5.1).
 #
 # Exit: 2 = usage refused (an empty setting, or no qdp checkout); else the
 # auditor's status when it is not 0; else 5 when a verify failed; else 6 when
-# the value check found a difference or could not run; else 0.
+# the value check found a difference or could not run; else 7 when an SLI was
+# not measured or not sent; else 0. A low SLI is no failure.
 # Needs GNU find and date, and curl.
 #
 # The results of the two DAG tasks, verify_raw and audit_tables, go to the
@@ -154,11 +157,17 @@ else
 fi
 rm -rf "$files"
 
+sli_failed=
+"$UV" run --no-sync python -m quant_data.crypto sli --lake "$LAKE" --venue "$venue" --state "$STATE_DIRECTORY/sli-$venue.json" --values-state "$STATE_DIRECTORY/values-$venue.json" --vm-url http://127.0.0.1:8428 || sli_failed=1
+
 [ "$status" -eq 0 ] || exit "$status"
 if [ -n "$verify_failed" ]; then
 	exit 5
 fi
 if [ -n "$values_failed" ]; then
 	exit 6
+fi
+if [ -n "$sli_failed" ]; then
+	exit 7
 fi
 exit 0
