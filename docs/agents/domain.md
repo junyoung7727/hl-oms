@@ -53,6 +53,6 @@ If your output contradicts an existing ADR, surface it explicitly rather than si
 ## This repository
 
 - Layout: single-context. `GLOSSARY.md` is at the repository root.
-- ADR files are named `docs/adr/ADR-NNN-<slug>.md` (not `0001-<slug>.md`), are written in Korean, and follow the ten sections listed in `docs/adr/README.md`. Take the next free number.
+- ADR files are named `docs/adr/ADR-NNN-<slug>.md` (not `0001-<slug>.md`), and are written in Korean. The default is not to write one: a new ADR needs three yes answers and the owner's approval before the file exists (`CONTRIBUTING.md`, "ADR을 쓰는 기준").
 - Behaviour contracts are in `docs/contracts/`. The index that links contracts, journal events, code and claims is `registry/contracts.toml`. Read the contract of the area you change together with its ADRs.
 - `GLOSSARY.md` gives the English term used in code, specs and tickets, and the Korean term used in the Korean documents. Use both as written there.
