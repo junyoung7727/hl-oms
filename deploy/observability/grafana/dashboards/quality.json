@@ -1196,14 +1196,585 @@
       }
     },
     {
+      "id": 14,
+      "type": "stat",
+      "title": "한국 · SLOs met",
+      "description": "SLIs whose 28-day mean reaches the target; one without new values does not count. This pipeline has no board of its own.",
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 4,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "min(sum by (venue) (((avg_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"completeness\"}[28d]) and last_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"completeness\"}[4d])) >= bool 0.99) or ((avg_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"uniqueness\"}[28d]) and last_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"uniqueness\"}[4d])) >= bool 1) or ((avg_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"validity\"}[28d]) and last_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"validity\"}[4d])) >= bool 0.99) or ((avg_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"accuracy\"}[28d]) and last_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"accuracy\"}[4d])) >= bool 1) or ((avg_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"timeliness\"}[28d]) and last_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"timeliness\"}[4d])) >= bool 0.99)))",
+          "legendFormat": "met",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "NO DATA",
+          "unit": "suffix: / 5",
+          "decimals": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "#d93025"
+              },
+              {
+                "value": 5,
+                "color": "#188038"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "text": {
+          "valueSize": 36
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 15,
+      "type": "stat",
+      "title": "Completeness ≥ 99%",
+      "description": "28-day mean: the SLO compares it with the target. It is empty when no new value came for 4 days. latest: the newest value.",
+      "gridPos": {
+        "x": 4,
+        "y": 10,
+        "w": 4,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "min(avg_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"completeness\"}[28d]) and last_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"completeness\"}[4d]))",
+          "legendFormat": "28-day mean",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "min(last_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"completeness\"}[4d]))",
+          "legendFormat": "latest",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "NO DATA",
+          "unit": "percentunit",
+          "decimals": 2,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "#d93025"
+              },
+              {
+                "value": 0.99,
+                "color": "#188038"
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "latest"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "text": {
+          "valueSize": 28,
+          "titleSize": 13
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 16,
+      "type": "stat",
+      "title": "Uniqueness ≥ 100%",
+      "description": "28-day mean: the SLO compares it with the target. It is empty when no new value came for 4 days. latest: the newest value.",
+      "gridPos": {
+        "x": 8,
+        "y": 10,
+        "w": 4,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "min(avg_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"uniqueness\"}[28d]) and last_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"uniqueness\"}[4d]))",
+          "legendFormat": "28-day mean",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "min(last_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"uniqueness\"}[4d]))",
+          "legendFormat": "latest",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "NO DATA",
+          "unit": "percentunit",
+          "decimals": 4,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "#d93025"
+              },
+              {
+                "value": 1,
+                "color": "#188038"
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "latest"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "text": {
+          "valueSize": 28,
+          "titleSize": 13
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 17,
+      "type": "stat",
+      "title": "Validity ≥ 99%",
+      "description": "28-day mean: the SLO compares it with the target. It is empty when no new value came for 4 days. latest: the newest value.",
+      "gridPos": {
+        "x": 12,
+        "y": 10,
+        "w": 4,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "min(avg_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"validity\"}[28d]) and last_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"validity\"}[4d]))",
+          "legendFormat": "28-day mean",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "min(last_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"validity\"}[4d]))",
+          "legendFormat": "latest",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "NO DATA",
+          "unit": "percentunit",
+          "decimals": 2,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "#d93025"
+              },
+              {
+                "value": 0.99,
+                "color": "#188038"
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "latest"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "text": {
+          "valueSize": 28,
+          "titleSize": 13
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 18,
+      "type": "stat",
+      "title": "Accuracy ≥ 100%",
+      "description": "28-day mean: the SLO compares it with the target. It is empty when no new value came for 4 days. latest: the newest value.",
+      "gridPos": {
+        "x": 16,
+        "y": 10,
+        "w": 4,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "min(avg_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"accuracy\"}[28d]) and last_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"accuracy\"}[4d]))",
+          "legendFormat": "28-day mean",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "min(last_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"accuracy\"}[4d]))",
+          "legendFormat": "latest",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "NO DATA",
+          "unit": "percentunit",
+          "decimals": 4,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "#d93025"
+              },
+              {
+                "value": 1,
+                "color": "#188038"
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "latest"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "text": {
+          "valueSize": 28,
+          "titleSize": 13
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 19,
+      "type": "stat",
+      "title": "Timeliness ≥ 99%",
+      "description": "28-day mean: the SLO compares it with the target. It is empty when no new value came for 4 days. latest: the newest value.",
+      "gridPos": {
+        "x": 20,
+        "y": 10,
+        "w": 4,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vm"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "min(avg_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"timeliness\"}[28d]) and last_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"timeliness\"}[4d]))",
+          "legendFormat": "28-day mean",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "min(last_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"timeliness\"}[4d]))",
+          "legendFormat": "latest",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "NO DATA",
+          "unit": "percentunit",
+          "decimals": 2,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "#d93025"
+              },
+              {
+                "value": 0.99,
+                "color": "#188038"
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "latest"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "text": {
+          "valueSize": 28,
+          "titleSize": 13
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
       "id": 13,
       "type": "status-history",
       "title": "28-day mean against the target, by day · green met · red below · blank = no value",
       "gridPos": {
         "x": 0,
-        "y": 10,
+        "y": 15,
         "w": 24,
-        "h": 11
+        "h": 15
       },
       "datasource": {
         "type": "prometheus",
@@ -1326,6 +1897,66 @@
           },
           "expr": "max((avg_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"timeliness\"}[28d] offset -1d) and last_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"timeliness\"}[1d] offset -1d)) < bool 0.99)",
           "legendFormat": "거시 · Timeliness",
+          "instant": false,
+          "range": true,
+          "interval": "1d"
+        },
+        {
+          "refId": "K",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max((avg_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"completeness\"}[28d] offset -1d) and last_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"completeness\"}[4d] offset -1d)) < bool 0.99)",
+          "legendFormat": "한국 · Completeness",
+          "instant": false,
+          "range": true,
+          "interval": "1d"
+        },
+        {
+          "refId": "L",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max((avg_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"uniqueness\"}[28d] offset -1d) and last_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"uniqueness\"}[4d] offset -1d)) < bool 1)",
+          "legendFormat": "한국 · Uniqueness",
+          "instant": false,
+          "range": true,
+          "interval": "1d"
+        },
+        {
+          "refId": "M",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max((avg_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"validity\"}[28d] offset -1d) and last_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"validity\"}[4d] offset -1d)) < bool 0.99)",
+          "legendFormat": "한국 · Validity",
+          "instant": false,
+          "range": true,
+          "interval": "1d"
+        },
+        {
+          "refId": "N",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max((avg_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"accuracy\"}[28d] offset -1d) and last_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"accuracy\"}[4d] offset -1d)) < bool 1)",
+          "legendFormat": "한국 · Accuracy",
+          "instant": false,
+          "range": true,
+          "interval": "1d"
+        },
+        {
+          "refId": "O",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max((avg_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"timeliness\"}[28d] offset -1d) and last_over_time(data_sli_ratio{pipeline=\"kr\",sli=\"timeliness\"}[4d] offset -1d)) < bool 0.99)",
+          "legendFormat": "한국 · Timeliness",
           "instant": false,
           "range": true,
           "interval": "1d"

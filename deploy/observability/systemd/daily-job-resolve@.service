@@ -4,7 +4,7 @@
 # sends no resolve message for an alert it never sent. Then pushes the job's
 # metrics to VictoriaMetrics for the crypto board (ADR-045). No
 # OnFailure=/OnSuccess= here: a failed handler starts nothing (no loop); the
-# alert then stays firing until its own end (26 h, macro 74 h).
+# alert then stays firing until its own end (26 h, macro and kr 74 h).
 [Unit]
 Description=Resolves DailyJobFailed for the job %i, which succeeded
 

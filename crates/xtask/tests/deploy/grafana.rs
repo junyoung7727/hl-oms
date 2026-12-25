@@ -128,8 +128,7 @@ const METRICS_UID: &str = "vm";
 const SYSTEM_UID: &str = "system";
 const FAILED_JOBS_TITLE: &str = "매일 도는 작업이 실패했을 때";
 const FAILED_JOBS_ALERT: &str = "[MON P2] DailyJobFailed";
-const FAILED_JOBS_COMMAND: &str =
-    "systemctl list-units --failed 'md-*' 'crypto-lake-audit*' 'oms-export*' 'macro.service'";
+const FAILED_JOBS_COMMAND: &str = "systemctl list-units --failed 'md-*' 'crypto-lake-audit*' 'oms-export*' 'macro.service' 'kr.service'";
 /// G8: the dashboards (uid, title). The macro board is quant-data-platform's.
 const BOARDS: &[(&str, &str)] = &[
     ("quality", "데이터 품질"),
@@ -1725,6 +1724,16 @@ const SLO: &[(&str, &[(&str, &str)])] = &[
             ("timeliness", "99"),
         ],
     ),
+    (
+        "kr",
+        &[
+            ("completeness", "99"),
+            ("uniqueness", "100"),
+            ("validity", "99"),
+            ("accuracy", "100"),
+            ("timeliness", "99"),
+        ],
+    ),
 ];
 
 #[test]
@@ -1860,7 +1869,7 @@ const NOT_AUDITED: &str = "아직 검증 안 된 파일 수";
 const JOBS_TABLE: &str = "일일 작업마다 마지막 결과";
 
 #[test]
-fn the_crypto_board_leaves_the_macro_job_to_its_own_board() {
+fn the_crypto_board_leaves_the_macro_and_kr_jobs_out() {
     // This board answers for the four jobs of the coin lake.
     let mut t = Tree::real();
     let mut selectors = Vec::new();
@@ -1880,7 +1889,8 @@ fn the_crypto_board_leaves_the_macro_job_to_its_own_board() {
         // The DAG's history names one coin job in each selector.
         let coin = ["job=\"md-", "job=\"crypto-lake-audit"];
         assert!(
-            labels.contains("job!=\"macro\"") || coin.iter().any(|j| labels.contains(j)),
+            labels.contains("job!=\"macro\",job!=\"kr\"")
+                || coin.iter().any(|j| labels.contains(j)),
             "{labels}"
         );
     }
