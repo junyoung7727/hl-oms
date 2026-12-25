@@ -424,7 +424,7 @@ The alert `DailyJobFailed` (P2) that a daily job (seal, archiver, audit, export,
 _Avoid_: unit-state metric (the handler's gauges are the daily-job metrics, below), OnFailure hook (that is the unit key, not the alert)
 
 **Daily-job metrics** (일일 작업 지표):
-The gauges `daily_job_*` (last result, last end and success time, duration, memory peak and cap, CPU seconds), labelled `job` (the template name) and `venue`, that the daily-job alert's handler pushes to the loopback VictoriaMetrics after its alert, from `systemctl show` of the job unit that just ended. One sample per run; the D6 dashboard draws them (ADR-045).
+The gauges `daily_job_*` (last result, last end and success time, duration, memory peak and cap, CPU seconds), labelled `job` (the template name) and `venue`, that the daily-job alert's handler pushes to the loopback VictoriaMetrics after its alert, from `systemctl show` of the job unit that just ended. One sample per run; the D6 dashboard draws them (ADR-045), except those of `macro`, which are on D8 of quant-data-platform.
 _Avoid_: job exporter (nothing is scraped; the handler pushes once per run), unit state (only the ended run's values, not the running unit)
 
 **Lake content metrics** (레이크 내용 지표):
