@@ -295,7 +295,7 @@ fn a_removed_recording_rule_makes_its_name_unknown() {
         "\"record\": \"lake_disk_days_left\"",
         "\"record\": \"lake_disk_days_left_v2\"",
     );
-    // The two days-left alerts and the D3 panel read a name nobody writes;
+    // The two days-left alerts and the system board's panel read a name nobody writes;
     // the reserved name has no writer; the design's record is gone.
     let f = check(&t);
     assert_rules(&f, &["R1", "R2b", "R7", "G7"]);
@@ -347,7 +347,7 @@ fn a_log_recording_rule_names_a_metric_with_its_by_fields() {
         let (c, _) = catalogue_of(&t);
         assert_eq!(labels(&c), Some((Writer::Record, want(l))), "{to}");
     }
-    // Renamed: D3's panel reads a name nobody writes.
+    // Renamed: the system board's panel reads a name nobody writes.
     let mut t = Tree::real();
     t.replace(
         MD_LOGS,
@@ -538,7 +538,7 @@ fn every_projector_and_watcher_series_is_catalogued() {
         "",
     );
     let f = check(&t);
-    assert_rules(&f, &["R1", "G7"]);
+    assert_rules(&f, &["R1"]);
     assert!(f[0].text.starts_with("OmsParkedFills: oms_parked_fills"), "{f:?}");
     // A watcher row removed: the rule that reads it names an unknown metric.
     let mut t = Tree::real();

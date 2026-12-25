@@ -16,6 +16,7 @@ pub const FUNCTIONS: &[&str] = &[
     "tlast_over_time",
     "max_over_time",
     "min_over_time",
+    "avg_over_time",
     "sum_over_time",
     "count_over_time",
     "quantile_over_time",

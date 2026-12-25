@@ -1,5 +1,5 @@
 //! What `xtask docs` generates from the lake's task table (`lake-dag`): the
-//! status rules, the DAG dashboard, its document and picture. `xtask dag`
+//! status rules, two panels of the crypto dashboard, a document and its picture. `xtask dag`
 //! writes the two files that are installed; CI fails when those differ from the committed ones.
 
 use std::fmt::Write as _;
@@ -8,7 +8,10 @@ use lake_dag::{Job, SLOW_FACTOR, SLOW_MIN_S, State, Task, Unit, VALUE_FACTOR};
 use serde_json::{Value, json};
 
 pub const RULES: &str = "deploy/observability/vmalert/metrics/lake-dag.rules.json";
-pub const BOARD: &str = "deploy/observability/grafana/dashboards/d7-lake-dag.json";
+pub const BOARD: &str = "deploy/observability/grafana/dashboards/crypto.json";
+/// The board as committed: `board` replaces its panels 1 and 2 and keeps the rest.
+const COMMITTED: &str =
+    include_str!("../../../deploy/observability/grafana/dashboards/crypto.json");
 pub const DOC: &str = "docs/generated/lake-dag.md";
 pub const PICTURE: &str = "docs/generated/lake-dag.svg";
 
@@ -577,8 +580,8 @@ fn canvas() -> Value {
         .collect();
     let overrides: Vec<Value> = all.iter().map(field_override).collect();
     json!({
-        "id": 1, "type": "canvas", "title": "DAG", "datasource": source(), "targets": targets,
-        "gridPos": {"x": 0, "y": 0, "w": 24, "h": 14},
+        "id": 1, "type": "canvas", "title": "DAG · times in UTC", "datasource": source(), "targets": targets,
+        "gridPos": {"x": 0, "y": 11, "w": 24, "h": 14},
         "fieldConfig": {"defaults": {"noValue": "-", "color": {"mode": "thresholds"},
             "thresholds": {"mode": "absolute", "steps": [{"value": null, "color": MUTED}]}}, "overrides": overrides},
         "options": {"inlineEditing": false, "showAdvancedTypes": true, "panZoom": false, "infinitePan": false,
@@ -623,7 +626,7 @@ fn history() -> Value {
     json!({
         "id": 2, "type": "status-history", "title": "Runs · worst result of the day · blank = no run",
         "datasource": source(), "targets": targets, "interval": "1d", "timeFrom": "21d",
-        "gridPos": {"x": 0, "y": 14, "w": 24, "h": 11},
+        "gridPos": {"x": 0, "y": 25, "w": 24, "h": 11},
         "fieldConfig": {"defaults": {"mappings": mappings, "thresholds": thresholds, "color": {"mode": "thresholds"},
             "custom": {"fillOpacity": 90, "lineWidth": 0}}, "overrides": []},
         "options": {"showValue": "never", "rowHeight": 0.8, "colWidth": 0.8, "tooltip": {"mode": "single"},
@@ -631,11 +634,16 @@ fn history() -> Value {
 }
 
 fn board() -> Value {
-    json!({
-        "uid": "d7-lake-dag", "title": "D7 레이크 DAG: 어느 작업이 멈췄나", "tags": ["lake"], "schemaVersion": 41,
-        "version": 1, "editable": false, "graphTooltip": 0, "refresh": "30s", "timezone": "Asia/Seoul",
-        "time": {"from": "now-24h", "to": "now"}, "timepicker": {}, "templating": {"list": []},
-        "annotations": {"list": []}, "panels": [canvas(), history()]})
+    let mut board: Value = serde_json::from_str(COMMITTED).unwrap_or_default();
+    for made in [canvas(), history()] {
+        let old = board["panels"]
+            .as_array_mut()
+            .and_then(|all| all.iter_mut().find(|p| p["id"] == made["id"]));
+        if let Some(old) = old {
+            *old = made;
+        }
+    }
+    board
 }
 
 // Document.

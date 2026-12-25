@@ -106,7 +106,7 @@ fn main() {
                  \x20 core-bench [--orders N]\n\
                  \x20 docs                                  registry + evidence -> docs/generated/, dashboard/data/\n\
                  \x20 registry                              what the registry names exists (CI)\n\
-                 \x20 dag                                   lake-dag -> the status rules and dashboard D7 under deploy/ (CI)\n\
+                 \x20 dag                                   lake-dag -> the status rules and the crypto dashboard's DAG under deploy/ (CI)\n\
                  \x20 layers                                crate layering table tools/ci/layers.toml (CI)\n\
                  \x20 digest                                source digest of this tree"
             );

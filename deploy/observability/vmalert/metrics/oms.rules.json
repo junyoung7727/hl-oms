@@ -118,7 +118,7 @@
             "severity": "P1"
           },
           "annotations": {
-            "summary": "OMS 한도 {{ $labels.kind }} {{ $labels.symbol }}를 이미 넘었다(거리 < 0). D1 화면에서 한도와 거리를 보고 포지션이나 주문을 줄인다."
+            "summary": "OMS 한도 {{ $labels.kind }} {{ $labels.symbol }}를 이미 넘었다(거리 < 0). 지표 oms_limit_distance로 거리를 보고 포지션이나 주문을 줄인다."
           }
         },
         {

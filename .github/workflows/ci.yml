@@ -86,7 +86,7 @@ jobs:
         run: |
           cargo run --locked -q -p xtask -- dag
           generated=(deploy/observability/vmalert/metrics/lake-dag.rules.json
-            deploy/observability/grafana/dashboards/d7-lake-dag.json)
+            deploy/observability/grafana/dashboards/crypto.json)
           git diff --exit-code -- "${generated[@]}"
 
       - name: Format of added Rust files
