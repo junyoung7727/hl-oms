@@ -699,7 +699,7 @@
       "id": 8,
       "type": "stat",
       "title": "Completeness ≥ 99%",
-      "description": "28-day mean: the SLO compares it with the target. It is empty when no new value came for 1 hour. latest: the newest value.",
+      "description": "28-day mean: the SLO compares it with the target. It is recorded every minute from the last run, so a job that stopped lowers only Timeliness; the macro board shows it at once. latest: the newest value.",
       "gridPos": {
         "x": 4,
         "y": 5,
@@ -799,7 +799,7 @@
       "id": 9,
       "type": "stat",
       "title": "Uniqueness ≥ 100%",
-      "description": "28-day mean: the SLO compares it with the target. It is empty when no new value came for 1 hour. latest: the newest value.",
+      "description": "28-day mean: the SLO compares it with the target. It is recorded every minute from the last run, so a job that stopped lowers only Timeliness; the macro board shows it at once. latest: the newest value.",
       "gridPos": {
         "x": 8,
         "y": 5,
@@ -899,7 +899,7 @@
       "id": 10,
       "type": "stat",
       "title": "Validity ≥ 99%",
-      "description": "28-day mean: the SLO compares it with the target. It is empty when no new value came for 1 hour. latest: the newest value.",
+      "description": "28-day mean: the SLO compares it with the target. It is recorded every minute from the last run, so a job that stopped lowers only Timeliness; the macro board shows it at once. latest: the newest value.",
       "gridPos": {
         "x": 12,
         "y": 5,
@@ -999,7 +999,7 @@
       "id": 11,
       "type": "stat",
       "title": "Accuracy ≥ 100%",
-      "description": "28-day mean: the SLO compares it with the target. It is empty when no new value came for 1 hour. latest: the newest value.",
+      "description": "28-day mean: the SLO compares it with the target. It is recorded every minute from the last run, so a job that stopped lowers only Timeliness; the macro board shows it at once. latest: the newest value.",
       "gridPos": {
         "x": 16,
         "y": 5,
@@ -1099,7 +1099,7 @@
       "id": 12,
       "type": "stat",
       "title": "Timeliness ≥ 99%",
-      "description": "28-day mean: the SLO compares it with the target. It is empty when no new value came for 1 hour. latest: the newest value.",
+      "description": "28-day mean: the SLO compares it with the target. It is recorded every minute from the last run, so a job that stopped lowers only Timeliness; the macro board shows it at once. latest: the newest value.",
       "gridPos": {
         "x": 20,
         "y": 5,
