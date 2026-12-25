@@ -6,6 +6,7 @@
 //! digest                                            source digest, as embedded in oms-node
 //! verify [--quick] [--live-testnet] [--bybit-testnet] run the acceptance suite, write evidence/latest
 //! docs                                              validate the registry, generate tables and dashboard data
+//! registry                                          only check that what the registry names exists (CI)
 //! mutants [--only M03]                              selective mutation check, write evidence/mutants.json
 //! joint [--runs N] [--only <test name>]             the OMS and watcher joint tests (needs OMS_TEST_DIR)
 //! recovery-time [--dir D] [--orders N]              journal replay time after a kill, write evidence/perf/recovery.json
@@ -53,7 +54,8 @@ fn main() {
             println!("{}", digest::source_digest(&root()));
             0
         }
-        Some("docs") => registry::run(&root()),
+        Some("docs") => registry::run(&root(), true),
+        Some("registry") => registry::run(&root(), false),
         Some("dag") => dag::run(&root()),
         Some("layers") => layers::run(&root()),
         Some("joint") => joint::run(&root(), opt(&args, "--runs").as_deref(), opt(&args, "--only").as_deref()),
@@ -103,6 +105,7 @@ fn main() {
                  \x20 fsync-probe --dir D [--label L] [--count N] [--bytes N]\n\
                  \x20 core-bench [--orders N]\n\
                  \x20 docs                                  registry + evidence -> docs/generated/, dashboard/data/\n\
+                 \x20 registry                              what the registry names exists (CI)\n\
                  \x20 dag                                   lake-dag -> the status rules and dashboard D7 under deploy/ (CI)\n\
                  \x20 layers                                crate layering table tools/ci/layers.toml (CI)\n\
                  \x20 digest                                source digest of this tree"

@@ -38,7 +38,7 @@
 - 테스트넷 묶음은 계좌의 모든 주문을 취소하므로 먼저 계좌 잠금을 잡는다(`flock /mnt/nvme/gitproject/.gh-runner/locks/bybit-testnet.lock`, CI 작업과 같은 잠금). CI에서는 소유자 PC의 실행기가 main의 코드만 돌린다(`.github/workflows/bybit-testnet.yml`).
 - 트리는 rustfmt로 정리돼 있지 않다. 기존 파일에 `cargo fmt`를 돌리지 않는다. 변경이 **추가한** 파일만 `rustfmt --check`를 통과해야 한다(`tools/ci/rustfmt_added.sh`).
 - 검사를 바꾸는 변경(`tools/ci/owner_review_paths.txt`의 경로, 린트 설정, 시험 삭제)은 소유자 확인을 받은 뒤에만 머지한다(`tools/ci/owner_review.sh`, ADR-033).
-- `crates/`나 `registry/`를 고치면 `cargo run -p xtask -- docs`를 돌리고 `docs/generated/`를 함께 커밋한다. CI는 이 문서를 보지 않는다. CI가 보는 생성물은 레이크의 규칙과 화면 D7뿐이다(`cargo run -p xtask -- dag`).
+- `crates/`나 `registry/`를 고치면 `cargo run -p xtask -- docs`를 돌리고 `docs/generated/`를 함께 커밋한다. CI는 이 문서를 보지 않고, `registry/`가 가리키는 시험·이벤트·항목이 있는지만 본다(`cargo run -p xtask -- registry`). CI가 보는 생성물은 레이크의 규칙과 화면 D7뿐이다(`cargo run -p xtask -- dag`).
 
 ## 정본은 registry다
 
