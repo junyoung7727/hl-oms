@@ -425,7 +425,7 @@ fn locked_file_is_never_touched() {
     let tasks = set.tasks.clone();
     let report = seal(&cfs, set, h15 + time::HOUR_NS + S).expect("seal");
     assert!(report.sealed.is_empty(), "14 waits, so 15 waits too");
-    // Blocked is not an OK: the last result grows old (ADR-051).
+    // Blocked is not an OK: the last result grows old.
     assert!(tasks.results().is_empty(), "{:?}", tasks.results());
     assert_eq!(report.waiting_on.as_deref(), Some(p14.as_str()));
     assert!(

@@ -8,7 +8,9 @@
 #    than now, or a sealed file whose status changed after the stamp.
 # 2. The qdp auditor, which reads those results.
 # 3. The qdp value check: downloads Bybit's public trade files of the dates
-#    not checked yet and compares lake_house with them (ADR-054).
+#    not checked yet and compares lake_house with them.
+#    The auditor sees form and order only: it missed 73,343 trades of
+#    2026-12-20 that were in no gap row either.
 #
 # Exit: 2 = usage refused (an empty setting, or no qdp checkout); else the
 # auditor's status when it is not 0; else 5 when a verify failed; else 6 when
@@ -16,7 +18,7 @@
 # Needs GNU find and date, and curl.
 #
 # The results of the two DAG tasks, verify_raw and audit_tables, go to the
-# loopback VictoriaMetrics (md-lake task, ADR-051); one that is not taken
+# loopback VictoriaMetrics (md-lake task); one that is not taken
 # does not change the exit status.
 
 venue=$1

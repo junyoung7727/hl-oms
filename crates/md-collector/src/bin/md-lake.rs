@@ -8,7 +8,7 @@
 //! md-lake task      --venue V --vm 127.0.0.1:<port> --task T --result ok|skipped|fail --seconds N --value N
 //! ```
 //!
-//! `--vm` pushes the results of the run's DAG tasks (ADR-051); a push that
+//! `--vm` pushes the results of the run's DAG tasks; a push that
 //! is not taken is reported and does not change the exit code of a seal.
 //! `task` records one result of a job that is a script (the audit).
 //!

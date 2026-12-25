@@ -207,7 +207,7 @@ pub fn build(t: &Tree, p: &Parsed, out: &mut Vec<Finding>) -> Catalogue {
     // the fields of its `stats by (…)` and `stats_result`, the stats
     // result's name (vmalert v1.157.0, ADR-045).
     // Rules of one record that differ in the values of the labels they set
-    // write different series: one writer (the lake DAG's status, ADR-051).
+    // write different series: one writer (the lake DAG's status).
     let mut fixed: BTreeSet<(&str, &str, String)> = BTreeSet::new();
     for r in &rules::collect(p).0 {
         let Some(name) = r.record() else { continue };

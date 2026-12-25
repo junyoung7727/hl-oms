@@ -773,9 +773,9 @@ sudo -u hllake flock /run/lock/hl-oms-daily.lock md-archiver run --venue bybit -
 | 3 | 쓰기 오류 | 디스크와 권한 |
 | 4 | 지표를 보내지 못했다 | VictoriaMetrics |
 | 5 | 감사는 됐지만 어느 날짜의 verify가 돌지 못했다 | 아래 |
-| 6 | 감사와 verify는 됐지만 값 대조가 차이를 찾았거나 돌지 못했거나, 3일이 넘은 날짜의 Bybit 파일이 없다 | `journalctl -u crypto-lake-audit@bybit`의 `"status": "fail"` 줄에서 날짜와 종류를 본다. 대조한 날짜는 다시 대조하지 않으므로 다음 날 알림이 풀려도 차이는 남아 있다 |
+| 6 | 감사와 verify는 됐지만 값 대조가 차이를 찾았거나 돌지 못했거나, 3일이 넘은 날짜의 Bybit 파일이 없다 | `journalctl -u crypto-lake-audit@bybit`의 `"status": "fail"` 줄에서 날짜와 종류를 본다. 대조한 날짜는 다시 대조하지 않으므로 다음 날 알림이 풀려도 차이는 남아 있다. 날짜를 다시 만든 뒤에는 `values --date <날짜>`를 손으로 돌린다. 나머지 인자는 감사 스크립트와 같다 |
 
-값 대조(ADR-054)는 Bybit의 체결 파일을 `/var/lib/qdp-crypto-audit/venue-files/`에 받아 `lake_house`의 체결·호가와 비교하고 받은 파일을 지운다. 한 번에 최근 날짜부터 7일치이고 날짜마다 약 250 MB와 1분이다. 결과는 `/var/lib/qdp-crypto-audit/values-bybit.json`에 남고, 칸의 뜻은 qdp의 `quant_data/crypto/values.py`에 있다.
+값 대조는 Bybit의 체결 파일을 `/var/lib/qdp-crypto-audit/venue-files/`에 받아 `lake_house`의 체결·호가와 비교하고 받은 파일을 지운다. 한 번에 최근 날짜부터 7일치이고 날짜마다 약 250 MB와 1분이다. 결과는 `/var/lib/qdp-crypto-audit/values-bybit.json`에 남고, 칸의 뜻은 qdp의 `quant_data/crypto/values.py`에 있다.
 
 스크립트는 9일보다 오래된 날짜를 다시 verify하지 않는다. 코드 5가 이어지면 그 전에 원인을 고친다. 밀린 봉인이 한꺼번에 풀렸거나, `md-lake seal-days`를 돌렸거나, 02:30 무렵 시계가 뒤로 갔으면(12.3) 해당 날짜를 손으로 verify한다:
 
@@ -810,7 +810,7 @@ sudo -u hllake md-lake verify --venue bybit --lake /mnt/nvme/lake --date <YYYY-M
 
 ### 11.7 화면 D7: 어느 작업이 멈췄나
 
-작업과 순서는 `crates/lake-dag`에서 만들고, 상태의 기준은 [generated/lake-dag.md](generated/lake-dag.md)에 있다(ADR-051).
+작업과 순서는 `crates/lake-dag`에서 만들고, 상태의 기준은 [generated/lake-dag.md](generated/lake-dag.md)에 있다.
 
 | 보이는 것 | 할 일 |
 |---|---|
