@@ -5,7 +5,7 @@
 # - 2026-12-25까지는 결정마다 docs/adr/에 긴 본문이 있었다. 코드와 시험의 "ADR-0xx §n"은 그 본문의 절이다.
 #     git ls-tree --name-only f5feed7 docs/adr/        # 파일 이름
 #     git show f5feed7:docs/adr/<파일>                 # 본문
-#   ADR-052의 본문은 77dc92d에 있다.
+#   ADR-051~054의 본문은 77dc92d에 있다.
 # - 051, 053, 054는 비어 있는 번호다. AGENTS.md의 "ADR을 쓰는 기준"에 맞지 않아 2026-12-25에 뺐고 다시 쓰지 않는다.
 
 [[adr]]
@@ -462,6 +462,7 @@ chosen = "md-collector가 slow_ms마다 막는 스레드에서 /proc/self/cgroup
 gives_up = "수집기가 죽은 동안 이 PC의 값도 없음(MdCollectorDown이 울림); node_exporter의 표준 이름과 디스크·네트워크 값; Grafana의 메모리는 여전히 화면에 없음; memory.current는 파일 캐시 포함; 바쁜 비율은 nice·irq·softirq·steal 제외; 문턱값은 판단(모델 아님)"
 revisit = "node_exporter나 다른 이 PC 지표 내보내기를 들일 때, Grafana가 루프백에서도 듣거나 U8이 바뀔 때(U-27), 커널·cgroup 구성이나 Grafana의 판이 바뀔 때(A-30, A-31), 첫 주의 값으로 문턱값을 다시 볼 때"
 
+# 2026-12-25부터 체결 ID는 끝까지 두지 않고 최근 1시간만 든다(md-archiver build.rs의 ID_KEEP_NS).
 [[adr]]
 id = "ADR-048"
 title = "아카이버가 토픽의 시간마다 그 시간이 완성되면 쓴다"
@@ -497,6 +498,6 @@ id = "ADR-052"
 title = "레이크 계약 3: 버전은 숫자, 빈 날은 no_data"
 problem = "하루 종일 수집이 없던 2026-12-22의 gap이 0행이고 감사가 clean이었다. 버전은 bybit-1, 0.1.0처럼 모양이 달랐고 어느 빌드인지 말하지 못했다"
 alternatives = ["버전을 글자로 저장(10이 9보다 앞에 정렬된다)", "손으로 올리는 프로그램 번호(잊으면 틀린 기록이 남는다)", "모든 파일에 빌드 번호(같은 원본에서 같은 바이트가 나오지 않는다)", "빈 날을 fail로 판정(파일은 온전하다)"]
-chosen = "parser_ver는 int32, 프로그램의 버전은 커밋 수, builder_ver는 날짜의 gap 파일 메타데이터에만. 빈 날은 앞 날짜의 토픽마다 collector_down 행, 감사 상태 no_data"
+chosen = "parser_ver는 int32, 프로그램의 버전은 커밋 수, builder_ver는 날짜의 gap 파일 메타데이터에만. 빈 날은 데이터가 있는 가장 가까운 앞 날짜의 토픽마다 collector_down 행, 감사 상태 no_data"
 gives_up = "커밋하지 않은 빌드의 구별(0)"
 revisit = "둘째 수집기를 둘 때, L0 형식을 바꿀 때"

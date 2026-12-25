@@ -1,6 +1,9 @@
 //! The usual frame read without a `serde_json::Value`: the text fields stay
 //! in the frame's bytes. `None` means only "not here": `parse` and
 //! `route` then read the frame the general way, which also names the error.
+//! The general way alone builds the whole JSON of a message twice: it was
+//! about 40 % of the archiver's time (324 s for 2026-12-05, 138 s with this
+//! and with fewer trade ids, 2026-12-25).
 
 use md_core::adapter::Instrument;
 use md_core::{BookUpdate, Level, Normalized, Side, StreamKey, Trade};

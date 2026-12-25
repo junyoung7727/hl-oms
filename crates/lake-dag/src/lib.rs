@@ -6,8 +6,9 @@
 //! same table, so a task that is not here cannot be recorded and one that
 //! is here is drawn.
 //!
-//! A table and not Airflow or Dagster: the jobs are systemd timers on one
-//! host, and nothing here starts a task. Look again when a task has to be
+//! A table and not Airflow or Dagster: the batch jobs are systemd timers
+//! on one host, nothing here starts a task, and the archiver's tasks share
+//! one read of the data that a process for each would repeat. Look again when a task has to be
 //! run again from the screen or the jobs run on several hosts.
 //!
 //! The two collector tasks are not recorded: their state is read from the

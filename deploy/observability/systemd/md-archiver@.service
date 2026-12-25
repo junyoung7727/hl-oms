@@ -16,8 +16,8 @@ Group=hllake
 Environment=LAKE=/mnt/nvme/lake
 # The archiver only reads L0 and the audit results.
 ReadOnlyPaths=/mnt/nvme/lake/crypto/l0 /mnt/nvme/lake/crypto/audit
-# Per thread: about two hours of a topic's rows and the trade ids of two
-# days (ADR-048); 2026-12-03 peaked at 1.77 GB with one thread
+# Per thread: about two hours of a topic's rows and the trade ids of the
+# last hour (all of two days for a date with a late trade); 2026-12-03 peaked at 1.77 GB with one thread
 # (docs/runbook.md 11.3).
 Environment=THREADS=1
 # Unset = keep L1 forever. Two conditions come first

@@ -1537,6 +1537,8 @@ impl TradeId {
 /// the ids of the whole date are needed. A repeat of a forgotten
 /// id is at least the difference later than allowed, which leaves 30 minutes
 /// for the difference of the two clocks (judgement, not a model).
+/// All ids of two dates were about 60 % of the memory: 2.85 GiB for
+/// 2026-12-05, 1.19 GiB now. Hashes of them could take two trades for one.
 const ID_KEEP_NS: i64 = HOUR_NS;
 const LATE_TRADE_NS: i64 = HOUR_NS / 2;
 
