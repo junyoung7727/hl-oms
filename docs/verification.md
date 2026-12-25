@@ -112,7 +112,7 @@ cargo run --locked -q -p xtask -- joint --only j1    # 이름에 j1이 든 시�
 
 ### 1.6 변이 점검
 
-`xtask mutants`는 작업 사본에서 소스의 한 곳을 고의로 고장 내고, 그 성질을 지킨다고 정한 시험이 실패하는지 본다. 목록은 `crates/xtask/src/mutants.rs`에 있고 현재 422곳이다. 원본 소스는 바꾸지 않는다.
+`xtask mutants`는 작업 사본에서 소스의 한 곳을 고의로 고장 내고, 그 성질을 지킨다고 정한 시험이 실패하는지 본다. 목록은 `crates/xtask/src/mutants.rs`에 있고 현재 410곳이다. 원본 소스는 바꾸지 않는다.
 
 ```sh
 OMS_TEST_DIR=<1.5절의 디렉터리> cargo run --release -p xtask -- mutants              # 전체
@@ -125,7 +125,7 @@ cargo run --release -p xtask -- mutants --only M42-                             
 - 작업 사본과 그 빌드 출력은 수 GiB이고 빌드 대상 디렉터리의 `mutants-work`에 생긴다. 성능 측정과 동시에 돌리지 않는다.
 - `--features joint`가 있는 합동 변이는 `OMS_TEST_DIR`이 필요하다. 변이를 넣은 사본에서 워처와 `omsctl`, `oms-node`를 다시 빌드한다. 빌드 실패, 시험 환경의 문제, 남은 프로세스는 변이를 잡은 것으로 세지 않는다. 합동 시험의 리그에 시나리오 점검을 더할 때는 `World::fail`로 실패시켜야 변이를 잡은 것으로 센다.
 
-보관된 전체 실행은 2026-11-16의 122곳(소스 `762a4acf55af90fb`)이고 모두 잡혔다. 현재 목록 422곳 전체를 돌린 결과는 저장소에 없다.
+보관된 전체 실행은 2026-11-16의 122곳(소스 `762a4acf55af90fb`)이고 모두 잡혔다. 현재 목록 410곳 전체를 돌린 결과는 저장소에 없다.
 
 ### 1.7 실제 거래소에 붙이는 시험
 

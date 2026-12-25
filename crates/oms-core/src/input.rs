@@ -56,7 +56,7 @@ pub struct NewOrderReq {
 }
 
 /// The fields of the last applied message of the book an order was decided
-/// on (the lake contract's order-to-market join key; `md_feed::MarketRef`).
+/// on (the lake contract's order-to-market join key; the feed crate of quant-data-platform fills it).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MarketRef {
     pub venue: RefName,

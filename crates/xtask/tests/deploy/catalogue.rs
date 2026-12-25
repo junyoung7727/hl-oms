@@ -1,8 +1,7 @@
-//! The metric catalogue (ADR-035 D7): `deploy/observability/metrics.toml`,
-//! the pinned qdp list `contracts/lake/xrepo/metrics.json` and the `record`
-//! names of the rule files. Rules R2 (a row names a file that has the name
-//! as a literal) and R2b (every reserved lake name has a writer, and one
-//! name has one writer).
+//! The metric catalogue (ADR-035 D7): `deploy/observability/metrics.toml`
+//! and the `record` names of the rule files. Rules R2 (a row names a file
+//! that has the name as a literal, or quant-data-platform, whose files are
+//! not here) and R2b (one name has one writer).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -11,7 +10,9 @@ use crate::rules;
 use crate::tree::{Finding, Parsed, Tree, finding};
 
 const CATALOGUE: &str = "deploy/observability/metrics.toml";
-const QDP: &str = "contracts/lake/xrepo/metrics.json";
+/// The `source` of a metric that the programs or rules of the
+/// quant-data-platform repository write: only its name and labels are known.
+const QDP: &str = "quant-data-platform";
 
 /// Who writes a name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -20,7 +21,7 @@ pub enum Writer {
     Hl,
     /// A `[[stack]]` row: a tool of the stack exports it.
     Stack,
-    /// The qdp auditor (the pinned `metrics` list).
+    /// A `[[metric]]` row whose source is quant-data-platform.
     Qdp,
     /// A recording rule of a rule file.
     Record,
@@ -64,13 +65,6 @@ impl Catalogue {
 }
 
 fn strings(v: Option<&toml::Value>) -> Option<Vec<String>> {
-    v?.as_array()?
-        .iter()
-        .map(|x| x.as_str().map(str::to_string))
-        .collect()
-}
-
-fn json_strings(v: Option<&serde_json::Value>) -> Option<Vec<String>> {
     v?.as_array()?
         .iter()
         .map(|x| x.as_str().map(str::to_string))
@@ -130,6 +124,10 @@ pub fn build(t: &Tree, p: &Parsed, out: &mut Vec<Finding>) -> Catalogue {
             continue;
         };
         let (name, source) = (&f[0], &f[1]);
+        if source == QDP {
+            c.add(name, Writer::Qdp, labels.into_iter().collect(), out);
+            continue;
+        }
         let literal = format!("\"{name}\"");
         match t.files.get(source.as_str()) {
             None => finding(
@@ -172,50 +170,12 @@ pub fn build(t: &Tree, p: &Parsed, out: &mut Vec<Finding>) -> Catalogue {
             ),
         }
     }
-    // The pinned list is not under `deploy/`, so parse rule P1 does not read
-    // it; a copy that is not JSON is the vendored-contract test's finding.
-    let qdp: Option<serde_json::Value> =
-        t.files.get(QDP).and_then(|s| serde_json::from_str(s).ok());
-    let qdp = qdp.as_ref();
-    let reserved = json_strings(qdp.and_then(|v| v.get("reserved"))).unwrap_or_default();
-    for m in qdp
-        .and_then(|v| v.get("metrics"))
-        .and_then(|v| v.as_array())
-        .into_iter()
-        .flatten()
-    {
-        let (Some(name), Some(labels)) = (
-            m.get("name").and_then(|v| v.as_str()),
-            json_strings(m.get("labels")),
-        ) else {
-            finding(out, QDP, "R2b", "a metric needs a name and labels");
-            continue;
-        };
-        if c.metrics.get(name).is_some_and(|(w, _)| *w == Writer::Hl) {
-            finding(
-                out,
-                CATALOGUE,
-                "R2b",
-                format!("{name} is a qdp metric and a [[metric]] row: one name, one writer"),
-            );
-            continue;
-        }
-        c.add(name, Writer::Qdp, labels.into_iter().collect(), out);
-    }
     // A record has the labels of the metrics its expression reads and the
     // labels the rule sets. A log record (vmalert-logs remote-writes it) has
     // the fields of its `stats by (…)` and `stats_result`, the stats
     // result's name (vmalert v1.157.0, ADR-045).
-    // Rules of one record that differ in the values of the labels they set
-    // write different series: one writer (the lake DAG's status).
-    let mut fixed: BTreeSet<(&str, &str, String)> = BTreeSet::new();
     for r in &rules::collect(p).0 {
         let Some(name) = r.record() else { continue };
-        let set = r.v.get("labels").map(ToString::to_string).unwrap_or_default();
-        let sibling = !set.is_empty() && fixed.iter().any(|(f, n, _)| (*f, *n) == (r.file, name));
-        if fixed.insert((r.file, name, set)) && sibling {
-            continue;
-        }
         let mut labels: BTreeSet<String> = BTreeSet::new();
         let e = r.expr().unwrap_or("");
         if r.vlogs {
@@ -231,36 +191,21 @@ pub fn build(t: &Tree, p: &Parsed, out: &mut Vec<Finding>) -> Catalogue {
         labels.extend(r.label_keys());
         c.add(name, Writer::Record, labels, out);
     }
-    for name in &reserved {
-        if !c
-            .metrics
-            .get(name)
-            .is_some_and(|(w, _)| matches!(w, Writer::Hl | Writer::Record))
-        {
-            finding(
-                out,
-                CATALOGUE,
-                "R2b",
-                format!(
-                    "{name} is reserved for hl-oms in {QDP} but no [[metric]] row or recording rule writes it"
-                ),
-            );
-        }
-    }
     c
 }
 
 // Tests.
 
+use crate::rules::{LOGS, with_log_rules};
 use crate::{assert_rules, check};
 
-const LAKE: &str = "deploy/observability/vmalert/metrics/lake.rules.json";
+const OMS: &str = "deploy/observability/vmalert/metrics/oms.rules.json";
 const SYSTEM: &str = "deploy/observability/vmalert/metrics/system.rules.json";
 
 #[test]
 fn a_name_in_no_part_of_the_catalogue_fails() {
-    // In none of the three parts: not pushed by hl-oms, not in the
-    // pinned qdp list, not a record.
+    // In none of the parts: not pushed by hl-oms, not a quant-data-platform
+    // row, not a record.
     let mut t = Tree::real();
     t.replace(
         SYSTEM,
@@ -277,10 +222,10 @@ fn a_name_in_no_part_of_the_catalogue_fails() {
     let c = build(&t, &p, &mut out);
     assert!(out.is_empty(), "{out:?}");
     for (name, w) in [
-        ("md_msgs", Writer::Hl),
+        ("obs_push_queue_lines", Writer::Hl),
         ("up", Writer::Stack),
         ("lake_audit_fail_total", Writer::Qdp),
-        ("lake_disk_days_left", Writer::Record),
+        ("journal_disk_days_left", Writer::Record),
     ] {
         assert_eq!(c.metrics.get(name).map(|x| x.0), Some(w), "{name}");
     }
@@ -291,18 +236,16 @@ fn a_name_in_no_part_of_the_catalogue_fails() {
 fn a_removed_recording_rule_makes_its_name_unknown() {
     let mut t = Tree::real();
     t.replace(
-        LAKE,
-        "\"record\": \"lake_disk_days_left\"",
-        "\"record\": \"lake_disk_days_left_v2\"",
+        OMS,
+        "\"record\": \"journal_disk_days_left\"",
+        "\"record\": \"journal_disk_days_left_v2\"",
     );
-    // The two days-left alerts and the system board's panel read a name nobody writes;
-    // the reserved name has no writer; the design's record is gone.
+    // The two days-left alerts read a name nobody writes; the design's
+    // record is gone.
     let f = check(&t);
-    assert_rules(&f, &["R1", "R2b", "R7", "G7"]);
+    assert_rules(&f, &["R1", "R7"]);
     assert_eq!(f.iter().filter(|x| x.rule == "R1").count(), 2, "{f:?}");
 }
-
-const MD_LOGS: &str = "deploy/observability/vmalert/logs/market-data-logs.rules.json";
 
 /// The catalogue of a tree, and its findings.
 fn catalogue_of(t: &Tree) -> (Catalogue, Vec<Finding>) {
@@ -316,9 +259,9 @@ fn catalogue_of(t: &Tree) -> (Catalogue, Vec<Finding>) {
 fn a_log_recording_rule_names_a_metric_with_its_by_fields() {
     // vmalert records a vlogs rule per group of its `stats by (…)` and adds
     // the stats result's name as `stats_result` (ADR-045).
-    let (c, out) = catalogue_of(&Tree::real());
+    let (c, out) = catalogue_of(&with_log_rules());
     assert!(out.is_empty(), "{out:?}");
-    let labels = |c: &Catalogue| c.metrics.get("md_collector_error_lines_5m").cloned();
+    let labels = |c: &Catalogue| c.metrics.get("planted_error_lines_5m").cloned();
     let want = |l: &[&str]| -> BTreeSet<String> { l.iter().map(|x| x.to_string()).collect() };
     assert_eq!(
         labels(&c),
@@ -337,45 +280,42 @@ fn a_log_recording_rule_names_a_metric_with_its_by_fields() {
             &["stats_result"][..],
         ),
         (
-            "\"record\": \"md_collector_error_lines_5m\",",
-            "\"record\": \"md_collector_error_lines_5m\", \"labels\": {\"host\": \"pc\"},",
+            "\"record\": \"planted_error_lines_5m\",",
+            "\"record\": \"planted_error_lines_5m\", \"labels\": {\"host\": \"pc\"},",
             &["host", "stats_result", "venue"][..],
         ),
     ] {
-        let mut t = Tree::real();
-        t.replace(MD_LOGS, from, to);
+        let mut t = with_log_rules();
+        t.replace(LOGS, from, to);
         let (c, _) = catalogue_of(&t);
         assert_eq!(labels(&c), Some((Writer::Record, want(l))), "{to}");
     }
-    // Renamed: the system board's panel reads a name nobody writes.
-    let mut t = Tree::real();
-    t.replace(
-        MD_LOGS,
-        "\"record\": \"md_collector_error_lines_5m\"",
-        "\"record\": \"md_collector_error_lines\"",
-    );
-    let f = check(&t);
-    assert_rules(&f, &["G7"]);
-    assert!(f[0].text.contains("md_collector_error_lines_5m"), "{f:?}");
 }
 
 #[test]
 fn a_catalogue_row_without_its_source_literal_fails() {
-    let telemetry = "crates/md-collector/src/telemetry.rs";
     // The source no longer has the name.
     let mut t = Tree::real();
     t.replace(
-        telemetry,
-        "push(\"md_msgs\", l.clone(), cs.msgs as f64);",
-        "push(\"md_messages\", l.clone(), cs.msgs as f64);",
+        "crates/oms-projector/src/projector.rs",
+        "\"journal_disk_free_bytes\"",
+        "\"journal_disk_free\"",
     );
     assert_rules(&check(&t), &["R2"]);
     // The row names a file that does not have it.
     let mut t = Tree::real();
     t.replace(
         CATALOGUE,
-        "name = \"md_msgs\"\nlabels = [\"venue\", \"market\", \"channel\", \"conn\"]\nsource = \"crates/md-collector/src/telemetry.rs\"",
-        "name = \"md_msgs\"\nlabels = [\"venue\", \"market\", \"channel\", \"conn\"]\nsource = \"crates/md-collector/src/obs.rs\"",
+        "labels = [\"venue\"]\nsource = \"crates/oms-projector/src/projector.rs\"",
+        "labels = [\"venue\"]\nsource = \"crates/oms-projector/src/metrics.rs\"",
+    );
+    assert_rules(&check(&t), &["R2"]);
+    // Only the exact name of the other repository stands for its files.
+    let mut t = Tree::real();
+    t.replace(
+        CATALOGUE,
+        "labels = [\"venue\"]\nsource = \"crates/oms-projector/src/projector.rs\"",
+        "labels = [\"venue\"]\nsource = \"quant-data-platforms\"",
     );
     assert_rules(&check(&t), &["R2"]);
     // A file the check does not read.
@@ -404,38 +344,40 @@ fn a_catalogue_row_without_its_source_literal_fails() {
 }
 
 #[test]
-fn a_reserved_lake_name_nobody_produces_fails() {
-    // lake_l0_open_files is reserved for hl-oms and no rule reads it.
-    let mut t = Tree::real();
-    t.replace(
-        CATALOGUE,
-        "[[metric]]\nname = \"lake_l0_open_files\"\nlabels = [\"venue\"]\nsource = \"crates/md-collector/src/obs.rs\"\n",
-        "",
-    );
-    let f = check(&t);
-    assert_rules(&f, &["R2b"]);
-    assert!(f[0].text.contains("lake_l0_open_files"), "{f:?}");
-    // A qdp metric that is also a [[metric]] row: two writers.
+fn a_name_with_two_writers_fails() {
+    // A quant-data-platform metric that hl-oms also pushes.
     let mut t = Tree::real();
     let text = format!(
-        "{}\n[[metric]]\nname = \"lake_audit_fail_total\"\nlabels = [\"venue\"]\nsource = \"contracts/lake/xrepo/metrics.json\"\n",
+        "{}\n[[metric]]\nname = \"oms_up\"\nlabels = [\"venue\"]\nsource = \"quant-data-platform\"\n",
         t.files[CATALOGUE]
     );
     t.set(CATALOGUE, &text);
-    assert_rules(&check(&t), &["R2b"]);
-    // A record named like a pushed metric: two writers.
-    let mut t = Tree::real();
-    t.replace(
-        LAKE,
-        "\"record\": \"lake_disk_days_left\"",
-        "\"record\": \"lake_seal_lag_hours\"",
-    );
     let f = check(&t);
-    assert!(
-        f.iter()
-            .any(|x| x.rule == "R2b" && x.text.contains("lake_seal_lag_hours has two writers")),
-        "{f:?}"
-    );
+    assert_rules(&f, &["R2b"]);
+    assert!(f[0].text.contains("oms_up has two writers"), "{f:?}");
+    // A record named like a pushed metric, and like a quant-data-platform one.
+    for name in ["journal_disk_free_bytes", "lake_disk_days_left"] {
+        let mut t = Tree::real();
+        t.replace(
+            OMS,
+            "\"record\": \"journal_disk_days_left\"",
+            &format!("\"record\": \"{name}\""),
+        );
+        let f = check(&t);
+        let want = format!("{name} has two writers");
+        assert!(f.iter().any(|x| x.rule == "R2b" && x.text.contains(&want)), "{f:?}");
+    }
+    // One record written by two rules.
+    let mut t = Tree::real();
+    let mut v: serde_json::Value = serde_json::from_str(&t.files[OMS]).unwrap();
+    let rules = v["groups"][0]["rules"].as_array_mut().unwrap();
+    assert_eq!(rules[0]["record"], "journal_disk_days_left");
+    let mut copy = rules[0].clone();
+    copy["record"] = "journal_disk_days_left_v2".into();
+    rules.push(copy.clone());
+    rules.push(copy);
+    t.set(OMS, &v.to_string());
+    assert_rules(&check(&t), &["R2b"]);
 }
 
 /// The series the projector pushes and the labels it gives them
@@ -572,15 +514,4 @@ fn every_projector_and_watcher_series_is_catalogued() {
         "pub const DAYS_LEFT: &str = \"watcher_key_days_left\";",
     );
     assert_rules(&check(&t), &["R2"]);
-}
-
-#[test]
-fn a_status_rule_written_twice_for_one_task_fails() {
-    let mut t = Tree::real();
-    t.replace(
-        "deploy/observability/vmalert/metrics/lake-dag.rules.json",
-        "\"task\": \"day_seal\"",
-        "\"task\": \"hour_seal\"",
-    );
-    assert_rules(&crate::check(&t), &["R2b"]);
 }

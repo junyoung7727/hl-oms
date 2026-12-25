@@ -15,9 +15,7 @@
 //! ```
 
 mod bench;
-mod dag;
 mod digest;
-mod erd;
 mod joint;
 mod layers;
 mod loadgen;
@@ -56,7 +54,6 @@ fn main() {
         }
         Some("docs") => registry::run(&root(), true),
         Some("registry") => registry::run(&root(), false),
-        Some("dag") => dag::run(&root()),
         Some("layers") => layers::run(&root()),
         Some("joint") => joint::run(&root(), opt(&args, "--runs").as_deref(), opt(&args, "--only").as_deref()),
         Some("mutants") => mutants::run(&root(), opt(&args, "--only").as_deref()),
@@ -106,7 +103,6 @@ fn main() {
                  \x20 core-bench [--orders N]\n\
                  \x20 docs                                  registry + evidence -> docs/generated/, dashboard/data/\n\
                  \x20 registry                              what the registry names exists (CI)\n\
-                 \x20 dag                                   lake-dag -> the status rules and the crypto dashboard's DAG under deploy/ (CI)\n\
                  \x20 layers                                crate layering table tools/ci/layers.toml (CI)\n\
                  \x20 digest                                source digest of this tree"
             );

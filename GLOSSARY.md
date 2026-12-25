@@ -282,66 +282,14 @@ _Avoid_: leverage config
 The venue's account-wide margin scheme, for example standard, unified account or portfolio margin.
 _Avoid_: abstraction, account type
 
-### Market data
-
-**Stream key** (스트림 키):
-The `(channel, symbol)` pair that names one topic of a venue, for example `orderbook.50` / `BTCUSDT`.
-_Avoid_: feed, subscription
-
-**Snapshot** (스냅샷):
-An order book message that holds the whole book; it replaces both sides and starts a new sequence run.
-_Avoid_: full update
-
-**Delta** (변경분):
-An order book message that sets levels; quantity 0 removes a level.
-_Avoid_: diff, incremental update
-
-**Sequence rule** (순번 규칙):
-How a venue chains its order book messages: `PlusOne` (Bybit `u`), `PrevEquals` (Binance `pu`, OKX `prevSeqId`) or `None` (Hyperliquid).
-_Avoid_: seq check
-
-**Gap** (공백):
-A delta that breaks the sequence rule; the book is wrong from there until the next snapshot.
-_Avoid_: drop, missing message
-
-**Market-data adapter** (시세 어댑터):
-The per-venue code behind `md_core::adapter::MarketDataAdapter` that plans connections, routes and parses frames and chooses the resync after a gap.
-_Avoid_: connector, driver
-
-**Exponent** (지수):
-`px_exp` or `qty_exp`: a price or quantity is an integer × 10^exp, with exp from the instrument's `tick_size` or `lot_size` (lake contract 1.3). Ticker mark and index prices use `ref_px_exp = px_exp - 2`, because the venue computes them finer than the tick.
-_Avoid_: scale, precision
-
-**Connection budget** (연결 예산):
-The range of `conn_index` values one market's plan may use. Bybit counts 500 new connections per 5 minutes over every market of `stream.bybit.com`, so the budgets of all markets together stay ≤ 250.
-_Avoid_: connection limit (that is Bybit's)
-
-**Open file** (열린 파일):
-The collector's file of one connection and one UTC hour under `crypto/l0/_open/`, one zstd level-3 stream, locked by its writer until the frame end and the last fsync.
-_Avoid_: raw file, buffer file
-
-**Market slot** (시장 슬롯):
-A venue market's fixed position (Bybit: linear 0, inverse 1, spot 2); slot `k` owns `conn_id`s `[max(k << 28, 1), (k + 1) << 28)`, so the sealer reads a record's market from its `conn_id` (ADR-019).
-_Avoid_: market id, shard
-
-**Plan slot** (연결 자리):
-One `ConnPlan` of a feed (`conn_index`): its topics keep their slot across reconnects and day-change switches; the collector's receive budget is counted per slot.
-_Avoid_: connection (a slot has a new connection after each reconnect)
-
-**Disk floor** (디스크 하한):
-Free space of the lake below which the collector keeps only the traded topics (`traded_channels`) and writes a `disk_floor` note per dropped topic; it collects everything again above floor plus margin.
-_Avoid_: quota
-
-**Writer beat** (쓰기 박동):
-The collector's writer loop marking itself alive once a second after a tick in which every file tick succeeded, also without frames: it sets `md_collector_heartbeat_ts` and sends `WATCHDOG=1`; a stuck or failed write stops it, a quiet venue does not.
-_Avoid_: heartbeat of the venue, keepalive (that is the WebSocket ping)
+### Direct alerts
 
 **Direct alert** (직접 알림):
-A Telegram message sent by the process itself (alert-direct), not through the observability stack, with the repeat rule: once at start, every 5 min while the condition lasts, once at clear; prefixes `[MD P1]` (md-collector), `[OMS P1]` (oms-node, C-ALERT), `[WATCH P1]` (the watcher, whose own sender rewrites the same rules without linking alert-direct, C-WATCH part 10). With a second channel configured, every direct alert also goes there.
+A Telegram message sent by the process itself (alert-direct), not through the observability stack, with the repeat rule: once at start, every 5 min while the condition lasts, once at clear; prefixes `[MD P1]` (the market-data collector of quant-data-platform), `[OMS P1]` (oms-node, C-ALERT), `[WATCH P1]` (the watcher, whose own sender rewrites the same rules without linking alert-direct, C-WATCH part 10). With a second channel configured, every direct alert also goes there.
 _Avoid_: notification (the stack's alerts are `[MON P?]`)
 
 **Second channel** (둘째 채널):
-A push service besides Telegram for direct alerts (alert-direct `SecondChannel`, design §7.7): it gets a copy of every message through its own bounded outbox and thread, and the Telegram-down notice. Which service is not decided (D3); md-collector and the OMS run without one (the OMS accepts only `second_channel = "none"`; `alerts::start` takes one for tests).
+A push service besides Telegram for direct alerts (alert-direct `SecondChannel`, design §7.7): it gets a copy of every message through its own bounded outbox and thread, and the Telegram-down notice. Which service is not decided (D3); the collector and the OMS run without one (the OMS accepts only `second_channel = "none"`; `alerts::start` takes one for tests).
 _Avoid_: backup bot (it is the same bot that fails), fallback route (that is the pinned Telegram IP)
 
 **Telegram relay** (텔레그램 중계):
@@ -360,47 +308,6 @@ _Avoid_: alert rule (that is vmalert's, U20b), hold (a hold is one source of con
 How long an alert condition must hold at every evaluation before its start is sent: 0 for latches and operator acts, `alert.grace_ms` (30 s) for states every reconnect or boot passes through. A condition that ends inside its grace sends nothing.
 _Avoid_: debounce (the clear is not delayed), delay
 
-**Hour seal** (시간별 봉인):
-The sealer's move of a closed hour's open files into the day files, recorded by a begin and a done entry of the seal log; lossless and restartable at any step.
-_Avoid_: compaction, flush
-
-**Day seal** (일별 봉인):
-The rename of a complete date's `.partial` files to their sealed names, with a sidecar and one manifest line each; a sealed file never changes again.
-_Avoid_: finalize, close
-
-**Session run** (세션 구간):
-The records of one collector session inside one frame of a by_symbol day file; listed in the done entry and, joined, in the manifest line's `sessions`, so that `rec_no` gives a record's session.
-_Avoid_: segment, batch
-
-**Checkpoint row** (체크포인트 행):
-A derived `book_msg` row (`kind = 2`) at the start of an L1 hour (or day) file: the full book of the connection followed then, with the lineage of the last record applied; written only while the symbol has book state.
-_Avoid_: snapshot (that is the venue's message)
-
-**Complete hour** (완성된 시간):
-An hour of a topic's L1 rows that no record left to read (pass 1 knows the least hour of the rest of each file) and no hour start still to apply (a checkpoint row goes to its own hour) can add a row to; the archiver sorts and writes it then and frees it, so a replay holds about two hours of rows, not the date (ADR-048).
-_Avoid_: closed hour, sealed hour (those are the collector's and the sealer's hours of L0)
-
-**Book state** (호가 상태):
-What replay holds for a symbol between a snapshot row and the first break (a sequence gap, a parse error, the end of every connection that carries the topic, a `collector_down`, `disk_floor` or `stale` note); checkpoint rows exist only inside it.
-_Avoid_: book (the in-memory structure), sync
-
-**Followed connection** (따라가는 연결):
-The connection whose messages replay applies to the book of a topic; it moves by a handover (overlapping connection) or a reconnect.
-_Avoid_: active connection, primary
-
-**Carry-in** (이어받기):
-The replay of the date before, without rows, that gives the book state at 00:00:00 of the date being built.
-_Avoid_: warm-up, backfill
-
-**Seal log** (봉인 기록):
-The JSON lines of one hour's seal: begin entries (sources and target offsets) and the done entry (offsets, counts, SHA-256, session runs).
-_Avoid_: journal (that is the OMS's), WAL
-
-**First hour** (첫 시간):
-The first UTC hour the seal seals (`md-lake seal --first-hour`, F7); an earlier hour's open files are never sealed and stay in `_open`. Readers take it from the lake: the earliest hour with a seal log (ADR-041).
-_Avoid_: start hour, collector start (the collector may start inside the hour before)
-
-
 ### Deployment
 
 **Test wiring** (시험 배선):
@@ -412,76 +319,48 @@ A process test that starts the real `oms-node` (a `failpoints` build with the By
 _Avoid_: end-to-end test (`e2e` is the OMS with `simvenue`), integration test (the watcher's own runtime tests use fake sockets)
 
 **Trading slice** (거래 슬라이스):
-The systemd slice `trading.slice` that holds the trading services (the market-data collector, the OMS, the watcher and the projector): `CPUWeight=1000`, and a `MemoryMin` at least the sum of its units' `MemoryMin`, because cgroup v2 limits a child's reservation by its ancestors' (ADR-035).
+The systemd slice `trading.slice` that holds the trading services (the market-data collector, whose unit is in quant-data-platform, the OMS, the watcher and the projector): `CPUWeight=1000`, and a `MemoryMin` at least the sum of its units' `MemoryMin`, because cgroup v2 limits a child's reservation by its ancestors' (ADR-035).
 _Avoid_: research slice (that is where research jobs go, with `MemoryHigh=8G`), cgroup
 
 **Daily-job lock** (일일 작업 잠금):
-The file `/run/lock/hl-oms-daily.lock` that every daily job (archiver and audit runs of every venue) takes with `flock` before it starts, so only one runs at a time and their memory caps never add up. Every user of it runs as root (ADR-035).
+The file `/run/lock/hl-oms-daily.lock` that every daily job of quant-data-platform (archiver, audit and export) takes with `flock` before it starts, so only one runs at a time and their memory caps never add up (ADR-035).
 _Avoid_: seal lock (that is `md-lake seal`'s own lock, exit 3)
 
 **Daily-job alert** (일일 작업 알림):
-The alert `DailyJobFailed` (P2) that a daily job (seal, archiver, audit, export, and `macro.service` and `kr.service` of another repository) raises itself when it fails: its `OnFailure=` starts `daily-job-alert@<unit>.service`, which posts it straight to the loopback Alertmanager (not through vmalert), and its `OnSuccess=` starts `daily-job-resolve@<unit>.service`, which resolves it (ADR-043). When Alertmanager or the relay is down, `systemctl list-units --failed` is still the check.
+The alert `DailyJobFailed` (P2) that a daily job (seal, archiver, audit, export, `macro.service` and `kr.service`, all units of quant-data-platform) raises itself when it fails: its `OnFailure=` starts `daily-job-alert@<unit>.service`, which posts it straight to the loopback Alertmanager (not through vmalert), and its `OnSuccess=` starts `daily-job-resolve@<unit>.service`, which resolves it (ADR-043). When Alertmanager or the relay is down, `systemctl list-units --failed` is still the check.
 _Avoid_: unit-state metric (the handler's gauges are the daily-job metrics, below), OnFailure hook (that is the unit key, not the alert)
 
 **Daily-job metrics** (일일 작업 지표):
-The gauges `daily_job_*` (last result, last end and success time, duration, memory peak and cap, CPU seconds), labelled `job` (the template name) and `venue`, that the daily-job alert's handler pushes to the loopback VictoriaMetrics after its alert, from `systemctl show` of the job unit that just ended. One sample per run; the crypto dashboard draws them (ADR-045), except those of `macro`, which are on the macro dashboard of quant-data-platform, and of `kr`, which no dashboard draws.
+The gauges `daily_job_*` (last result, last end and success time, duration, memory peak and cap, CPU seconds), labelled `job` (the template name) and `venue`, that the daily-job alert's handler pushes to the loopback VictoriaMetrics after its alert, from `systemctl show` of the job unit that just ended. One sample per run; the crypto dashboard of quant-data-platform draws them (ADR-045), except those of `macro`, which are on its macro dashboard, and of `kr`, which no dashboard draws.
 _Avoid_: job exporter (nothing is scraped; the handler pushes once per run), unit state (only the ended run's values, not the running unit)
-
-**Lake content metrics** (레이크 내용 지표):
-The gauges the archiver pushes with `--vm` for each date it commits: rows per L1 table, gap rows per kind (every kind of the contract, 0 included), trade rows dropped by de-duplication, unattributed drops, on-disk L0 bytes per channel, trades and price range per market and symbol, and crossed book rows. Each has the sample time at the end of its UTC date (`date + 1 day − 1 ms`) and no date label, so a series is one point per day; at the end of a run the archiver also pushes how far L1 is built and how many dates wait (ADR-046).
-_Avoid_: audit metrics (`lake_audit_*` come from the qdp auditor and say whether files are intact, not whether a day looks normal), date label
-
-**Daily goal** (하루 목표):
-Yesterday's UTC date is in L1 by 03:00 UTC (12:00 KST) and audited after it. The crypto dashboard's stat "어제 데이터 완료" shows both halves; the alert `LakeDailyIncomplete` (P2, per venue) covers the L1 half from `lake_l1_built_through_ts`, and `LakeAuditStale` and `LakeAuditFailed` the audit half (ADR-046).
-_Avoid_: SLA (no one outside is promised anything), freshness (the per-stage ages on that dashboard are its parts)
-
-**Baseline** (기준선):
-The median of a series over earlier days or hours, drawn beside it to show what a normal value is: 7 days for the L1 rows per table and the bytes per message, 1 day for a symbol's spread. A judgement (판단(모델 아님)), not a rule; only `LakeDailyIncomplete` alerts (ADR-046).
-_Avoid_: threshold (a baseline sets no alert), anomaly model
 
 **Stop permission** (정지 권한):
 The polkit rule `deploy/observability/polkit/50-hl-oms-watcher-stop.rules`: processes of the user `hloms` (the watcher) may run `StopUnit` on `oms-node.service`, nothing else; start, restart, kill and every other unit stay refused. It is what lets the watcher's kill step K3 (`systemctl stop`) work; whether systemd passes the unit and verb to polkit is assumption A-22 (ADR-036).
 _Avoid_: kill permission (the kill itself is the marker, `watcher_kill` and the cancel-all; this is one step of it), sudo rule
 
 **Journal mount assert** (저널 마운트 확인):
-`AssertPathIsMountPoint=/mnt/nvme/hl-oms-journal` in the OMS, watcher, projector and export units: without the journal's own file system the start fails loudly, because the path would be a plain directory where an OMS begins a new, empty journal without its kill latch (ADR-036).
+`AssertPathIsMountPoint=/mnt/nvme/hl-oms-journal` in the OMS, watcher and projector units (and in the export unit of quant-data-platform): without the journal's own file system the start fails loudly, because the path would be a plain directory where an OMS begins a new, empty journal without its kill latch (ADR-036).
 _Avoid_: `RequiresMountsFor=` (only orders and pulls in a mount unit that may not exist), condition (a `Condition…` skips the unit silently)
 
 **Trading venue list** (거래 거래소 목록):
-`trading` in `deploy/observability/venues.toml`: the venues an OMS on this PC trades. Each must be a venue the watcher labels (`("venue", "<V>")` in `crates/watcher/src/metrics.rs`, rule R13), and each gets `OmsDown`, `ProjectorDown` and `JournalDiskGaugeMissing` (rule R6). It is separate from `venues`, the venues the collector records (ADR-037).
-_Avoid_: venue list (that is the collector's `venues`)
+`trading` in `deploy/observability/venues.toml`: the venues an OMS on this PC trades. Each must be a venue the watcher labels (`("venue", "<V>")` in `crates/watcher/src/metrics.rs`, rule R13), and each gets `OmsDown`, `ProjectorDown` and `JournalDiskGaugeMissing` (rule R6). It is separate from the venues the collector records, a list in quant-data-platform (ADR-037).
+_Avoid_: venue list (that is the collector's)
 
 **Hold alert class** (보류 알림 등급):
 One of the four groups a hold reason of `Core::holds(None)` belongs to for alerting: latched (P1 at once, also while the OMS is down; a person clears it with a command, except `storage_low`, which clears by itself once space is made), gate (`unmonitored`, on at every start until the watcher's first heartbeat; P1 after 2 min with the OMS up, that is not `OmsDown` in the same 30 s window), passing (clears by itself; P1 after 5 min with the OMS up) and operator (`operator_account`; P3). Rule R12 keeps every reason in exactly one class (ADR-037).
 _Avoid_: hold severity (a class decides the delay and the OMS-up gate as well as the severity)
 
-**Dashboard scale rule** (대시보드 규모 규칙):
-The rule (G11) that a dashboard does not grow with the number of symbols: no symbol variable, and every selector of a metric with a `symbol` label is inside an aggregation that drops it, or the whole expression is a `topk`/`bottomk` table of at most 20 rows on an instant query (ADR-044).
-_Avoid_: cardinality limit (the rule is on what a dashboard draws, not on the series stored)
-
 **Install map** (설치 지도):
 `deploy/observability/install.toml`: each repository file under `deploy/observability/` with the absolute path and mode it is installed to. The operator installs from it; this repository installs nothing (ADR-035).
 _Avoid_: manifest (that is the lake's), package
 
-**Verify stamp** (확인 도장):
-An empty file `/var/lib/qdp-crypto-audit/verify-<venue>-<date>.stamp` that the audit script touches (as `….stamp.new`) before it runs `md-lake verify` on a date, and moves over the old stamp only when verify succeeds. A sealed file of the date whose status changed (ctime) after the stamp makes the next run verify the date again, also a file sealed while verify ran (ADR-035). A stamp later than the run's start (the clock was set back) counts as missing.
-_Avoid_: verify result (that is `crypto/l0/_verify/venue=<v>/date=<d>.json`, written by verify), seal log
-
 **Metric catalogue** (지표 목록):
-The metric names a vmalert rule may use: the rows of `deploy/observability/metrics.toml` (a metric hl-oms pushes, each with the source file that has the name as a literal; or a metric of the stack itself), the metrics of the pinned qdp list `contracts/lake/xrepo/metrics.json`, and the `record` names of the rule files. One name has one writer. The deployment check fails on a rule name outside it (ADR-035).
-_Avoid_: registry (that is `registry/`), metric list (ambiguous with the qdp file)
+The metric names a vmalert rule may use: the rows of `deploy/observability/metrics.toml` (a metric hl-oms pushes, each with the source file that has the name as a literal; a metric of the stack itself; or a metric that quant-data-platform writes, known here by its name and labels only), and the `record` names of the rule files. One name has one writer. The deployment check fails on a rule name outside it (ADR-035).
+_Avoid_: registry (that is `registry/`), metric list (ambiguous with the one of quant-data-platform)
 
 **Alert rule** (알림 규칙):
 A vmalert rule with `alert:` in `deploy/observability/vmalert/`, evaluated from the stored metrics or logs and sent through Alertmanager with a severity label `P1`, `P2` or `P3` (or `watchdog`).
 _Avoid_: direct alert (that is sent by the process itself, `[MD P1]`, `[OMS P1]`), alert condition (that is a row of C-ALERT)
-
-**Collector liveness rule** (수집기 생존 규칙):
-The P1 alert rule `MdCollectorDown`, one per venue of `deploy/observability/venues.toml`: the collector's heartbeat is more than 60 s old, or absent for 2 min. It exists because a dead collector cannot send its own `[MD P1]` while raw market data is being lost (ADR-035).
-_Avoid_: watchdog (the systemd `WatchdogSec` restarts a stuck collector; the Watchdog alert is the stack's own signal), heartbeat (that is the metric)
-
-**Days left** (남은 일수):
-The recording rule `lake_disk_days_left`: the lake disk's free bytes divided by the bytes lost per day over the last 24 h (at least 1 byte a day), computed by vmalert from the stored series, so a collector restart does not reset it. Below 7 is P2, below 2 is P1, after a 12 h warm-up (ADR-035).
-_Avoid_: disk floor (that is the collector's own `[MD P1]` threshold), disk usage percent
 
 **Watchdog alert** (Watchdog 알림):
 The alert rule `Watchdog` with expression `vector(1)` and severity `watchdog`: it fires all the time, so an outside dead-man service that stops receiving it knows the stack is dead. Exactly one exists. Until the outside service is chosen it goes to a receiver with no integration (ADR-035).
