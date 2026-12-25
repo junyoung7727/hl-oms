@@ -650,10 +650,6 @@ mainnet은 `[kill]` 없이 시작하지 않는다. testnet과 가상 거래소�
 한도를 줄이는 변경은 받는다. 새 한도는 다음 주문부터 적용되고 이미 열린 주문과 포지션은 그대로다.
 열린 주문이나 포지션이 있는 전략·종목을 설정에서 빼면 거부한다. 먼저 주문을 정리한다.
 
-### 9.1 레이크 계약 3과 `hllake`로 올리기 (한 번)
-
-quant-data-platform `docs/runbook.md`로 옮겼다.
-
 ## 10. Hyperliquid testnet 첫 실행 (허가가 있을 때)
 
 Hyperliquid 주문 경로는 실제 거래소에서 실행된 적이 없고, 지금은 주문이 허가되지 않았다(U-09). Bybit는 `bybit-testnet` 시험 묶음이 테스트넷에서 최소 금액 주문을 내 본다(`docs/verification.md` 4.1). 허가를 받으면 다음 순서로 한다.

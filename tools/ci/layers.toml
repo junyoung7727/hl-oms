@@ -33,6 +33,12 @@ why = "the core links no outside crate but serde (ADR-002); its standard-library
 crates = ["oms-core"]
 allow = ["serde", "serde_json"]
 
+[[outside]]
+why = "market data lives in quant-data-platform, which depends on this repository; no crate here links it back"
+from = ["*"]
+names = ["md-*", "lake-dag", "oms-export"]
+sources = ["quant-data-platform"]
+
 [[text]]
 why = "only the Bybit gateway creates or amends orders (the watcher has no order path, ADR-032)"
 strings = ["/v5/order/create", "/v5/order/amend"]

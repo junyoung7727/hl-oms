@@ -30,6 +30,23 @@ const WATCHDOG: &str = "Watchdog";
 /// R5: the Watchdog's file and group (R7 pins the group's interval).
 const WATCHDOG_AT: (&str, &str) = ("system.rules.json", "watchdog");
 
+/// R5: the rule groups of quant-data-platform. vmalert loads both
+/// repositories' files together, and one group name stands for one group.
+const QDP_GROUPS: &[&str] = &[
+    "kr",
+    "lake",
+    "lake-audit",
+    "lake-dag",
+    "lake-dag-stream",
+    "lake-recording",
+    "macro",
+    "macro-recording",
+    "market-data",
+    "market-data-baseline",
+    "md-logs",
+    "md-logs-recording",
+];
+
 /// R6: per trading venue (`trading` in `venues.toml`), one alert of each
 /// name, with this severity, in this file and group, no `for`, and this
 /// expression with `<V>` replaced by the venue: the OMS's liveness (design §8.3 B3), the projector that is its only witness, the
@@ -400,7 +417,7 @@ pub fn norm(e: &str) -> String {
 /// their shape.
 pub fn collect(p: &Parsed) -> (Vec<Rule<'_>>, Vec<Finding>) {
     let (mut rules, mut out) = (Vec::new(), Vec::new());
-    let mut names = BTreeSet::new();
+    let mut names: BTreeSet<&str> = QDP_GROUPS.iter().copied().collect();
     for (path, doc) in &p.json {
         let Some(logs) = rule_file(path) else {
             continue;
@@ -422,7 +439,12 @@ pub fn collect(p: &Parsed) -> (Vec<Rule<'_>>, Vec<Finding>) {
                 continue;
             }
             if !names.insert(name) {
-                finding(&mut out, path, "R5", format!("group {name} is given twice"));
+                finding(
+                    &mut out,
+                    path,
+                    "R5",
+                    format!("group {name} is given twice (quant-data-platform has {QDP_GROUPS:?})"),
+                );
             }
             let kind = g.get("type");
             let vlogs = logs || kind.and_then(Value::as_str) == Some("vlogs");
@@ -1245,6 +1267,20 @@ fn an_alert_without_a_severity_or_summary_fails() {
         },
         &["R5"],
     );
+}
+
+#[test]
+fn a_group_name_of_quant_data_platform_is_refused() {
+    let mut t = Tree::real();
+    edit(&mut t, OMS, |v| {
+        let mut extra = v["groups"][0].clone();
+        extra["name"] = serde_json::json!("lake");
+        extra["rules"] = serde_json::json!([]);
+        v["groups"].as_array_mut().unwrap().push(extra);
+    });
+    let f = crate::check(&t);
+    assert_rules(&f, &["R5"]);
+    assert!(f[0].text.contains("quant-data-platform"), "{f:?}");
 }
 
 #[test]

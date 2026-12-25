@@ -471,8 +471,11 @@ fn panel_type(p: &Value) -> &str {
     p.get("type").and_then(Value::as_str).unwrap_or("")
 }
 
+/// G6: the boards of quant-data-platform, which the same Grafana loads.
+const QDP_UIDS: &[&str] = &["crypto", "macro", "quality", "quant-integrity"];
+
 fn g6_panels(boards: &[(&str, &Value)], out: &mut Vec<Finding>) {
-    let mut uids = BTreeSet::new();
+    let mut uids: BTreeSet<&str> = QDP_UIDS.iter().copied().collect();
     for &(path, d) in boards {
         let uid = d.get("uid").and_then(Value::as_str).unwrap_or("");
         if uid.is_empty() || !uids.insert(uid) {
@@ -480,7 +483,7 @@ fn g6_panels(boards: &[(&str, &Value)], out: &mut Vec<Finding>) {
                 out,
                 path,
                 "G6",
-                format!("uid {uid:?} must be set and unique"),
+                format!("uid {uid:?} must be set and unique (quant-data-platform has {QDP_UIDS:?})"),
             );
         }
         let mut texts = Vec::new();
@@ -1140,6 +1143,12 @@ fn a_dashboard_panel_with_an_unknown_datasource_fails() {
     // the system board again.
     let copy = |v: &mut Value| v["title"] = json!("extra");
     assert_rules(&crate::check(&with_extra_board(copy)), &["G6", "G8"]);
+    // A uid that a board of quant-data-platform has.
+    let theirs = |v: &mut Value| {
+        v["uid"] = json!("crypto");
+        v["title"] = json!("extra");
+    };
+    assert_rules(&crate::check(&with_extra_board(theirs)), &["G6"]);
     // A second dashboard, installed, without a uid: Grafana would invent one.
     let no_uid = |v: &mut Value| {
         v.as_object_mut().unwrap().remove("uid");
