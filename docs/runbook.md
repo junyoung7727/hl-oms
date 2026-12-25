@@ -705,7 +705,7 @@ mainnet은 `mainnet_confirmed = true`가 있어야 열린다(U-09). 증거금 �
 
 아카이버, 감사, 내보내기는 잠금 `/run/lock/hl-oms-daily.lock` 아래서 한 번에 하나만 돈다. 꺼져 있어 놓친 실행은 부팅 때 한 번 돈다.
 
-**`DailyJobFailed`(P2)가 왔다.** `journalctl -u <단위>`로 원인을 보고 아래 절의 종료 코드 표로 간다. 고친 뒤 `systemctl start <단위>`로 다시 돌리면 해소 문자가 온다. 문자가 "작업이 돌지 못함"이면 의존 단위나 마운트의 실패다(`systemctl status <단위>`). 알림은 26시간(거시지표 수집 `macro.service`는 74시간) 뒤 저절로 끝나고 Alertmanager가 다시 시작되면 사라지므로, 고쳤는지는 `systemctl list-units --failed 'md-*' 'crypto-lake-audit*' 'oms-export*' 'macro.service'`와 D6(거시지표는 D8)로 본다. `macro.service`는 quant-data-platform의 단위이고 알림 처리기만 함께 쓴다.
+**`DailyJobFailed`(P2)가 왔다.** `journalctl -u <단위>`로 원인을 보고 아래 절의 종료 코드 표로 간다. 고친 뒤 `systemctl start <단위>`로 다시 돌리면 해소 문자가 온다. 문자가 "작업이 돌지 못함"이면 의존 단위나 마운트의 실패다(`systemctl status <단위>`). 알림은 26시간(거시지표 수집 `macro.service`는 74시간) 뒤 저절로 끝나고 Alertmanager가 다시 시작되면 사라지므로, 고쳤는지는 `systemctl list-units --failed 'md-*' 'crypto-lake-audit*' 'oms-export*' 'macro.service'`와 코인 화면(거시지표는 거시 화면)으로 본다. `macro.service`는 quant-data-platform의 단위이고 알림 처리기만 함께 쓴다.
 
 ### 11.1 수집기
 
@@ -894,7 +894,7 @@ WHERE kind = 'clock_step';
    ```
 
 3. `summary`를 고치면 `vmalert/tests/*.test.json`의 `exp_annotations`도 같은 글로 고친다.
-4. 2.3의 설치 명령으로 넣고 그 단위를 다시 시작한다. 설치 명령은 파일을 지우지 않으므로, `install.toml`에서 뺀 화면은 `/etc/hl-oms-obs/grafana/dashboards/`에서 손으로 지운다(`macro.json`은 quant-data-platform의 것이라 남기고, 그 옛 이름인 `d8-macro.json`은 지운다). Grafana 화면은 파일만 바꾸면 다시 읽는다. `grafana.ini`를 넣었으면 `http_addr`를 다시 바꾼다.
+4. 2.3의 설치 명령으로 넣고 그 단위를 다시 시작한다. 설치 명령은 파일을 지우지 않으므로, `install.toml`에서 뺀 화면은 `/etc/hl-oms-obs/grafana/dashboards/`에서 손으로 지운다(`macro.json`은 quant-data-platform의 것이라 남기고, 그 옛 이름인 `d8-macro.json`은 지운다). Grafana는 화면 파일을 바꾸거나 지우면 다시 읽고, 지운 파일의 화면을 목록에서 없앤다. `grafana.ini`를 넣었으면 `http_addr`를 다시 바꾼다.
 
 관리자 암호 파일을 첫 시작 뒤에 바꾸면 이렇게 맞춘다(시험하지 않았다):
 
