@@ -1036,7 +1036,7 @@ fn each_strategy_has_its_own_price_funding_and_fee_result() {
     let s = projected("strategy-pnl", &h);
     assert_eq!(strategy_pnl(&s, "a"), [Some(10.0), Some(-2.0), Some(-0.2)]);
     assert_eq!(strategy_pnl(&s, "b"), [Some(5.0), Some(1.0), Some(-0.1)]);
-    assert_eq!(strategy_pnl(&s, "unattributed"), [None; 3]);
+    assert_eq!(strategy_pnl(&s, "unattributed"), [Some(0.0); 3]);
 }
 
 #[test]
@@ -1046,11 +1046,37 @@ fn a_strategy_that_never_traded_has_a_result_of_zero() {
 }
 
 #[test]
-fn a_position_without_a_known_price_has_no_price_result() {
+fn a_position_without_a_reference_price_is_valued_at_its_last_trade() {
     let mut h = H::ready();
-    trade(&mut h, "a", "a1", Side::Buy, "2", "100", "0.2");
+    trade(&mut h, "a", "a1", Side::Buy, "1", "100", "0.2");
+    trade(&mut h, "a", "a2", Side::Buy, "1", "110", "0");
     let s = projected("strategy-pnl-no-mark", &h);
-    assert_eq!(strategy_pnl(&s, "a"), [None, Some(0.0), Some(-0.2)]);
+    assert_eq!(strategy_pnl(&s, "a"), [Some(10.0), Some(0.0), Some(-0.2)]);
+}
+
+#[test]
+fn a_fill_without_an_order_of_ours_belongs_to_no_strategy() {
+    let mut h = H::ready();
+    trade(&mut h, "a", "a1", Side::Buy, "1", "100", "0");
+    let venue_ts = h.now;
+    h.venue(VenueInput::Fill(FillIn {
+        key: fkey("ext1"),
+        order_id: None,
+        venue_oid: Some(void("manual")),
+        instrument: iid("X"),
+        side: Side::Sell,
+        qty: q("2"),
+        px: px("110"),
+        fee: amt("0.3"),
+        venue_ts,
+        is_maker: None,
+        recv_ns: None,
+    }));
+    h.ref_price("X", "105");
+    let s = projected("strategy-pnl-external", &h);
+    assert_eq!(strategy_pnl(&s, "a"), [Some(5.0), Some(0.0), Some(0.0)]);
+    let want = [Some(10.0), Some(0.0), Some(-0.3)];
+    assert_eq!(strategy_pnl(&s, "unattributed"), want);
 }
 
 #[test]
@@ -1113,6 +1139,43 @@ fn moving_a_position_between_ledgers_keeps_the_total_result() {
     );
     // Bought at 100, taken away at 90, whatever the price does later.
     assert_eq!((a, u), (-5.0, -5.0));
+}
+
+fn adjust(h: &mut H, ledger: Ledger, delta: &str) {
+    h.op(OperatorCmd::AdjustPosition {
+        instrument: iid("X"),
+        ledger,
+        delta: sq(delta),
+        note: "moved".into(),
+    })
+    .unwrap();
+}
+
+#[test]
+fn a_price_move_between_the_two_halves_of_a_transfer_changes_no_result() {
+    let mut h = H::ready();
+    trade(&mut h, "a", "a1", Side::Buy, "1", "100", "0");
+    h.ref_price("X", "95");
+    adjust(&mut h, Ledger::Strategy(sid("a")), "-1");
+    h.ref_price("X", "105");
+    adjust(&mut h, Ledger::Strategy(sid("b")), "1");
+    let s = projected("strategy-pnl-transfer", &h);
+    assert_eq!(strategy_pnl(&s, "a")[0], Some(-5.0));
+    assert_eq!(strategy_pnl(&s, "b")[0], Some(10.0));
+}
+
+#[test]
+fn funding_booked_after_a_transfer_stays_with_the_holder_at_settlement() {
+    let mut h = H::ready();
+    trade(&mut h, "a", "a1", Side::Buy, "2", "100", "0");
+    let settled = h.now;
+    h.advance(1_000_000);
+    adjust(&mut h, Ledger::Strategy(sid("a")), "-2");
+    adjust(&mut h, Ledger::Strategy(sid("b")), "2");
+    funding(&mut h, "f1", "1", settled);
+    let s = projected("strategy-funding-transfer", &h);
+    assert_eq!(strategy_pnl(&s, "a")[1], Some(-1.0));
+    assert_eq!(strategy_pnl(&s, "b")[1], Some(0.0));
 }
 
 #[test]

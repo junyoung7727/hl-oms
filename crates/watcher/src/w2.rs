@@ -190,12 +190,15 @@ impl Logic for W2 {
     }
 
     /// A symbol that went flat has no row: it is 0 from then on.
-    fn sizes(&self) -> BTreeMap<String, f64> {
+    fn sizes(&self) -> Option<BTreeMap<String, f64>> {
         let flat = self.seen.keys().map(|s| (s, Dec::ZERO));
         let read = self.rows.iter().map(|(s, r)| (s, r.size));
-        flat.chain(read)
-            .filter_map(|(s, d)| Some((s.clone(), d.to_string().parse().ok()?)))
-            .collect()
+        let sizes = flat.chain(read);
+        Some(
+            sizes
+                .filter_map(|(s, d)| Some((s.clone(), d.to_string().parse().ok()?)))
+                .collect(),
+        )
     }
 
     fn young_defers_at_first_sighting(&self) -> bool {

@@ -15,7 +15,7 @@
 //! | `oms_open_orders`, `oms_in_doubt_orders`, `oms_parked_fills` | counts |
 //! | `oms_position_qty{symbol}` | account book position |
 //! | `oms_realized_pnl{symbol}`, `oms_upnl{symbol}` | average-cost method ([`crate::pnl`]); `oms_upnl` at the reference price, absent without one |
-//! | `oms_strategy_pnl_usdt{strategy,kind}` | the result since the journal began ([`crate::strategy_pnl`]): `kind` is `price` (absent while a position has no reference price), `funding` or `fee`; every configured strategy, and `unattributed` when it has a book |
+//! | `oms_strategy_pnl_usdt{strategy,kind}` | the result since the journal began ([`crate::strategy_pnl`]): `kind` is `price`, `funding` or `fee`; every configured strategy and `unattributed` |
 //! | `oms_open_order_count`, `oms_open_order_notional_usdt`, `oms_open_order_age_s` `{strategy,symbol,side,state}` | open orders ([`open_order_groups`]): how many, their unfilled quantity × limit price, the age of the oldest; a group that emptied is pushed as 0 once |
 //! | `oms_account_value` | of the last margin report |
 //! | `oms_account_mm_ratio` | maintenance margin ÷ margin balance of the last margin report (the venue liquidates at 1); absent without a cross-margin account or a balance |
@@ -34,7 +34,7 @@
 //! `oms_rate_tokens` is not here: the OMS has no venue rate budget yet (U17).
 
 use crate::pnl::Pnl;
-use crate::strategy_pnl::{Parts, StrategyPnl};
+use crate::strategy_pnl::{StrategyPnl, UNATTRIBUTED};
 use obs_push::Sample;
 use oms_core::num::SCALE;
 use oms_core::{Core, LeverageType, Order, Phase, Side};
@@ -163,7 +163,7 @@ pub fn open_order_groups(core: &Core, now_us: u64) -> BTreeMap<OrderGroup, OpenO
         );
         let g = out.entry(key).or_default();
         g.count += 1;
-        g.notional += dec(o.qty.0 - o.cum_qty.0).max(0.0) * dec(o.px.0);
+        g.notional += dec(o.reserved.0) * dec(o.px.0);
         g.age_s = g
             .age_s
             .max(now_us.saturating_sub(o.accepted_at) as f64 / 1e6);
@@ -252,25 +252,14 @@ pub fn samples(v: &View<'_>) -> Vec<Sample> {
             .find(|(i, _)| i.as_str() == sym)
             .map(|(_, r)| dec(r.px.0))
     });
+    results.entry(UNATTRIBUTED.to_string()).or_default();
     for s in core.config.strategies.keys() {
-        results.entry(s.to_string()).or_insert(Parts {
-            price: Some(0.0),
-            ..Parts::default()
-        });
+        results.entry(s.to_string()).or_default();
     }
     for (strategy, r) in &results {
-        for (kind, value) in [
-            ("price", r.price),
-            ("funding", Some(r.funding)),
-            ("fee", Some(r.fee)),
-        ] {
-            if let Some(value) = value {
-                o.push(
-                    "oms_strategy_pnl_usdt",
-                    &[("strategy", strategy), ("kind", kind)],
-                    value,
-                );
-            }
+        for (kind, value) in [("price", r.price), ("funding", r.funding), ("fee", r.fee)] {
+            let l = [("strategy", strategy.as_str()), ("kind", kind)];
+            o.push("oms_strategy_pnl_usdt", &l, value);
         }
     }
     let mut groups = open_order_groups(core, v.now_us);

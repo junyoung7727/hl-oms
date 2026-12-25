@@ -6,15 +6,18 @@
 //!
 //! | part | rule |
 //! |---|---|
-//! | price | average-cost result ([`crate::pnl`]) of the strategy's own fills, realised and unrealised at the reference price |
+//! | price | average-cost result ([`crate::pnl`]) of the strategy's own fills, realised and unrealised at the reference price (else at the last trade) |
 //! | fee | the fees of its own fills, as a loss |
 //! | funding | the account's payment × its signed position ÷ the sum of all positions, both at the settlement time |
 //!
 //! - Fills without an order of ours and position changes by the venue
 //!   belong to [`UNATTRIBUTED`].
-//! - An adjustment is a trade at the reference price of that moment, so
-//!   moving a quantity from one book to another keeps the total. Without a
-//!   price yet, the quantity counts from the first one.
+//! - An adjustment is a trade at the reference price of that moment. The
+//!   opposite adjustment of another book within 24 h is taken as the second
+//!   half of a transfer and gets the price of the first, so moving a
+//!   quantity from one book to another keeps the total.
+//! - Without a reference price the last trade gives the price. With neither,
+//!   an adjusted quantity counts from the first price seen.
 //! - Funding with no position left to share by belongs to [`UNATTRIBUTED`].
 //! - The venue settles the net position only: what a long and a short of
 //!   two strategies would have paid each other at a net of 0 is not seen.
@@ -44,15 +47,19 @@ struct Book {
 struct Instrument {
     /// By strategy.
     books: BTreeMap<String, Book>,
-    /// Recent trades: venue time, strategy, signed quantity.
+    /// Recent trades and adjustments: time, strategy, signed quantity.
     trades: Vec<(u64, String, i128)>,
+    /// Adjustments whose opposite half has not come: time, strategy, signed
+    /// quantity, price.
+    halves: Vec<(u64, String, i128, f64)>,
+    /// The price of the last trade or the first reference price.
+    last_px: Option<f64>,
 }
 
 /// The parts of one strategy; each adds to its result.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Parts {
-    /// `None`: a position whose value is not known yet (no reference price).
-    pub price: Option<f64>,
+    pub price: f64,
     pub funding: f64,
     pub fee: f64,
 }
@@ -107,26 +114,47 @@ impl StrategyPnl {
         let b = i.books.entry(strategy.to_string()).or_default();
         b.pnl.trade(qty, px, 0.0);
         b.fee += fee;
+        i.last_px = Some(px);
         i.note(strategy, qty, venue_ts);
     }
 
-    /// An adjustment of `qty`, at `mark` when a reference price is known.
-    pub fn adjust(&mut self, strategy: &str, instrument: &str, qty: i128, mark: Option<f64>) {
-        let b = self
-            .at(instrument)
-            .books
-            .entry(strategy.to_string())
-            .or_default();
-        match mark {
+    /// An adjustment of `qty` recorded at `at`; `mark` is the reference
+    /// price, when one is known.
+    pub fn adjust(
+        &mut self,
+        strategy: &str,
+        instrument: &str,
+        qty: i128,
+        mark: Option<f64>,
+        at: u64,
+    ) {
+        let i = self.at(instrument);
+        i.halves.retain(|h| h.0 + KEEP_US >= at);
+        let first = i
+            .halves
+            .iter()
+            .position(|h| h.1 != strategy && h.2 == -qty)
+            .map(|n| i.halves.remove(n));
+        let px = match &first {
+            Some(h) => Some(h.3),
+            None => mark.or(i.last_px),
+        };
+        let b = i.books.entry(strategy.to_string()).or_default();
+        match px {
             Some(px) => b.pnl.trade(qty, px, 0.0),
             None => b.pnl.shift(qty),
         }
+        if let (None, Some(px)) = (first, px) {
+            i.halves.push((at, strategy.to_string(), qty, px));
+        }
+        i.note(strategy, qty, at);
     }
 
     /// The reference price of `instrument`: a position that has no price
     /// yet counts from here.
     pub fn mark(&mut self, instrument: &str, px: f64) {
         if let Some(i) = self.instruments.get_mut(instrument) {
+            i.last_px.get_or_insert(px);
             for b in i.books.values_mut() {
                 if b.pnl.pos != 0 && b.pnl.avg.is_none() {
                     b.pnl.avg = Some(px);
@@ -157,17 +185,12 @@ impl StrategyPnl {
     pub fn totals(&self, mark: impl Fn(&str) -> Option<f64>) -> BTreeMap<String, Parts> {
         let mut out: BTreeMap<String, Parts> = BTreeMap::new();
         for (name, i) in &self.instruments {
-            let px = mark(name);
+            let px = mark(name).or(i.last_px);
             for (strategy, b) in &i.books {
-                let e = out.entry(strategy.clone()).or_insert(Parts {
-                    price: Some(0.0),
-                    ..Parts::default()
-                });
-                let open = match px {
-                    Some(px) => b.pnl.upnl(px),
-                    None => (b.pnl.pos == 0).then_some(0.0),
-                };
-                e.price = e.price.zip(open).map(|(sum, u)| sum + b.pnl.realized + u);
+                let e = out.entry(strategy.clone()).or_default();
+                // No price at all: nothing has been won or lost yet.
+                let open = px.and_then(|px| b.pnl.upnl(px)).unwrap_or(0.0);
+                e.price += b.pnl.realized + open;
                 e.funding -= b.funding;
                 e.fee -= b.fee;
             }

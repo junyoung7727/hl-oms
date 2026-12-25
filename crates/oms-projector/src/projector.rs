@@ -467,6 +467,7 @@ impl Projector {
                         instrument.as_str(),
                         i128::from(delta.0),
                         mark,
+                        rec.at,
                     );
                     self.pnl
                         .entry(instrument.to_string())

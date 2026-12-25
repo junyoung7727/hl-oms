@@ -612,3 +612,26 @@ fn the_venue_size_of_every_symbol_is_a_gauge() {
     r.engine.export_ages(T0 + 50_001);
     assert_eq!(size(&r, "BTCUSDT"), None);
 }
+
+#[test]
+fn a_journal_position_the_venue_never_listed_has_a_size_of_0() {
+    let mut r = rig("w2-gauge-journal-only");
+    r.write(T0 - 60_000, &[adj("BTCUSDT", "1")]);
+    let l = [("symbol", "BTCUSDT")];
+    r.at(T0);
+    r.at(T0 + 1000);
+    assert_eq!(r.metrics.get("watcher_position_qty", &l), Some(0.0));
+}
+
+#[test]
+fn a_size_outlives_three_intervals_and_no_step_back_of_the_clock() {
+    let mut r = Rig::new("w2-gauge-age");
+    r.engine.add_check(Box::new(W2::default()), 5000);
+    r.venue.positions = vec![pos("BTCUSDT", "Buy", "1", None)];
+    let l = [("symbol", "BTCUSDT")];
+    r.at(T0);
+    r.engine.export_ages(T0 + 15_000);
+    assert_eq!(r.metrics.get("watcher_position_qty", &l), Some(1.0));
+    r.engine.export_ages(T0 - 60_000);
+    assert_eq!(r.metrics.get("watcher_position_qty", &l), None);
+}
