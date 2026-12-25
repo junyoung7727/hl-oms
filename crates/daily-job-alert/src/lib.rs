@@ -9,8 +9,8 @@
 //!
 //! Only five jobs are accepted: `md-lake-seal@<venue>.service`,
 //! `md-archiver@<venue>.service`, `crypto-lake-audit@<venue>.service` with a
-//! venue of `[a-z0-9_-]+`, `oms-export.service` and `macro.service` (ADR-051:
-//! its unit file is in another repository). Anything else is refused before
+//! venue of `[a-z0-9_-]+`, `oms-export.service` and `macro.service` (its
+//! unit file is in another repository). Anything else is refused before
 //! the unit state is read or anything is posted.
 //!
 //! Time: `startsAt`, `endsAt`, the gauges' timestamp and
