@@ -1,0 +1,14 @@
+[package]
+name = "oms-testkit"
+description = "The core's scenario harness and the journal's field list, for the tests of a crate in another repository."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+oms-core = { workspace = true }
+
+[lints]
+workspace = true
