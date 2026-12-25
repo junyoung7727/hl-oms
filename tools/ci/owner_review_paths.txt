@@ -24,6 +24,5 @@ deny.toml
 # What makes git show a file's patch (a `-diff` line hides it from the
 # tests rule):
 .gitattributes
-# A new ADR needs the owner's approval first (CONTRIBUTING.md):
-docs/adr/
+# A new ADR needs the owner's approval first (AGENTS.md):
 registry/decisions.toml

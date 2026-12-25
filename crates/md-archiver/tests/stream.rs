@@ -20,6 +20,7 @@ use common::synth::{
 use md_archiver::build::{Built, Settings, build_date};
 use md_archiver::commit::{commit, l1_files};
 use md_archiver::metrics::date_lines;
+use md_archiver::parquet_out::WriteSettings;
 use md_archiver::registry;
 use md_lake::fs::RealFs;
 use md_lake::qraw::Record;
@@ -271,6 +272,10 @@ fn build(dir: &Path, small: &[&str], threads: usize, hold: bool) -> (Vec<String>
         small_channels: small.iter().map(|c| c.to_string()).collect(),
         threads,
         hold_date: hold,
+        write: WriteSettings {
+            builder_ver: "1",
+            ..WriteSettings::default()
+        },
         ..Settings::default()
     };
     let mut lines = Vec::new();
@@ -472,7 +477,8 @@ fn uuid_trade_ids_are_compared_as_strings() {
         vec![
             tr(at(0, 1, 0), 1, &[a, b]),
             tr(at(0, 2, 0), 2, &[a_upper, not_uuid]),
-            tr(at(3, 0, 0), 3, &[b, a]),
+            // A repeat keeps the time of its trade.
+            ws(at(3, 0, 0), 1, 3, trade_frame(at(0, 1, 0), &[b, a])),
         ],
     );
     s.write(&dir);

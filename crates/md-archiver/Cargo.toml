@@ -12,9 +12,11 @@ name = "md-archiver"
 path = "src/bin/md-archiver.rs"
 
 [dependencies]
+build-ver = { path = "../build-ver" }
 md-core = { path = "../md-core" }
 md-bybit = { path = "../md-bybit" }
 md-lake = { path = "../md-lake" }
+lake-dag = { path = "../lake-dag" }
 serde_json = { workspace = true }
 parquet = { version = "60.1.0", default-features = false, features = ["zstd"] }
 rustix = { version = "1.1.5", features = ["fs"] }

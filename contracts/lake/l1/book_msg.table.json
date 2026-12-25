@@ -1,6 +1,6 @@
 {
   "table": "book_msg",
-  "contract_ver": 2,
+  "contract_ver": 3,
   "description": "One row per order book message of every connection, plus checkpoint rows (contract 3.2).",
   "key": [
     "venue",
@@ -184,9 +184,13 @@
     },
     {
       "name": "parser_ver",
-      "type": "string",
+      "type": "int32",
       "nullable": false,
-      "description": "lineage"
+      "was": {
+        "type": "string",
+        "until": 2
+      },
+      "description": "lineage: the number of the rules that turned L0 into this row, counted per venue"
     }
   ]
 }

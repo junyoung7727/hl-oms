@@ -1,4 +1,4 @@
-//! The watcher's own Telegram sender (C-WATCH part 10, [ADR-032]): written
+//! The watcher's own Telegram sender (C-WATCH part 10, ADR-032): written
 //! anew from the delivery rules of draft PR #3, as `alert-direct` implements
 //! them for the OMS, without linking that crate (independence, part 1).
 //! U19b1a holds the pure parts: the bot token, the message and its split
@@ -12,8 +12,6 @@
 //! the start checks and drives `Alerts` at every tick.
 //!
 //! The token is never written to an error, a log or `Debug`.
-//!
-//! [ADR-032]: ../../docs/adr/ADR-032-watcher-kill-and-alerts.md
 
 use std::collections::{BTreeMap, VecDeque};
 use std::fmt;

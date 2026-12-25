@@ -544,7 +544,7 @@ impl Collector {
         let mut ws = WriterSettings::new(
             &cfg.venue,
             &cfg.collector,
-            env!("CARGO_PKG_VERSION"),
+            build_ver::BUILD_VER,
             &cfg.host,
             session_ns,
         );

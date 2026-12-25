@@ -14,7 +14,9 @@
 //! ```
 
 mod bench;
+mod dag;
 mod digest;
+mod erd;
 mod joint;
 mod layers;
 mod loadgen;
@@ -52,6 +54,7 @@ fn main() {
             0
         }
         Some("docs") => registry::run(&root()),
+        Some("dag") => dag::run(&root()),
         Some("layers") => layers::run(&root()),
         Some("joint") => joint::run(&root(), opt(&args, "--runs").as_deref(), opt(&args, "--only").as_deref()),
         Some("mutants") => mutants::run(&root(), opt(&args, "--only").as_deref()),
@@ -100,6 +103,7 @@ fn main() {
                  \x20 fsync-probe --dir D [--label L] [--count N] [--bytes N]\n\
                  \x20 core-bench [--orders N]\n\
                  \x20 docs                                  registry + evidence -> docs/generated/, dashboard/data/\n\
+                 \x20 dag                                   lake-dag -> the status rules and dashboard D7 under deploy/ (CI)\n\
                  \x20 layers                                crate layering table tools/ci/layers.toml (CI)\n\
                  \x20 digest                                source digest of this tree"
             );

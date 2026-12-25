@@ -411,12 +411,12 @@ fn every_file_carries_the_contract_metadata_and_types() {
         let m = metadata(&path);
         assert_eq!(
             m.get("contract_ver").map(String::as_str),
-            Some("2"),
+            Some("3"),
             "{rel}"
         );
         assert_eq!(
             m.get("export_ver").map(String::as_str),
-            Some("oms-export-2"),
+            Some("2"),
             "{rel}"
         );
         assert_eq!(m.get("table").map(String::as_str), Some(table), "{rel}");
@@ -619,17 +619,10 @@ fn the_journal_is_read_without_its_lock_and_left_unchanged() {
 
 #[test]
 fn the_instrument_paths_cover_every_instrument_field_of_c_tail() {
-    let doc = fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/contracts/tail.md"),
-    )
-    .unwrap();
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../contracts/journal/events.toml");
+    let events: toml::Table = fs::read_to_string(path).unwrap().parse().unwrap();
     let mut seen = std::collections::BTreeSet::new();
-    for line in doc.lines() {
-        let cols: Vec<&str> = line.split('|').map(str::trim).collect();
-        if cols.len() < 4 {
-            continue;
-        }
-        let path = cols[2].trim_matches('`');
+    for path in events.values().flat_map(|e| e.as_table().unwrap().keys()) {
         // A list (`report.positions[].instrument`) names many instruments:
         // such an event has no one symbol.
         if path.contains("[]") {
@@ -841,4 +834,11 @@ fn a_fill_with_the_maker_flag_and_receive_time_exports_them() {
         "a report without them stays null"
     );
     assert_eq!(fills[1]["recv_ns"], Value::Null);
+}
+
+/// The shipped example passes every check.
+#[test]
+fn the_shipped_example_loads() {
+    let text = include_str!("../../../config/oms-export.example.toml");
+    oms_export::config::Config::parse(text).unwrap();
 }

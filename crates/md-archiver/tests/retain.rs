@@ -119,23 +119,23 @@ fn retention_needs_sealed_and_clean() {
             false,
         ),
         (
-            "contract_ver 2",
-            Box::new(|l| {
-                audit(
-                    l,
-                    "2026-01-02",
-                    &clean("2026-01-02").replace("\"contract_ver\":1", "\"contract_ver\":2"),
-                )
-            }),
-            true,
-        ),
-        (
             "contract_ver 3",
             Box::new(|l| {
                 audit(
                     l,
                     "2026-01-02",
                     &clean("2026-01-02").replace("\"contract_ver\":1", "\"contract_ver\":3"),
+                )
+            }),
+            true,
+        ),
+        (
+            "contract_ver 4",
+            Box::new(|l| {
+                audit(
+                    l,
+                    "2026-01-02",
+                    &clean("2026-01-02").replace("\"contract_ver\":1", "\"contract_ver\":4"),
                 )
             }),
             false,

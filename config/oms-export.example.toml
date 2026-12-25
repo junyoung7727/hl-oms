@@ -1,0 +1,10 @@
+# 내보내기 예제 설정: OMS 저널을 레이크의 거래 표(crypto/trading/)로 쓴다. /etc/hl-oms/oms-export.toml로 복사해 고친다.
+# OMS가 떠 있어야 하고, testnet과 가상 거래소의 저널은 거절한다.
+
+data_dir = "/mnt/nvme/hl-oms-journal/data"        # 설치 값(읽기만 한다)
+lake_root = "/mnt/nvme/lake"                      # 설치 값
+status_url = "http://127.0.0.1:8188/api/status"   # OMS [http] listen의 포트. loopback만
+venue = "bybit"                                   # 모든 행의 venue
+market = "linear"                                 # 모든 주문 행의 market
+status_timeout_ms = 2000
+batch = 1000000

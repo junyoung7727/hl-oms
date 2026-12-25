@@ -3,9 +3,9 @@
 //! Orders, cancels and queries go over HTTPS (`/exchange`, `/info`); order
 //! updates and fills arrive on a WebSocket. The gateway implements the
 //! contract stated in `venue/mod.rs` (C-GW); the reasons for each conservative
-//! choice are in docs/adr/ADR-017-hyperliquid-gateway.md.
+//! choice are in ADR-017 (registry/decisions.toml).
 //!
-//! What has been checked, and how, is listed in docs/verification. In short:
+//! What has been checked, and how, is listed in docs/verification.md 4.1. In short:
 //! signing against the official SDK's test vectors, parsing against the
 //! documented examples, and read-only calls against testnet. Placing real
 //! orders has not been exercised by the automated tests.

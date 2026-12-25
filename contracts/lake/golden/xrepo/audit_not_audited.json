@@ -1,8 +1,8 @@
 {
-  "contract_ver": 2,
+  "contract_ver": 3,
   "venue": "bybit",
   "date": "2026-01-02",
-  "auditor_ver": "0.1.0",
+  "auditor_ver": "2",
   "audited_at": 1767399120000000000,
   "status": "not_audited",
   "l0_files": [

@@ -2,7 +2,7 @@
 //! access and Grafana's /metrics off, G3 the admin password from a file, G4 the two datasources,
 //! G5 the dashboard provider and the provisioning path, G6 the panels'
 //! datasources and targets, G7 the dashboards' expressions against the
-//! metric catalogue, G8 the six dashboards and the panels pinned to an
+//! metric catalogue, G8 the seven dashboards and the panels pinned to an
 //! alert or a design question, G9 Grafana's data on the lake disk, G10 the
 //! event timeline's kinds against the journal's event names, G11 the scale
 //! rule of the market-data dashboards (ADR-044) and of D6's content rows
@@ -147,6 +147,7 @@ const BOARDS: &[(&str, &str)] = &[
         PIPELINE_UID,
         "D6 하루 데이터 파이프라인: 어제 데이터가 다 저장되고 검증됐나",
     ),
+    ("d7-lake-dag", "D7 레이크 DAG: 어느 작업이 멈췄나"),
 ];
 /// D6: the daily pipeline (ADR-045).
 const PIPELINE_UID: &str = "d6-pipeline";

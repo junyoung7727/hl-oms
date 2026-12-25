@@ -11,7 +11,7 @@
     },
     "contract_ver": {
       "type": "integer",
-      "const": 2
+      "const": 3
     },
     "description": {
       "type": "string"
@@ -87,6 +87,28 @@
       },
       "description": "Parquet key-value metadata keys every file holds"
     },
+    "metadata_since": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "since": {
+            "type": "integer",
+            "minimum": 2
+          }
+        },
+        "required": [
+          "name",
+          "since"
+        ],
+        "additionalProperties": false
+      },
+      "description": "metadata keys that files of contract_ver `since` and later also hold"
+    },
     "columns": {
       "type": "array",
       "items": {
@@ -114,6 +136,26 @@
             "type": "integer",
             "minimum": 2,
             "description": "the contract_ver that added the column (a file of an earlier contract_ver does not have it); absent: 1"
+          },
+          "was": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "enum": [
+                  "string"
+                ]
+              },
+              "until": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "type",
+              "until"
+            ],
+            "additionalProperties": false,
+            "description": "the column's type in files up to and including contract_ver `until`"
           },
           "description": {
             "type": "string"

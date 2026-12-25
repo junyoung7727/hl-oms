@@ -1,6 +1,6 @@
 {
   "table": "instrument",
-  "contract_ver": 2,
+  "contract_ver": 3,
   "description": "One row per symbol in each instruments response (contract 3.6).",
   "key": [
     "venue",
@@ -121,9 +121,13 @@
     },
     {
       "name": "parser_ver",
-      "type": "string",
+      "type": "int32",
       "nullable": false,
-      "description": "lineage"
+      "was": {
+        "type": "string",
+        "until": 2
+      },
+      "description": "lineage: the number of the rules that turned L0 into this row, counted per venue"
     }
   ]
 }

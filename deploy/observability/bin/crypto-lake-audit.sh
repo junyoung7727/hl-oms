@@ -1,16 +1,23 @@
 #!/bin/sh
 # crypto-lake-audit.sh <venue>: the daily lake audit of one venue, run by
 # crypto-lake-audit@.service under the daily-job lock
-# (docs/operations/observability.md §4).
+# (docs/runbook.md 11.4).
 #
 # 1. md-lake verify for each of the 9 UTC dates from yesterday back that has
 #    a sealed L0 file and no verify result, no verify stamp, a stamp later
 #    than now, or a sealed file whose status changed after the stamp.
 # 2. The qdp auditor, which reads those results.
+# 3. The qdp value check: downloads Bybit's public trade files of the dates
+#    not checked yet and compares lake_house with them (ADR-054).
 #
 # Exit: 2 = usage refused (an empty setting, or no qdp checkout); else the
-# auditor's status when it is not 0; else 5 when a verify failed; else 0.
-# Needs GNU find and date.
+# auditor's status when it is not 0; else 5 when a verify failed; else 6 when
+# the value check found a difference or could not run; else 0.
+# Needs GNU find and date, and curl.
+#
+# The results of the two DAG tasks, verify_raw and audit_tables, go to the
+# loopback VictoriaMetrics (md-lake task, ADR-051); one that is not taken
+# does not change the exit status.
 
 venue=$1
 
@@ -30,6 +37,14 @@ need MD_LAKE "$MD_LAKE"
 root="$LAKE/crypto/l0/venue=$venue"
 now=$(date -u +%s) || exit 2
 verify_failed=
+verified=0
+results=
+
+# Records task $1: state $2, value $3, seconds since the time $4.
+task() {
+	"$MD_LAKE" task --venue "$venue" --vm 127.0.0.1:8428 --task "$1" --result "$2" --value "$3" --seconds "$(($(date -u +%s) - $4))" ||
+		echo "crypto-lake-audit: the result of $1 is not recorded" >&2
+}
 
 # Prints the first sealed file of date $1 (more find arguments in $2...);
 # fails when find fails.
@@ -51,6 +66,7 @@ while [ "$i" -le 9 ]; do
 	fi
 	[ -n "$first" ] || continue
 	result="$LAKE/crypto/l0/_verify/venue=$venue/date=$d.json"
+	results="$results $result"
 	stamp="$STATE_DIRECTORY/verify-$venue-$d.stamp"
 	if [ -e "$result" ] && [ -e "$stamp" ]; then
 		# A stamp later than now (the clock was set back after the touch)
@@ -76,6 +92,7 @@ while [ "$i" -le 9 ]; do
 	fi
 	sleep 1
 	if "$MD_LAKE" verify --venue "$venue" --lake "$LAKE" --date "$d" --json >/dev/null; then
+		verified=$((verified + 1))
 		# mv keeps the mtime of the touch.
 		if ! mv -f "$stamp.new" "$stamp"; then
 			echo "crypto-lake-audit: cannot write $stamp" >&2
@@ -88,16 +105,58 @@ while [ "$i" -le 9 ]; do
 	fi
 done
 
+# verify exits 0 when it finds damage: the task fails then, the exit code is
+# the auditor's (its own finding).
+# shellcheck disable=SC2086
+damaged=$([ -z "$results" ] || grep -lE '"framing_errors":[1-9]|"error":"' $results)
+[ -z "$damaged" ] || echo "crypto-lake-audit: damaged files in: $damaged" >&2
+if [ -n "$verify_failed" ] || [ -n "$damaged" ]; then
+	task verify_raw fail 0 "$now"
+else
+	task verify_raw ok "$verified" "$now"
+fi
+
+audit_start=$(date -u +%s) || audit_start=$now
 if ! cd "$QDP_CHECKOUT"; then
+	task audit_tables fail 0 "$audit_start"
 	echo "crypto-lake-audit: no qdp checkout at $QDP_CHECKOUT" >&2
 	exit 2
 fi
 "$UV" run --no-sync python -m quant_data.crypto audit --lake "$LAKE" --venue "$venue" --state "$STATE_DIRECTORY/audit-$venue.json" --vm-url http://127.0.0.1:8428
 status=$?
 if [ "$status" -ne 0 ]; then
-	exit "$status"
+	task audit_tables fail 0 "$audit_start"
+else
+	task audit_tables ok 0 "$audit_start"
 fi
+
+# The value check runs also after a failed audit: a date the auditor calls
+# fail stays so for days. Its result is in the exit status and the journal.
+values() {
+	"$UV" run --no-sync python -m quant_data.crypto values --lake "$LAKE" --venue "$venue" --state "$STATE_DIRECTORY/values-$venue.json" "$@"
+}
+values_failed=
+files="$STATE_DIRECTORY/venue-files"
+rm -rf "$files"
+if mkdir "$files" && wanted=$(values --wanted); then
+	for url in $wanted; do
+		# A file that does not come is missing below: values says so, and
+		# fails only when its date is more than 3 days old.
+		file="$files/${url##*/}"
+		curl -fsS --proto =https --retry 3 --max-time 900 -o "$file.part" "$url" && mv "$file.part" "$file"
+	done
+	values --files "$files" || values_failed=1
+else
+	echo "crypto-lake-audit: the value check could not start" >&2
+	values_failed=1
+fi
+rm -rf "$files"
+
+[ "$status" -eq 0 ] || exit "$status"
 if [ -n "$verify_failed" ]; then
 	exit 5
+fi
+if [ -n "$values_failed" ]; then
+	exit 6
 fi
 exit 0

@@ -247,3 +247,21 @@ fn silence_ms_is_read_and_checked() {
     let e = err(&EXAMPLE.replace("conn_budget = 100", "conn_budget = 100\nsilence_ms = 999"));
     assert!(e.contains("silence_ms"), "{e}");
 }
+
+/// The shipped example passes every check. `[alert]`, its last table, is
+/// left out: loading it reads the installed token file.
+#[test]
+fn the_shipped_example_loads() {
+    let text = include_str!("../../../config/md-collector.example.toml");
+    let (text, _) = text.split_once("[alert]").expect("an [alert] table");
+    Config::from_toml(text).expect("the example loads");
+}
+
+/// The collector runs as hllake, which cannot enter /etc/hl-oms: with a path
+/// there it exits 2 and systemd does not restart it.
+#[test]
+fn the_shipped_example_keeps_the_token_where_the_collector_can_read_it() {
+    let text = include_str!("../../../config/md-collector.example.toml");
+    let (_, alert) = text.split_once("[alert]").expect("an [alert] table");
+    assert!(alert.contains(r#"telegram = "/etc/md-collector/"#), "{alert}");
+}

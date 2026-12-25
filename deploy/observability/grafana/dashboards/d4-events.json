@@ -1,7 +1,7 @@
 {
   "uid": "d4-events",
   "title": "D4 사건 타임라인: 무슨 일이 어떤 순서로 있었나",
-  "description": "OMS 저널의 주문·체결·정지 사건, 프로젝터의 경고, 알림을 시간 순서로(설계 §8.4). 사건 줄은 VictoriaLogs, 알림은 VictoriaMetrics에서 온다.",
+  "description": "OMS 저널의 주문·체결·정지 사건, 프로젝터의 경고, 알림을 시간 순서로. 사건 줄은 VictoriaLogs, 알림은 VictoriaMetrics에서 온다.",
   "tags": [
     "hl-oms"
   ],
@@ -132,7 +132,7 @@
       "id": 4,
       "type": "state-timeline",
       "title": "알림",
-      "description": "vmalert가 울린 알림(ALERTS)의 시간 순서. 침묵되거나 억제된 알림도 나온다(관측 문서 §10).",
+      "description": "vmalert가 울린 알림(ALERTS)의 시간 순서. 침묵되거나 억제된 알림도 나온다(런북 12.4).",
       "gridPos": {
         "h": 8,
         "w": 24,

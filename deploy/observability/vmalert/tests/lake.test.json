@@ -591,7 +591,7 @@
         "venue": "bybit"
        },
        "exp_annotations": {
-        "summary": "verify 결과가 없는 봉인 L0 파일이 있다. 9일 창 밖의 날짜면 md-lake verify를 손으로 돌린다(운영 문서 §4.1)."
+        "summary": "verify 결과가 없는 봉인 L0 파일이 있다. 9일 창 밖의 날짜면 md-lake verify를 손으로 돌린다(런북 11.4)."
        }
       }
      ]

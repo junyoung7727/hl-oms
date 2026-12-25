@@ -1,4 +1,4 @@
-# Not installed or enabled by this repository: docs/operations/observability.md §13.
+# Not installed or enabled by this repository: docs/runbook.md 2.
 # Writes the finished UTC dates of the journal to <lake>/crypto/trading/.
 # Needs a running OMS: exit 3 (no answer, nothing written) leaves the unit
 # failed, and the next good run writes every missed date.

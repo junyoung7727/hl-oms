@@ -206,8 +206,16 @@ pub fn build(t: &Tree, p: &Parsed, out: &mut Vec<Finding>) -> Catalogue {
     // labels the rule sets. A log record (vmalert-logs remote-writes it) has
     // the fields of its `stats by (…)` and `stats_result`, the stats
     // result's name (vmalert v1.157.0, ADR-045).
+    // Rules of one record that differ in the values of the labels they set
+    // write different series: one writer (the lake DAG's status, ADR-051).
+    let mut fixed: BTreeSet<(&str, &str, String)> = BTreeSet::new();
     for r in &rules::collect(p).0 {
         let Some(name) = r.record() else { continue };
+        let set = r.v.get("labels").map(ToString::to_string).unwrap_or_default();
+        let sibling = !set.is_empty() && fixed.iter().any(|(f, n, _)| (*f, *n) == (r.file, name));
+        if fixed.insert((r.file, name, set)) && sibling {
+            continue;
+        }
         let mut labels: BTreeSet<String> = BTreeSet::new();
         let e = r.expr().unwrap_or("");
         if r.vlogs {
@@ -558,4 +566,15 @@ fn every_projector_and_watcher_series_is_catalogued() {
         "pub const DAYS_LEFT: &str = \"watcher_key_days_left\";",
     );
     assert_rules(&check(&t), &["R2"]);
+}
+
+#[test]
+fn a_status_rule_written_twice_for_one_task_fails() {
+    let mut t = Tree::real();
+    t.replace(
+        "deploy/observability/vmalert/metrics/lake-dag.rules.json",
+        "\"task\": \"day_seal\"",
+        "\"task\": \"hour_seal\"",
+    );
+    assert_rules(&crate::check(&t), &["R2b"]);
 }

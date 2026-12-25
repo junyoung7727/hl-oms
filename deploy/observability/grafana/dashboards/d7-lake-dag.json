@@ -1,0 +1,4424 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": false,
+  "graphTooltip": 0,
+  "panels": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "-",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#5f6368",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "md-lake-seal status"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "0": {
+                        "color": "#188038",
+                        "index": 0,
+                        "text": "OK"
+                      },
+                      "1": {
+                        "color": "#9aa0a6",
+                        "index": 1,
+                        "text": "SKIPPED"
+                      },
+                      "2": {
+                        "color": "#e37400",
+                        "index": 2,
+                        "text": "WARN"
+                      },
+                      "3": {
+                        "color": "#d93025",
+                        "index": 3,
+                        "text": "FAIL"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#188038",
+                      "value": null
+                    },
+                    {
+                      "color": "#9aa0a6",
+                      "value": 1
+                    },
+                    {
+                      "color": "#e37400",
+                      "value": 2
+                    },
+                    {
+                      "color": "#d93025",
+                      "value": 3
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "md-lake-seal end"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "time:MM-DD HH:mm"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "-1": {
+                        "index": 0,
+                        "text": "-"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "md-archiver status"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "0": {
+                        "color": "#188038",
+                        "index": 0,
+                        "text": "OK"
+                      },
+                      "1": {
+                        "color": "#9aa0a6",
+                        "index": 1,
+                        "text": "SKIPPED"
+                      },
+                      "2": {
+                        "color": "#e37400",
+                        "index": 2,
+                        "text": "WARN"
+                      },
+                      "3": {
+                        "color": "#d93025",
+                        "index": 3,
+                        "text": "FAIL"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#188038",
+                      "value": null
+                    },
+                    {
+                      "color": "#9aa0a6",
+                      "value": 1
+                    },
+                    {
+                      "color": "#e37400",
+                      "value": 2
+                    },
+                    {
+                      "color": "#d93025",
+                      "value": 3
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "md-archiver end"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "time:MM-DD HH:mm"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "-1": {
+                        "index": 0,
+                        "text": "-"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "crypto-lake-audit status"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "0": {
+                        "color": "#188038",
+                        "index": 0,
+                        "text": "OK"
+                      },
+                      "1": {
+                        "color": "#9aa0a6",
+                        "index": 1,
+                        "text": "SKIPPED"
+                      },
+                      "2": {
+                        "color": "#e37400",
+                        "index": 2,
+                        "text": "WARN"
+                      },
+                      "3": {
+                        "color": "#d93025",
+                        "index": 3,
+                        "text": "FAIL"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#188038",
+                      "value": null
+                    },
+                    {
+                      "color": "#9aa0a6",
+                      "value": 1
+                    },
+                    {
+                      "color": "#e37400",
+                      "value": 2
+                    },
+                    {
+                      "color": "#d93025",
+                      "value": 3
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "crypto-lake-audit end"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "time:MM-DD HH:mm"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "-1": {
+                        "index": 0,
+                        "text": "-"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "stream_ingest status"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "0": {
+                        "color": "#188038",
+                        "index": 0,
+                        "text": "OK"
+                      },
+                      "1": {
+                        "color": "#9aa0a6",
+                        "index": 1,
+                        "text": "SKIPPED"
+                      },
+                      "2": {
+                        "color": "#e37400",
+                        "index": 2,
+                        "text": "WARN"
+                      },
+                      "3": {
+                        "color": "#d93025",
+                        "index": 3,
+                        "text": "FAIL"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#188038",
+                      "value": null
+                    },
+                    {
+                      "color": "#9aa0a6",
+                      "value": 1
+                    },
+                    {
+                      "color": "#e37400",
+                      "value": 2
+                    },
+                    {
+                      "color": "#d93025",
+                      "value": 3
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "stream_ingest value"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: s ago"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "-1": {
+                        "index": 0,
+                        "text": "-"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "reference_ingest status"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "0": {
+                        "color": "#188038",
+                        "index": 0,
+                        "text": "OK"
+                      },
+                      "1": {
+                        "color": "#9aa0a6",
+                        "index": 1,
+                        "text": "SKIPPED"
+                      },
+                      "2": {
+                        "color": "#e37400",
+                        "index": 2,
+                        "text": "WARN"
+                      },
+                      "3": {
+                        "color": "#d93025",
+                        "index": 3,
+                        "text": "FAIL"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#188038",
+                      "value": null
+                    },
+                    {
+                      "color": "#9aa0a6",
+                      "value": 1
+                    },
+                    {
+                      "color": "#e37400",
+                      "value": 2
+                    },
+                    {
+                      "color": "#d93025",
+                      "value": 3
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "reference_ingest value"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "decbytes"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "-1": {
+                        "index": 0,
+                        "text": "-"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "hour_seal status"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "0": {
+                        "color": "#188038",
+                        "index": 0,
+                        "text": "OK"
+                      },
+                      "1": {
+                        "color": "#9aa0a6",
+                        "index": 1,
+                        "text": "SKIPPED"
+                      },
+                      "2": {
+                        "color": "#e37400",
+                        "index": 2,
+                        "text": "WARN"
+                      },
+                      "3": {
+                        "color": "#d93025",
+                        "index": 3,
+                        "text": "FAIL"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#188038",
+                      "value": null
+                    },
+                    {
+                      "color": "#9aa0a6",
+                      "value": 1
+                    },
+                    {
+                      "color": "#e37400",
+                      "value": 2
+                    },
+                    {
+                      "color": "#d93025",
+                      "value": 3
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "hour_seal value"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: h"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "-1": {
+                        "index": 0,
+                        "text": "-"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "hour_seal time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "-1": {
+                        "index": 0,
+                        "text": "-"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "day_seal status"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "0": {
+                        "color": "#188038",
+                        "index": 0,
+                        "text": "OK"
+                      },
+                      "1": {
+                        "color": "#9aa0a6",
+                        "index": 1,
+                        "text": "SKIPPED"
+                      },
+                      "2": {
+                        "color": "#e37400",
+                        "index": 2,
+                        "text": "WARN"
+                      },
+                      "3": {
+                        "color": "#d93025",
+                        "index": 3,
+                        "text": "FAIL"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#188038",
+                      "value": null
+                    },
+                    {
+                      "color": "#9aa0a6",
+                      "value": 1
+                    },
+                    {
+                      "color": "#e37400",
+                      "value": 2
+                    },
+                    {
+                      "color": "#d93025",
+                      "value": 3
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "day_seal value"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: d"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "-1": {
+                        "index": 0,
+                        "text": "-"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "day_seal time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "-1": {
+                        "index": 0,
+                        "text": "-"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "scale_units status"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "0": {
+                        "color": "#188038",
+                        "index": 0,
+                        "text": "OK"
+                      },
+                      "1": {
+                        "color": "#9aa0a6",
+                        "index": 1,
+                        "text": "SKIPPED"
+                      },
+                      "2": {
+                        "color": "#e37400",
+                        "index": 2,
+                        "text": "WARN"
+                      },
+                      "3": {
+                        "color": "#d93025",
+                        "index": 3,
+                        "text": "FAIL"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#188038",
+                      "value": null
+                    },
+                    {
+                      "color": "#9aa0a6",
+                      "value": 1
+                    },
+                    {
+                      "color": "#e37400",
+                      "value": 2
+                    },
+                    {
+                      "color": "#d93025",
+                      "value": 3
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "scale_units value"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "si:rows"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "-1": {
+                        "index": 0,
+                        "text": "-"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "scale_units time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "-1": {
+                        "index": 0,
+                        "text": "-"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "checkpoint_state status"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "0": {
+                        "color": "#188038",
+                        "index": 0,
+                        "text": "OK"
+                      },
+                      "1": {
+                        "color": "#9aa0a6",
+                        "index": 1,
+                        "text": "SKIPPED"
+                      },
+                      "2": {
+                        "color": "#e37400",
+                        "index": 2,
+                        "text": "WARN"
+                      },
+                      "3": {
+                        "color": "#d93025",
+                        "index": 3,
+                        "text": "FAIL"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#188038",
+                      "value": null
+                    },
+                    {
+                      "color": "#9aa0a6",
+                      "value": 1
+                    },
+                    {
+                      "color": "#e37400",
+                      "value": 2
+                    },
+                    {
+                      "color": "#d93025",
+                      "value": 3
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "checkpoint_state value"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "si:rows"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "-1": {
+                        "index": 0,
+                        "text": "-"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "checkpoint_state time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "-1": {
+                        "index": 0,
+                        "text": "-"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "dedup_events status"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "0": {
+                        "color": "#188038",
+                        "index": 0,
+                        "text": "OK"
+                      },
+                      "1": {
+                        "color": "#9aa0a6",
+                        "index": 1,
+                        "text": "SKIPPED"
+                      },
+                      "2": {
+                        "color": "#e37400",
+                        "index": 2,
+                        "text": "WARN"
+                      },
+                      "3": {
+                        "color": "#d93025",
+                        "index": 3,
+                        "text": "FAIL"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#188038",
+                      "value": null
+                    },
+                    {
+                      "color": "#9aa0a6",
+                      "value": 1
+                    },
+                    {
+                      "color": "#e37400",
+                      "value": 2
+                    },
+                    {
+                      "color": "#d93025",
+                      "value": 3
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "dedup_events value"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "si:rows"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "-1": {
+                        "index": 0,
+                        "text": "-"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "dedup_events time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "-1": {
+                        "index": 0,
+                        "text": "-"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "sparse_update status"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "0": {
+                        "color": "#188038",
+                        "index": 0,
+                        "text": "OK"
+                      },
+                      "1": {
+                        "color": "#9aa0a6",
+                        "index": 1,
+                        "text": "SKIPPED"
+                      },
+                      "2": {
+                        "color": "#e37400",
+                        "index": 2,
+                        "text": "WARN"
+                      },
+                      "3": {
+                        "color": "#d93025",
+                        "index": 3,
+                        "text": "FAIL"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#188038",
+                      "value": null
+                    },
+                    {
+                      "color": "#9aa0a6",
+                      "value": 1
+                    },
+                    {
+                      "color": "#e37400",
+                      "value": 2
+                    },
+                    {
+                      "color": "#d93025",
+                      "value": 3
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "sparse_update value"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "si:rows"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "-1": {
+                        "index": 0,
+                        "text": "-"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "sparse_update time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "-1": {
+                        "index": 0,
+                        "text": "-"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "commit_gaps status"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "0": {
+                        "color": "#188038",
+                        "index": 0,
+                        "text": "OK"
+                      },
+                      "1": {
+                        "color": "#9aa0a6",
+                        "index": 1,
+                        "text": "SKIPPED"
+                      },
+                      "2": {
+                        "color": "#e37400",
+                        "index": 2,
+                        "text": "WARN"
+                      },
+                      "3": {
+                        "color": "#d93025",
+                        "index": 3,
+                        "text": "FAIL"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#188038",
+                      "value": null
+                    },
+                    {
+                      "color": "#9aa0a6",
+                      "value": 1
+                    },
+                    {
+                      "color": "#e37400",
+                      "value": 2
+                    },
+                    {
+                      "color": "#d93025",
+                      "value": 3
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "commit_gaps value"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "si:rows"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "-1": {
+                        "index": 0,
+                        "text": "-"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "commit_gaps time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "-1": {
+                        "index": 0,
+                        "text": "-"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "verify_raw status"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "0": {
+                        "color": "#188038",
+                        "index": 0,
+                        "text": "OK"
+                      },
+                      "1": {
+                        "color": "#9aa0a6",
+                        "index": 1,
+                        "text": "SKIPPED"
+                      },
+                      "2": {
+                        "color": "#e37400",
+                        "index": 2,
+                        "text": "WARN"
+                      },
+                      "3": {
+                        "color": "#d93025",
+                        "index": 3,
+                        "text": "FAIL"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#188038",
+                      "value": null
+                    },
+                    {
+                      "color": "#9aa0a6",
+                      "value": 1
+                    },
+                    {
+                      "color": "#e37400",
+                      "value": 2
+                    },
+                    {
+                      "color": "#d93025",
+                      "value": 3
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "verify_raw value"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: d"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "-1": {
+                        "index": 0,
+                        "text": "-"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "verify_raw time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "-1": {
+                        "index": 0,
+                        "text": "-"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "audit_tables status"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "0": {
+                        "color": "#188038",
+                        "index": 0,
+                        "text": "OK"
+                      },
+                      "1": {
+                        "color": "#9aa0a6",
+                        "index": 1,
+                        "text": "SKIPPED"
+                      },
+                      "2": {
+                        "color": "#e37400",
+                        "index": 2,
+                        "text": "WARN"
+                      },
+                      "3": {
+                        "color": "#d93025",
+                        "index": 3,
+                        "text": "FAIL"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#188038",
+                      "value": null
+                    },
+                    {
+                      "color": "#9aa0a6",
+                      "value": 1
+                    },
+                    {
+                      "color": "#e37400",
+                      "value": 2
+                    },
+                    {
+                      "color": "#d93025",
+                      "value": 3
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "audit_tables value"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: files"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "-1": {
+                        "index": 0,
+                        "text": "-"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "audit_tables time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "-1": {
+                        "index": 0,
+                        "text": "-"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 14,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "options": {
+        "infinitePan": false,
+        "inlineEditing": false,
+        "panZoom": false,
+        "root": {
+          "background": {
+            "color": {
+              "fixed": "#ffffff"
+            },
+            "image": {
+              "field": "",
+              "fixed": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%201960%20514%22%20width=%221960%22%20height=%22514%22%20preserveAspectRatio=%22none%22%20font-family=%22%27Noto%20Sans%27,%27Noto%20Sans%20KR%27,%27Malgun%20Gothic%27,sans-serif%22%3E%3Cdefs%3E%3Cmarker%20id=%22a%22%20viewBox=%220%200%2010%208%22%20refX=%229%22%20refY=%224%22%20markerWidth=%226.5%22%20markerHeight=%225.5%22%20orient=%22auto%22%3E%3Cpath%20d=%22M0,0%20L10,4%20L0,8z%22%20fill=%22%23a0aec0%22/%3E%3C/marker%3E%3Cpattern%20id=%22g%22%20width=%2220%22%20height=%2220%22%20patternUnits=%22userSpaceOnUse%22%3E%3Ccircle%20cx=%221.5%22%20cy=%221.5%22%20r=%221.2%22%20fill=%22%23dde3ea%22/%3E%3C/pattern%3E%3C/defs%3E%3Crect%20width=%221960%22%20height=%22514%22%20fill=%22%23fff%22/%3E%3Crect%20y=%2264%22%20width=%221960%22%20height=%22450%22%20fill=%22url%28%23g%29%22/%3E%3Cpath%20d=%22M0,64H1960%22%20stroke=%22%23c4c4c4%22/%3E%3Ctext%20x=%2226%22%20y=%2241%22%20font-size=%2224%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Ecrypto_lake%3C/text%3E%3Crect%20x=%221490%22%20y=%2225%22%20width=%2216%22%20height=%2216%22%20rx=%223%22%20fill=%22%23fff%22%20stroke=%22%23188038%22%20stroke-width=%223%22/%3E%3Ctext%20x=%221514%22%20y=%2239%22%20font-size=%2215%22%20fill=%22%231a1a1a%22%3EOK%3C/text%3E%3Crect%20x=%221606%22%20y=%2225%22%20width=%2216%22%20height=%2216%22%20rx=%223%22%20fill=%22%23fff%22%20stroke=%22%239aa0a6%22%20stroke-width=%223%22/%3E%3Ctext%20x=%221630%22%20y=%2239%22%20font-size=%2215%22%20fill=%22%231a1a1a%22%3ESKIPPED%3C/text%3E%3Crect%20x=%221722%22%20y=%2225%22%20width=%2216%22%20height=%2216%22%20rx=%223%22%20fill=%22%23fff%22%20stroke=%22%23e37400%22%20stroke-width=%223%22/%3E%3Ctext%20x=%221746%22%20y=%2239%22%20font-size=%2215%22%20fill=%22%231a1a1a%22%3EWARN%3C/text%3E%3Crect%20x=%221838%22%20y=%2225%22%20width=%2216%22%20height=%2216%22%20rx=%223%22%20fill=%22%23fff%22%20stroke=%22%23d93025%22%20stroke-width=%223%22/%3E%3Ctext%20x=%221862%22%20y=%2239%22%20font-size=%2215%22%20fill=%22%231a1a1a%22%3EFAIL%3C/text%3E%3Crect%20x=%2212%22%20y=%2276%22%20width=%22222%22%20height=%22426%22%20rx=%2210%22%20fill=%22%23e8f1fd%22%20stroke=%22%23a9c7ef%22%20stroke-width=%221.4%22/%3E%3Ctext%20x=%2226%22%20y=%22102%22%20font-size=%2217%22%20fill=%22%232f5fa8%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Emd-collector%3C/text%3E%3Ctext%20x=%2226%22%20y=%22122%22%20font-size=%2214%22%20fill=%22%232f5fa8%22%3Ealways%20on%3C/text%3E%3Crect%20x=%22256%22%20y=%2276%22%20width=%22466%22%20height=%22426%22%20rx=%2210%22%20fill=%22%23e8f1fd%22%20stroke=%22%23a9c7ef%22%20stroke-width=%221.4%22/%3E%3Ctext%20x=%22270%22%20y=%22102%22%20font-size=%2217%22%20fill=%22%232f5fa8%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Emd-lake%20seal%3C/text%3E%3Ctext%20x=%22270%22%20y=%22122%22%20font-size=%2214%22%20fill=%22%232f5fa8%22%3Ehourly%3C/text%3E%3Crect%20x=%22744%22%20y=%2276%22%20width=%22710%22%20height=%22426%22%20rx=%2210%22%20fill=%22%23e8f1fd%22%20stroke=%22%23a9c7ef%22%20stroke-width=%221.4%22/%3E%3Ctext%20x=%22758%22%20y=%22102%22%20font-size=%2217%22%20fill=%22%232f5fa8%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Emd-archiver%3C/text%3E%3Ctext%20x=%22758%22%20y=%22122%22%20font-size=%2214%22%20fill=%22%232f5fa8%22%3Edaily%3C/text%3E%3Crect%20x=%221476%22%20y=%2276%22%20width=%22466%22%20height=%22426%22%20rx=%2210%22%20fill=%22%23e8f1fd%22%20stroke=%22%23a9c7ef%22%20stroke-width=%221.4%22/%3E%3Ctext%20x=%221490%22%20y=%22102%22%20font-size=%2217%22%20fill=%22%232f5fa8%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Elake%20audit%3C/text%3E%3Ctext%20x=%221490%22%20y=%22122%22%20font-size=%2214%22%20fill=%22%232f5fa8%22%3Edaily%3C/text%3E%3Crect%20x=%2226%22%20y=%22149%22%20width=%22194%22%20height=%2292%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%2238%22%20y=%22175%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Estream_ingest%3C/text%3E%3Crect%20x=%2226%22%20y=%22393%22%20width=%22194%22%20height=%2292%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%2238%22%20y=%22419%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Ereference_ingest%3C/text%3E%3Cpath%20d=%22M220,195%20C245,195%20245,317%20268,317%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Cpath%20d=%22M220,439%20C245,439%20245,317%20268,317%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Crect%20x=%22270%22%20y=%22271%22%20width=%22194%22%20height=%2292%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%22282%22%20y=%22297%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Ehour_seal%3C/text%3E%3Cpath%20d=%22M464,317%20C489,317%20489,317%20512,317%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Crect%20x=%22514%22%20y=%22271%22%20width=%22194%22%20height=%2292%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%22526%22%20y=%22297%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Eday_seal%3C/text%3E%3Cpath%20d=%22M708,317%20C733,317%20733,317%20756,317%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Crect%20x=%22758%22%20y=%22271%22%20width=%22194%22%20height=%2292%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%22770%22%20y=%22297%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Escale_units%3C/text%3E%3Cpath%20d=%22M952,317%20C977,317%20977,195%201000,195%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Crect%20x=%221002%22%20y=%22149%22%20width=%22194%22%20height=%2292%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%221014%22%20y=%22175%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Echeckpoint_state%3C/text%3E%3Cpath%20d=%22M952,317%20C977,317%20977,317%201000,317%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Crect%20x=%221002%22%20y=%22271%22%20width=%22194%22%20height=%2292%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%221014%22%20y=%22297%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Ededup_events%3C/text%3E%3Cpath%20d=%22M952,317%20C977,317%20977,439%201000,439%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Crect%20x=%221002%22%20y=%22393%22%20width=%22194%22%20height=%2292%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%221014%22%20y=%22419%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Esparse_update%3C/text%3E%3Cpath%20d=%22M1196,195%20C1221,195%201221,317%201244,317%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Cpath%20d=%22M1196,317%20C1221,317%201221,317%201244,317%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Cpath%20d=%22M1196,439%20C1221,439%201221,317%201244,317%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Crect%20x=%221246%22%20y=%22271%22%20width=%22194%22%20height=%2292%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%221258%22%20y=%22297%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Ecommit_gaps%3C/text%3E%3Cpath%20d=%22M1440,317%20C1465,317%201465,317%201488,317%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Crect%20x=%221490%22%20y=%22271%22%20width=%22194%22%20height=%2292%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%221502%22%20y=%22297%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Everify_raw%3C/text%3E%3Cpath%20d=%22M1684,317%20C1709,317%201709,317%201732,317%22%20fill=%22none%22%20stroke=%22%23a0aec0%22%20stroke-width=%222%22%20marker-end=%22url%28%23a%29%22/%3E%3Crect%20x=%221734%22%20y=%22271%22%20width=%22194%22%20height=%2292%22%20rx=%226%22%20fill=%22%23fff%22/%3E%3Ctext%20x=%221746%22%20y=%22297%22%20font-size=%2216%22%20fill=%22%231a1a1a%22%20font-weight=%22700%22%20font-family=%22%27DejaVu%20Sans%20Mono%27,%27Menlo%27,%27Consolas%27,monospace%22%3Eaudit_tables%3C/text%3E%3C/svg%3E",
+              "mode": "fixed"
+            },
+            "size": "fill"
+          },
+          "border": {
+            "color": {
+              "fixed": "transparent"
+            }
+          },
+          "constraint": {
+            "horizontal": "left",
+            "vertical": "top"
+          },
+          "elements": [
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "md-lake-seal status",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 17,
+                "text": {
+                  "field": "md-lake-seal status",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text md-lake-seal status",
+              "placement": {
+                "bottom": 78.98832684824903,
+                "left": 31.020408163265305,
+                "right": 63.265306122448976,
+                "rotation": 0,
+                "top": 16.342412451361866
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "md-lake-seal end",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 14,
+                "text": {
+                  "field": "md-lake-seal end",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text md-lake-seal end",
+              "placement": {
+                "bottom": 74.31906614785993,
+                "left": 31.020408163265305,
+                "right": 63.265306122448976,
+                "rotation": 0,
+                "top": 21.011673151750973
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "md-archiver status",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 17,
+                "text": {
+                  "field": "md-archiver status",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text md-archiver status",
+              "placement": {
+                "bottom": 78.98832684824903,
+                "left": 68.36734693877551,
+                "right": 25.918367346938776,
+                "rotation": 0,
+                "top": 16.342412451361866
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "md-archiver end",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 14,
+                "text": {
+                  "field": "md-archiver end",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text md-archiver end",
+              "placement": {
+                "bottom": 74.31906614785993,
+                "left": 68.36734693877551,
+                "right": 25.918367346938776,
+                "rotation": 0,
+                "top": 21.011673151750973
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "crypto-lake-audit status",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 17,
+                "text": {
+                  "field": "crypto-lake-audit status",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text crypto-lake-audit status",
+              "placement": {
+                "bottom": 78.98832684824903,
+                "left": 93.26530612244898,
+                "right": 1.0204081632653061,
+                "rotation": 0,
+                "top": 16.342412451361866
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "crypto-lake-audit end",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 14,
+                "text": {
+                  "field": "crypto-lake-audit end",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text crypto-lake-audit end",
+              "placement": {
+                "bottom": 74.31906614785993,
+                "left": 93.26530612244898,
+                "right": 1.0204081632653061,
+                "rotation": 0,
+                "top": 21.011673151750973
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "field": "stream_ingest status",
+                  "fixed": "#1a1a1a"
+                },
+                "radius": 6,
+                "width": 3
+              },
+              "config": {
+                "align": "center",
+                "color": {
+                  "fixed": "transparent"
+                },
+                "text": {
+                  "fixed": "",
+                  "mode": "fixed"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "box stream_ingest status",
+              "placement": {
+                "bottom": 53.11284046692607,
+                "left": 1.3265306122448979,
+                "right": 88.77551020408163,
+                "rotation": 0,
+                "top": 28.988326848249027
+              },
+              "type": "rectangle"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "stream_ingest status",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 17,
+                "text": {
+                  "field": "stream_ingest status",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text stream_ingest status",
+              "placement": {
+                "bottom": 59.33852140077821,
+                "left": 1.9387755102040816,
+                "right": 93.46938775510205,
+                "rotation": 0,
+                "top": 35.992217898832685
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "stream_ingest value",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 14,
+                "text": {
+                  "field": "stream_ingest value",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text stream_ingest value",
+              "placement": {
+                "bottom": 54.6692607003891,
+                "left": 1.9387755102040816,
+                "right": 91.73469387755102,
+                "rotation": 0,
+                "top": 40.66147859922179
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "field": "reference_ingest status",
+                  "fixed": "#1a1a1a"
+                },
+                "radius": 6,
+                "width": 3
+              },
+              "config": {
+                "align": "center",
+                "color": {
+                  "fixed": "transparent"
+                },
+                "text": {
+                  "fixed": "",
+                  "mode": "fixed"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "box reference_ingest status",
+              "placement": {
+                "bottom": 5.642023346303502,
+                "left": 1.3265306122448979,
+                "right": 88.77551020408163,
+                "rotation": 0,
+                "top": 76.4591439688716
+              },
+              "type": "rectangle"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "reference_ingest status",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 17,
+                "text": {
+                  "field": "reference_ingest status",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text reference_ingest status",
+              "placement": {
+                "bottom": 11.867704280155642,
+                "left": 1.9387755102040816,
+                "right": 93.46938775510205,
+                "rotation": 0,
+                "top": 83.46303501945525
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "reference_ingest value",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 14,
+                "text": {
+                  "field": "reference_ingest value",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text reference_ingest value",
+              "placement": {
+                "bottom": 7.198443579766537,
+                "left": 1.9387755102040816,
+                "right": 91.73469387755102,
+                "rotation": 0,
+                "top": 88.13229571984436
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "field": "hour_seal status",
+                  "fixed": "#1a1a1a"
+                },
+                "radius": 6,
+                "width": 3
+              },
+              "config": {
+                "align": "center",
+                "color": {
+                  "fixed": "transparent"
+                },
+                "text": {
+                  "fixed": "",
+                  "mode": "fixed"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "box hour_seal status",
+              "placement": {
+                "bottom": 29.377431906614785,
+                "left": 13.775510204081632,
+                "right": 76.3265306122449,
+                "rotation": 0,
+                "top": 52.72373540856031
+              },
+              "type": "rectangle"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "hour_seal status",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 17,
+                "text": {
+                  "field": "hour_seal status",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text hour_seal status",
+              "placement": {
+                "bottom": 35.60311284046693,
+                "left": 14.387755102040817,
+                "right": 81.0204081632653,
+                "rotation": 0,
+                "top": 59.72762645914397
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "hour_seal value",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 14,
+                "text": {
+                  "field": "hour_seal value",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text hour_seal value",
+              "placement": {
+                "bottom": 30.93385214007782,
+                "left": 14.387755102040817,
+                "right": 79.28571428571429,
+                "rotation": 0,
+                "top": 64.39688715953308
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "hour_seal time",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 14,
+                "text": {
+                  "field": "hour_seal time",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text hour_seal time",
+              "placement": {
+                "bottom": 30.93385214007782,
+                "left": 20.816326530612244,
+                "right": 76.42857142857143,
+                "rotation": 0,
+                "top": 64.39688715953308
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "field": "day_seal status",
+                  "fixed": "#1a1a1a"
+                },
+                "radius": 6,
+                "width": 3
+              },
+              "config": {
+                "align": "center",
+                "color": {
+                  "fixed": "transparent"
+                },
+                "text": {
+                  "fixed": "",
+                  "mode": "fixed"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "box day_seal status",
+              "placement": {
+                "bottom": 29.377431906614785,
+                "left": 26.224489795918366,
+                "right": 63.87755102040816,
+                "rotation": 0,
+                "top": 52.72373540856031
+              },
+              "type": "rectangle"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "day_seal status",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 17,
+                "text": {
+                  "field": "day_seal status",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text day_seal status",
+              "placement": {
+                "bottom": 35.60311284046693,
+                "left": 26.836734693877553,
+                "right": 68.57142857142857,
+                "rotation": 0,
+                "top": 59.72762645914397
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "day_seal value",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 14,
+                "text": {
+                  "field": "day_seal value",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text day_seal value",
+              "placement": {
+                "bottom": 30.93385214007782,
+                "left": 26.836734693877553,
+                "right": 66.83673469387755,
+                "rotation": 0,
+                "top": 64.39688715953308
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "day_seal time",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 14,
+                "text": {
+                  "field": "day_seal time",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text day_seal time",
+              "placement": {
+                "bottom": 30.93385214007782,
+                "left": 33.265306122448976,
+                "right": 63.97959183673469,
+                "rotation": 0,
+                "top": 64.39688715953308
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "field": "scale_units status",
+                  "fixed": "#1a1a1a"
+                },
+                "radius": 6,
+                "width": 3
+              },
+              "config": {
+                "align": "center",
+                "color": {
+                  "fixed": "transparent"
+                },
+                "text": {
+                  "fixed": "",
+                  "mode": "fixed"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "box scale_units status",
+              "placement": {
+                "bottom": 29.377431906614785,
+                "left": 38.673469387755105,
+                "right": 51.42857142857143,
+                "rotation": 0,
+                "top": 52.72373540856031
+              },
+              "type": "rectangle"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "scale_units status",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 17,
+                "text": {
+                  "field": "scale_units status",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text scale_units status",
+              "placement": {
+                "bottom": 35.60311284046693,
+                "left": 39.285714285714285,
+                "right": 56.12244897959184,
+                "rotation": 0,
+                "top": 59.72762645914397
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "scale_units value",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 14,
+                "text": {
+                  "field": "scale_units value",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text scale_units value",
+              "placement": {
+                "bottom": 30.93385214007782,
+                "left": 39.285714285714285,
+                "right": 54.38775510204081,
+                "rotation": 0,
+                "top": 64.39688715953308
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "scale_units time",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 14,
+                "text": {
+                  "field": "scale_units time",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text scale_units time",
+              "placement": {
+                "bottom": 30.93385214007782,
+                "left": 45.714285714285715,
+                "right": 51.53061224489796,
+                "rotation": 0,
+                "top": 64.39688715953308
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "field": "checkpoint_state status",
+                  "fixed": "#1a1a1a"
+                },
+                "radius": 6,
+                "width": 3
+              },
+              "config": {
+                "align": "center",
+                "color": {
+                  "fixed": "transparent"
+                },
+                "text": {
+                  "fixed": "",
+                  "mode": "fixed"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "box checkpoint_state status",
+              "placement": {
+                "bottom": 53.11284046692607,
+                "left": 51.12244897959184,
+                "right": 38.97959183673469,
+                "rotation": 0,
+                "top": 28.988326848249027
+              },
+              "type": "rectangle"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "checkpoint_state status",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 17,
+                "text": {
+                  "field": "checkpoint_state status",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text checkpoint_state status",
+              "placement": {
+                "bottom": 59.33852140077821,
+                "left": 51.734693877551024,
+                "right": 43.673469387755105,
+                "rotation": 0,
+                "top": 35.992217898832685
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "checkpoint_state value",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 14,
+                "text": {
+                  "field": "checkpoint_state value",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text checkpoint_state value",
+              "placement": {
+                "bottom": 54.6692607003891,
+                "left": 51.734693877551024,
+                "right": 41.93877551020408,
+                "rotation": 0,
+                "top": 40.66147859922179
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "checkpoint_state time",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 14,
+                "text": {
+                  "field": "checkpoint_state time",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text checkpoint_state time",
+              "placement": {
+                "bottom": 54.6692607003891,
+                "left": 58.16326530612245,
+                "right": 39.08163265306123,
+                "rotation": 0,
+                "top": 40.66147859922179
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "field": "dedup_events status",
+                  "fixed": "#1a1a1a"
+                },
+                "radius": 6,
+                "width": 3
+              },
+              "config": {
+                "align": "center",
+                "color": {
+                  "fixed": "transparent"
+                },
+                "text": {
+                  "fixed": "",
+                  "mode": "fixed"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "box dedup_events status",
+              "placement": {
+                "bottom": 29.377431906614785,
+                "left": 51.12244897959184,
+                "right": 38.97959183673469,
+                "rotation": 0,
+                "top": 52.72373540856031
+              },
+              "type": "rectangle"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "dedup_events status",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 17,
+                "text": {
+                  "field": "dedup_events status",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text dedup_events status",
+              "placement": {
+                "bottom": 35.60311284046693,
+                "left": 51.734693877551024,
+                "right": 43.673469387755105,
+                "rotation": 0,
+                "top": 59.72762645914397
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "dedup_events value",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 14,
+                "text": {
+                  "field": "dedup_events value",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text dedup_events value",
+              "placement": {
+                "bottom": 30.93385214007782,
+                "left": 51.734693877551024,
+                "right": 41.93877551020408,
+                "rotation": 0,
+                "top": 64.39688715953308
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "dedup_events time",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 14,
+                "text": {
+                  "field": "dedup_events time",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text dedup_events time",
+              "placement": {
+                "bottom": 30.93385214007782,
+                "left": 58.16326530612245,
+                "right": 39.08163265306123,
+                "rotation": 0,
+                "top": 64.39688715953308
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "field": "sparse_update status",
+                  "fixed": "#1a1a1a"
+                },
+                "radius": 6,
+                "width": 3
+              },
+              "config": {
+                "align": "center",
+                "color": {
+                  "fixed": "transparent"
+                },
+                "text": {
+                  "fixed": "",
+                  "mode": "fixed"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "box sparse_update status",
+              "placement": {
+                "bottom": 5.642023346303502,
+                "left": 51.12244897959184,
+                "right": 38.97959183673469,
+                "rotation": 0,
+                "top": 76.4591439688716
+              },
+              "type": "rectangle"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "sparse_update status",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 17,
+                "text": {
+                  "field": "sparse_update status",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text sparse_update status",
+              "placement": {
+                "bottom": 11.867704280155642,
+                "left": 51.734693877551024,
+                "right": 43.673469387755105,
+                "rotation": 0,
+                "top": 83.46303501945525
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "sparse_update value",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 14,
+                "text": {
+                  "field": "sparse_update value",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text sparse_update value",
+              "placement": {
+                "bottom": 7.198443579766537,
+                "left": 51.734693877551024,
+                "right": 41.93877551020408,
+                "rotation": 0,
+                "top": 88.13229571984436
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "sparse_update time",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 14,
+                "text": {
+                  "field": "sparse_update time",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text sparse_update time",
+              "placement": {
+                "bottom": 7.198443579766537,
+                "left": 58.16326530612245,
+                "right": 39.08163265306123,
+                "rotation": 0,
+                "top": 88.13229571984436
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "field": "commit_gaps status",
+                  "fixed": "#1a1a1a"
+                },
+                "radius": 6,
+                "width": 3
+              },
+              "config": {
+                "align": "center",
+                "color": {
+                  "fixed": "transparent"
+                },
+                "text": {
+                  "fixed": "",
+                  "mode": "fixed"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "box commit_gaps status",
+              "placement": {
+                "bottom": 29.377431906614785,
+                "left": 63.57142857142857,
+                "right": 26.53061224489796,
+                "rotation": 0,
+                "top": 52.72373540856031
+              },
+              "type": "rectangle"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "commit_gaps status",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 17,
+                "text": {
+                  "field": "commit_gaps status",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text commit_gaps status",
+              "placement": {
+                "bottom": 35.60311284046693,
+                "left": 64.18367346938776,
+                "right": 31.224489795918366,
+                "rotation": 0,
+                "top": 59.72762645914397
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "commit_gaps value",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 14,
+                "text": {
+                  "field": "commit_gaps value",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text commit_gaps value",
+              "placement": {
+                "bottom": 30.93385214007782,
+                "left": 64.18367346938776,
+                "right": 29.489795918367346,
+                "rotation": 0,
+                "top": 64.39688715953308
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "commit_gaps time",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 14,
+                "text": {
+                  "field": "commit_gaps time",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text commit_gaps time",
+              "placement": {
+                "bottom": 30.93385214007782,
+                "left": 70.61224489795919,
+                "right": 26.632653061224488,
+                "rotation": 0,
+                "top": 64.39688715953308
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "field": "verify_raw status",
+                  "fixed": "#1a1a1a"
+                },
+                "radius": 6,
+                "width": 3
+              },
+              "config": {
+                "align": "center",
+                "color": {
+                  "fixed": "transparent"
+                },
+                "text": {
+                  "fixed": "",
+                  "mode": "fixed"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "box verify_raw status",
+              "placement": {
+                "bottom": 29.377431906614785,
+                "left": 76.0204081632653,
+                "right": 14.081632653061224,
+                "rotation": 0,
+                "top": 52.72373540856031
+              },
+              "type": "rectangle"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "verify_raw status",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 17,
+                "text": {
+                  "field": "verify_raw status",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text verify_raw status",
+              "placement": {
+                "bottom": 35.60311284046693,
+                "left": 76.63265306122449,
+                "right": 18.775510204081634,
+                "rotation": 0,
+                "top": 59.72762645914397
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "verify_raw value",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 14,
+                "text": {
+                  "field": "verify_raw value",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text verify_raw value",
+              "placement": {
+                "bottom": 30.93385214007782,
+                "left": 76.63265306122449,
+                "right": 17.040816326530614,
+                "rotation": 0,
+                "top": 64.39688715953308
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "verify_raw time",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 14,
+                "text": {
+                  "field": "verify_raw time",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text verify_raw time",
+              "placement": {
+                "bottom": 30.93385214007782,
+                "left": 83.06122448979592,
+                "right": 14.183673469387756,
+                "rotation": 0,
+                "top": 64.39688715953308
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "field": "audit_tables status",
+                  "fixed": "#1a1a1a"
+                },
+                "radius": 6,
+                "width": 3
+              },
+              "config": {
+                "align": "center",
+                "color": {
+                  "fixed": "transparent"
+                },
+                "text": {
+                  "fixed": "",
+                  "mode": "fixed"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "box audit_tables status",
+              "placement": {
+                "bottom": 29.377431906614785,
+                "left": 88.46938775510205,
+                "right": 1.6326530612244898,
+                "rotation": 0,
+                "top": 52.72373540856031
+              },
+              "type": "rectangle"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "audit_tables status",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 17,
+                "text": {
+                  "field": "audit_tables status",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text audit_tables status",
+              "placement": {
+                "bottom": 35.60311284046693,
+                "left": 89.08163265306122,
+                "right": 6.326530612244898,
+                "rotation": 0,
+                "top": 59.72762645914397
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "audit_tables value",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 14,
+                "text": {
+                  "field": "audit_tables value",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text audit_tables value",
+              "placement": {
+                "bottom": 30.93385214007782,
+                "left": 89.08163265306122,
+                "right": 4.591836734693878,
+                "rotation": 0,
+                "top": 64.39688715953308
+              },
+              "type": "metric-value"
+            },
+            {
+              "background": {
+                "color": {
+                  "fixed": "transparent"
+                }
+              },
+              "border": {
+                "color": {
+                  "fixed": "transparent"
+                },
+                "width": 0
+              },
+              "config": {
+                "align": "left",
+                "color": {
+                  "field": "audit_tables time",
+                  "fixed": "#1a1a1a"
+                },
+                "size": 14,
+                "text": {
+                  "field": "audit_tables time",
+                  "fixed": "",
+                  "mode": "field"
+                },
+                "valign": "middle"
+              },
+              "connections": [],
+              "constraint": {
+                "horizontal": "scale",
+                "vertical": "scale"
+              },
+              "links": [],
+              "name": "text audit_tables time",
+              "placement": {
+                "bottom": 30.93385214007782,
+                "left": 95.51020408163265,
+                "right": 1.7346938775510203,
+                "rotation": 0,
+                "top": 64.39688715953308
+              },
+              "type": "metric-value"
+            }
+          ],
+          "name": "root",
+          "placement": {
+            "height": 100,
+            "left": 0,
+            "top": 0,
+            "width": 100
+          },
+          "type": "frame"
+        },
+        "showAdvancedTypes": true,
+        "zoomToContent": false
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max(lake_job_status{job=\"md-lake-seal\"}) or vector(3)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "md-lake-seal status",
+          "range": false,
+          "refId": "Q0"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max(last_over_time(daily_job_last_end_ts{job=\"md-lake-seal\"}[30d])) * 1000 or vector(-1)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "md-lake-seal end",
+          "range": false,
+          "refId": "Q1"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max(lake_job_status{job=\"md-archiver\"}) or vector(3)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "md-archiver status",
+          "range": false,
+          "refId": "Q2"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max(last_over_time(daily_job_last_end_ts{job=\"md-archiver\"}[30d])) * 1000 or vector(-1)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "md-archiver end",
+          "range": false,
+          "refId": "Q3"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max(lake_job_status{job=\"crypto-lake-audit\"}) or vector(3)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "crypto-lake-audit status",
+          "range": false,
+          "refId": "Q4"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max(last_over_time(daily_job_last_end_ts{job=\"crypto-lake-audit\"}[30d])) * 1000 or vector(-1)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "crypto-lake-audit end",
+          "range": false,
+          "refId": "Q5"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max(lake_task_status{task=\"stream_ingest\"}) or vector(3)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "stream_ingest status",
+          "range": false,
+          "refId": "Q6"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "time() - max(last_over_time(md_collector_heartbeat_ts[30d])) or vector(-1)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "stream_ingest value",
+          "range": false,
+          "refId": "Q7"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max(lake_task_status{task=\"reference_ingest\"}) or vector(3)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "reference_ingest status",
+          "range": false,
+          "refId": "Q8"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "sum(last_over_time(lake_l0_date_bytes{channel=\"instruments\"}[30d])) or vector(-1)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "reference_ingest value",
+          "range": false,
+          "refId": "Q9"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max(lake_task_status{task=\"hour_seal\"}) or vector(3)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "hour_seal status",
+          "range": false,
+          "refId": "Q10"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "sum(last_over_time(lake_task_value{task=\"hour_seal\"}[30d])) and on() (max(lake_task_status{task=\"hour_seal\"}) != 1) and on() (max(lake_task_status{task=\"hour_seal\"}) != 3) or vector(-1)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "hour_seal value",
+          "range": false,
+          "refId": "Q11"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "sum(last_over_time(lake_task_seconds{task=\"hour_seal\"}[30d])) and on() (max(lake_task_status{task=\"hour_seal\"}) != 1) and on() (max(lake_task_status{task=\"hour_seal\"}) != 3) or vector(-1)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "hour_seal time",
+          "range": false,
+          "refId": "Q12"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max(lake_task_status{task=\"day_seal\"}) or vector(3)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "day_seal status",
+          "range": false,
+          "refId": "Q13"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "sum(last_over_time(lake_task_value{task=\"day_seal\"}[30d])) and on() (max(lake_task_status{task=\"day_seal\"}) != 1) and on() (max(lake_task_status{task=\"day_seal\"}) != 3) or vector(-1)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "day_seal value",
+          "range": false,
+          "refId": "Q14"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "sum(last_over_time(lake_task_seconds{task=\"day_seal\"}[30d])) and on() (max(lake_task_status{task=\"day_seal\"}) != 1) and on() (max(lake_task_status{task=\"day_seal\"}) != 3) or vector(-1)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "day_seal time",
+          "range": false,
+          "refId": "Q15"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max(lake_task_status{task=\"scale_units\"}) or vector(3)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "scale_units status",
+          "range": false,
+          "refId": "Q16"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "sum(last_over_time(lake_task_value{task=\"scale_units\"}[30d])) and on() (max(lake_task_status{task=\"scale_units\"}) != 1) and on() (max(lake_task_status{task=\"scale_units\"}) != 3) or vector(-1)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "scale_units value",
+          "range": false,
+          "refId": "Q17"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "sum(last_over_time(lake_task_seconds{task=\"scale_units\"}[30d])) and on() (max(lake_task_status{task=\"scale_units\"}) != 1) and on() (max(lake_task_status{task=\"scale_units\"}) != 3) or vector(-1)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "scale_units time",
+          "range": false,
+          "refId": "Q18"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max(lake_task_status{task=\"checkpoint_state\"}) or vector(3)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "checkpoint_state status",
+          "range": false,
+          "refId": "Q19"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "sum(last_over_time(lake_task_value{task=\"checkpoint_state\"}[30d])) and on() (max(lake_task_status{task=\"checkpoint_state\"}) != 1) and on() (max(lake_task_status{task=\"checkpoint_state\"}) != 3) or vector(-1)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "checkpoint_state value",
+          "range": false,
+          "refId": "Q20"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "sum(last_over_time(lake_task_seconds{task=\"checkpoint_state\"}[30d])) and on() (max(lake_task_status{task=\"checkpoint_state\"}) != 1) and on() (max(lake_task_status{task=\"checkpoint_state\"}) != 3) or vector(-1)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "checkpoint_state time",
+          "range": false,
+          "refId": "Q21"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max(lake_task_status{task=\"dedup_events\"}) or vector(3)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "dedup_events status",
+          "range": false,
+          "refId": "Q22"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "sum(last_over_time(lake_task_value{task=\"dedup_events\"}[30d])) and on() (max(lake_task_status{task=\"dedup_events\"}) != 1) and on() (max(lake_task_status{task=\"dedup_events\"}) != 3) or vector(-1)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "dedup_events value",
+          "range": false,
+          "refId": "Q23"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "sum(last_over_time(lake_task_seconds{task=\"dedup_events\"}[30d])) and on() (max(lake_task_status{task=\"dedup_events\"}) != 1) and on() (max(lake_task_status{task=\"dedup_events\"}) != 3) or vector(-1)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "dedup_events time",
+          "range": false,
+          "refId": "Q24"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max(lake_task_status{task=\"sparse_update\"}) or vector(3)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "sparse_update status",
+          "range": false,
+          "refId": "Q25"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "sum(last_over_time(lake_task_value{task=\"sparse_update\"}[30d])) and on() (max(lake_task_status{task=\"sparse_update\"}) != 1) and on() (max(lake_task_status{task=\"sparse_update\"}) != 3) or vector(-1)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "sparse_update value",
+          "range": false,
+          "refId": "Q26"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "sum(last_over_time(lake_task_seconds{task=\"sparse_update\"}[30d])) and on() (max(lake_task_status{task=\"sparse_update\"}) != 1) and on() (max(lake_task_status{task=\"sparse_update\"}) != 3) or vector(-1)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "sparse_update time",
+          "range": false,
+          "refId": "Q27"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max(lake_task_status{task=\"commit_gaps\"}) or vector(3)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "commit_gaps status",
+          "range": false,
+          "refId": "Q28"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "sum(last_over_time(lake_task_value{task=\"commit_gaps\"}[30d])) and on() (max(lake_task_status{task=\"commit_gaps\"}) != 1) and on() (max(lake_task_status{task=\"commit_gaps\"}) != 3) or vector(-1)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "commit_gaps value",
+          "range": false,
+          "refId": "Q29"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "sum(last_over_time(lake_task_seconds{task=\"commit_gaps\"}[30d])) and on() (max(lake_task_status{task=\"commit_gaps\"}) != 1) and on() (max(lake_task_status{task=\"commit_gaps\"}) != 3) or vector(-1)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "commit_gaps time",
+          "range": false,
+          "refId": "Q30"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max(lake_task_status{task=\"verify_raw\"}) or vector(3)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "verify_raw status",
+          "range": false,
+          "refId": "Q31"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "sum(last_over_time(lake_task_value{task=\"verify_raw\"}[30d])) and on() (max(lake_task_status{task=\"verify_raw\"}) != 1) and on() (max(lake_task_status{task=\"verify_raw\"}) != 3) or vector(-1)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "verify_raw value",
+          "range": false,
+          "refId": "Q32"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "sum(last_over_time(lake_task_seconds{task=\"verify_raw\"}[30d])) and on() (max(lake_task_status{task=\"verify_raw\"}) != 1) and on() (max(lake_task_status{task=\"verify_raw\"}) != 3) or vector(-1)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "verify_raw time",
+          "range": false,
+          "refId": "Q33"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max(lake_task_status{task=\"audit_tables\"}) or vector(3)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "audit_tables status",
+          "range": false,
+          "refId": "Q34"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "sum(last_over_time(lake_audit_clean_total[30d])) or vector(-1)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "audit_tables value",
+          "range": false,
+          "refId": "Q35"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "sum(last_over_time(lake_task_seconds{task=\"audit_tables\"}[30d])) and on() (max(lake_task_status{task=\"audit_tables\"}) != 1) and on() (max(lake_task_status{task=\"audit_tables\"}) != 3) or vector(-1)",
+          "format": "time_series",
+          "instant": true,
+          "legendFormat": "audit_tables time",
+          "range": false,
+          "refId": "Q36"
+        }
+      ],
+      "title": "DAG",
+      "type": "canvas"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "fillOpacity": 90,
+            "lineWidth": 0
+          },
+          "mappings": [
+            {
+              "options": {
+                "0": {
+                  "color": "#188038",
+                  "index": 0,
+                  "text": "OK"
+                },
+                "1": {
+                  "color": "#9aa0a6",
+                  "index": 1,
+                  "text": "SKIPPED"
+                },
+                "2": {
+                  "color": "#e37400",
+                  "index": 2,
+                  "text": "WARN"
+                },
+                "3": {
+                  "color": "#d93025",
+                  "index": 3,
+                  "text": "FAIL"
+                }
+              },
+              "type": "value"
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#188038",
+                "value": null
+              },
+              {
+                "color": "#9aa0a6",
+                "value": 1
+              },
+              {
+                "color": "#e37400",
+                "value": 2
+              },
+              {
+                "color": "#d93025",
+                "value": 3
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 11,
+        "w": 24,
+        "x": 0,
+        "y": 14
+      },
+      "id": 2,
+      "interval": "1d",
+      "options": {
+        "colWidth": 0.8,
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "rowHeight": 0.8,
+        "showValue": "never",
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "3 * (1 - min(min_over_time(daily_job_last_ok{job=\"md-lake-seal\"}[1d] offset -1d)))",
+          "instant": false,
+          "interval": "1d",
+          "legendFormat": "md-lake seal",
+          "range": true,
+          "refId": "Q0"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max(max_over_time(lake_task_state{task=\"hour_seal\"}[1d] offset -1d))",
+          "instant": false,
+          "interval": "1d",
+          "legendFormat": "  hour_seal",
+          "range": true,
+          "refId": "Q1"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max(max_over_time(lake_task_state{task=\"day_seal\"}[1d] offset -1d))",
+          "instant": false,
+          "interval": "1d",
+          "legendFormat": "  day_seal",
+          "range": true,
+          "refId": "Q2"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "3 * (1 - min(min_over_time(daily_job_last_ok{job=\"md-archiver\"}[1d] offset -1d)))",
+          "instant": false,
+          "interval": "1d",
+          "legendFormat": "md-archiver",
+          "range": true,
+          "refId": "Q3"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max(max_over_time(lake_task_state{task=\"scale_units\"}[1d] offset -1d))",
+          "instant": false,
+          "interval": "1d",
+          "legendFormat": "  scale_units",
+          "range": true,
+          "refId": "Q4"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max(max_over_time(lake_task_state{task=\"checkpoint_state\"}[1d] offset -1d))",
+          "instant": false,
+          "interval": "1d",
+          "legendFormat": "  checkpoint_state",
+          "range": true,
+          "refId": "Q5"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max(max_over_time(lake_task_state{task=\"dedup_events\"}[1d] offset -1d))",
+          "instant": false,
+          "interval": "1d",
+          "legendFormat": "  dedup_events",
+          "range": true,
+          "refId": "Q6"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max(max_over_time(lake_task_state{task=\"sparse_update\"}[1d] offset -1d))",
+          "instant": false,
+          "interval": "1d",
+          "legendFormat": "  sparse_update",
+          "range": true,
+          "refId": "Q7"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max(max_over_time(lake_task_state{task=\"commit_gaps\"}[1d] offset -1d))",
+          "instant": false,
+          "interval": "1d",
+          "legendFormat": "  commit_gaps",
+          "range": true,
+          "refId": "Q8"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "3 * (1 - min(min_over_time(daily_job_last_ok{job=\"crypto-lake-audit\"}[1d] offset -1d)))",
+          "instant": false,
+          "interval": "1d",
+          "legendFormat": "lake audit",
+          "range": true,
+          "refId": "Q9"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max(max_over_time(lake_task_state{task=\"verify_raw\"}[1d] offset -1d))",
+          "instant": false,
+          "interval": "1d",
+          "legendFormat": "  verify_raw",
+          "range": true,
+          "refId": "Q10"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max(max_over_time(lake_task_state{task=\"audit_tables\"}[1d] offset -1d))",
+          "instant": false,
+          "interval": "1d",
+          "legendFormat": "  audit_tables",
+          "range": true,
+          "refId": "Q11"
+        }
+      ],
+      "timeFrom": "21d",
+      "title": "Runs · worst result of the day · blank = no run",
+      "type": "status-history"
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 41,
+  "tags": [
+    "lake"
+  ],
+  "templating": {
+    "list": []
+  },
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "Asia/Seoul",
+  "title": "D7 레이크 DAG: 어느 작업이 멈췄나",
+  "uid": "d7-lake-dag",
+  "version": 1
+}

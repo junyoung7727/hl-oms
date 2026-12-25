@@ -1,7 +1,7 @@
 //! Worked business scenarios. Expected values are written out by hand from
 //! the requirement documents, not derived from the implementation.
 //!
-//! Contract ids (C-…) refer to docs/contracts/.
+//! Contract ids (C-…) refer to registry/contracts.toml.
 
 #![allow(clippy::unwrap_used)]
 

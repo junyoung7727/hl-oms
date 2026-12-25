@@ -1,5 +1,5 @@
 # 동작 계약의 색인. events 는 이 계약이 정의하는 상태 전이(저널 이벤트 이름)다.
-# 규칙은 claims(주장과 그 시험)와 docs/explanation.md(상황별 동작)에 있다. 계약 문서는 C-TAIL(docs/contracts/tail.md)만 남았다: 시험이 그 필드 표를 읽는다.
+# 규칙은 claims(주장과 그 시험)와 docs/explanation.md(상황별 동작)에 있다. C-TAIL의 필드 목록은 contracts/journal/events.toml이고 시험이 그 파일을 읽는다.
 # file 은 그 문서가 있을 때만 적는다.
 # 대시보드는 이벤트 이름으로 계약·설계 결정·코드·시험을 찾아 연결한다.
 
@@ -168,14 +168,14 @@ claims = ["V-HL-1", "V-HL-2", "V-HL-3", "V-SLICE-1", "V-GW-SEAM-1", "V-TESTHOOK-
 [[contract]]
 id = "C-TAIL"
 title = "저널 꼬리 읽기와 이벤트 필드 표"
-file = "docs/contracts/tail.md"
-summary = "잠금 없이 내구화 번호까지만 읽는다. 감시자가 이 문서만으로 열린 주문·체결·포지션을 만든다"
+file = "contracts/journal/events.toml"
+summary = "잠금 없이 내구화 번호까지만 읽는다. 감시자가 이 파일만으로 열린 주문·체결·포지션을 만든다"
 events = []
 adr = ["ADR-025"]
 code = ["crates/oms-journal/src/tail.rs", "crates/oms-core/src/event.rs"]
 claims = ["V-TAIL-1", "V-TAIL-2"]
 
-# 구현됨(티켓 01~12, .scratch/margin-rules/issues/). 실제 거래소에서는 확인하지 않았다.
+# 구현됨(margin-rules 티켓 01~12). 실제 거래소에서는 확인하지 않았다.
 [[contract]]
 id = "C-MARGIN"
 title = "증거금 규칙"

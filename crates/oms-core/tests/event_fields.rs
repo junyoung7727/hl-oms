@@ -1,4 +1,4 @@
-//! The per-event field table of the tail contract (docs/contracts/tail.md)
+//! The per-event field table of the tail contract (contracts/journal/events.toml)
 //! lists every field the journal encoder writes (U14a). The watcher (U19a)
 //! is built from that table alone, so a field missing there is a field the
 //! watcher cannot read.
@@ -344,23 +344,16 @@ fn _every_kind_is_listed(e: &Event) {
 /// starts with `enum` or `object` is read as a whole; the check does not
 /// look inside it.
 fn table() -> Vec<(String, String, String)> {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/contracts/tail.md");
-    let text = std::fs::read_to_string(path).unwrap();
-    let start = text
-        .find("<!-- event-fields:begin -->")
-        .expect("table start marker");
-    let end = text
-        .find("<!-- event-fields:end -->")
-        .expect("table end marker");
-    text[start..end]
-        .lines()
-        .filter(|l| l.starts_with("| `"))
-        .map(|l| {
-            let cells: Vec<&str> = l.split('|').map(str::trim).collect();
-            let unquote = |s: &str| s.trim_matches('`').to_string();
-            (unquote(cells[1]), unquote(cells[2]), cells[3].to_string())
-        })
-        .collect()
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../contracts/journal/events.toml");
+    let events: toml::Table = std::fs::read_to_string(path).unwrap().parse().unwrap();
+    let mut rows = Vec::new();
+    for (event, fields) in &events {
+        for (field, spec) in fields.as_table().unwrap() {
+            let ty = spec["type"].as_str().unwrap();
+            rows.push((event.clone(), field.clone(), ty.to_string()));
+        }
+    }
+    rows
 }
 
 /// Every field path the encoder writes for one event, stopping at a path

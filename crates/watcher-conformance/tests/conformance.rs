@@ -833,15 +833,9 @@ fn purge_and_restart() -> H {
 /// The event names of the C-TAIL field table, read from the contract at
 /// test time.
 fn table_names() -> BTreeSet<String> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/contracts/tail.md");
-    let text = std::fs::read_to_string(&path).unwrap();
-    let begin = text.find("<!-- event-fields:begin -->").unwrap();
-    let end = text.find("<!-- event-fields:end -->").unwrap();
-    text[begin..end]
-        .lines()
-        .filter_map(|l| l.strip_prefix("| `"))
-        .filter_map(|l| l.split_once('`').map(|(n, _)| n.to_string()))
-        .collect()
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../contracts/journal/events.toml");
+    let events: toml::Table = std::fs::read_to_string(&path).unwrap().parse().unwrap();
+    events.keys().cloned().collect()
 }
 
 /// Drives the core through the harness and returns it with its records.

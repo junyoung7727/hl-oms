@@ -1,6 +1,8 @@
 # 검토 기준의 출처. 역할이 서로 다르다는 점이 핵심이다.
 # role: 품질 분류 모델 | 아키텍처 기술 기준 | 보안 개발 관행 | 보안 검증 요구 | 산업 권고 | 프로토콜 계약 | 참조 의미 | 원저작 | 시스템 계약 | 연구 | 프로젝트 요구 | 일반 관행
-# 접근 기록의 상세는 docs/research/*.md 에 있다. 접근일은 모두 2026-10-02.
+# 접근일은 모두 2026-10-02. detail이 없는 출처의 조사 기록은 git에 있다:
+#   git show f5feed7:docs/research/standards-sources.md (표준과 권고)
+#   git show f5feed7:docs/research/lmax-durability-rust.md (LMAX, 저널 내구성, Rust)
 
 [[source]]
 id = "ISO25010"
@@ -10,7 +12,6 @@ role = "품질 분류 모델"
 accessed = "초록, 수명주기 정보, 미리보기(목차·서문·도입·적용 범위). 3~4절 본문은 읽지 못했다(유료)."
 secondary = "하위 특성 40개의 목록과 정의는 iso25000.com에서 가져왔다(2차 자료)."
 caution = "누락 점검용 분류 축으로만 쓴다. 준수나 인증을 주장하지 않는다. Safety가 금전 손실을 포함하는지는 본문 미확인."
-detail = "docs/research/standards-sources.md"
 
 [[source]]
 id = "ISO42010"
@@ -19,7 +20,6 @@ version = "2판, 2022-11"
 role = "아키텍처 기술 기준"
 accessed = "초록, IEEE SA 페이지, 미리보기(전체 목차·서문·도입·적용 범위). 절 본문은 읽지 못했다(유료). 동반 사이트는 2011판 기준이다."
 caution = "이해관계자·관심사·뷰·결정 근거를 구분해 문서를 구성하는 데만 쓴다. 적합성을 주장하지 않는다."
-detail = "docs/research/standards-sources.md"
 
 [[source]]
 id = "SSDF"
@@ -28,7 +28,6 @@ version = "v1.1, 2022-02. Rev.1(v1.2)은 2025-12 초안이며 확정 여부 미�
 role = "보안 개발 관행"
 accessed = "v1.1 전문(36쪽). 관행 PO.1–PO.5, PS.1–PS.3, PW.1–PW.9, RV.1–RV.3."
 caution = "관행 목록이지 구현 의무가 아니다. 어떤 관행을 수행했는지만 적는다."
-detail = "docs/research/standards-sources.md"
 
 [[source]]
 id = "ASVS"
@@ -37,7 +36,6 @@ version = "5.0.0, 2025-05"
 role = "보안 검증 요구"
 accessed = "요구사항 CSV 전체(345건)와 서문·레벨·인증 장. V1, V5, V10, V11, V17의 개별 요구는 자세히 읽지 않았다."
 caution = "웹/API 표면(대시보드, 로컬 API)에 해당하는 요구만 골라 점검 축으로 쓴다. 레벨 충족을 주장하지 않는다."
-detail = "docs/research/standards-sources.md"
 
 [[source]]
 id = "FIX-OSC"
@@ -46,7 +44,6 @@ version = "FIX Latest EP284, 2023-11 (57쪽)"
 role = "참조 의미"
 accessed = "PDF 전체를 추출했으나 정독한 것은 1~2장, 3.1 개요, 시나리오 B.1.b–f, C.3.c, D.2.d, E.1.b, F.1.a–b, G.1.a, G.1.c, J.1.a–b, J.1.d다. 나머지 시나리오 묶음(A, C.1–2, D.1, H, I, K, L)은 제목만 봤다. 세션 계층 표준은 3.1.13, 4.8.4, 4.8.7, 4.9만."
 caution = "대상 거래소는 FIX가 아니다. 취소 중 체결, 종결 뒤 정정 같은 사례의 존재 근거로만 쓴다."
-detail = "docs/research/standards-sources.md"
 
 [[source]]
 id = "FIA24"
@@ -73,7 +70,6 @@ version = "2011"
 role = "원저작"
 accessed = "Fowler 글 전문, Disruptor 논문과 사용자 안내서. 글의 그림은 읽지 못했다."
 caution = "성능 수치는 2011년 Java 환경의 것이다. 이 프로젝트의 성능 근거로 쓰지 않는다. 재생 시 출력 억제와 시계 처리는 원문에 없다."
-detail = "docs/research/lmax-durability-rust.md"
 
 [[source]]
 id = "HL-DOCS"
@@ -100,7 +96,6 @@ version = "man7.org 현재판; 커널 문서는 7.3-rc5 표기(호스트는 7.0)
 role = "시스템 계약"
 accessed = "해당 쪽 전문."
 caution = "장치가 flush를 지키는지는 소프트웨어로 확인할 수 없다."
-detail = "docs/research/lmax-durability-rust.md"
 
 [[source]]
 id = "FSYNC-RESEARCH"
@@ -109,7 +104,6 @@ version = "각 문서의 현재판"
 role = "연구"
 accessed = "위키 전문, 논문 초록과 핵심 결과, SQLite 문서 해당 절."
 caution = "Pillai의 ext4 결과는 2014년 커널 기준이며 7.0에서 다시 확인하지 않았다."
-detail = "docs/research/lmax-durability-rust.md"
 
 [[source]]
 id = "RUST"
@@ -118,7 +112,6 @@ version = "Rust 1.96.0, tokio 1.53.1"
 role = "시스템 계약"
 accessed = "File::sync_data, try_lock, tokio mpsc와 select!의 취소 안전성 절."
 caution = "std가 EINTR에서 재시도한다는 점은 문서가 아니라 소스에서 확인했다."
-detail = "docs/research/lmax-durability-rust.md"
 
 [[source]]
 id = "REQ"
@@ -136,7 +129,7 @@ version = "2026-10-02"
 role = "프로젝트 요구"
 accessed = "전문."
 caution = ""
-detail = "docs/00-brief.md(2026-11-25 삭제; 규칙은 CONTRIBUTING.md와 registry로 옮김, git 이력에 남음)"
+detail = "docs/00-brief.md(2026-11-25 삭제; 규칙은 AGENTS.md와 registry로 옮김, git 이력에 남음)"
 
 [[source]]
 id = "PRACTICE"

@@ -41,12 +41,16 @@ pub struct WriteSettings {
     /// that block, so the count is an upper bound. Up to 24 hour files of a
     /// channel are open at once.
     pub row_group_bytes: usize,
+    /// The gap file's `builder_ver`: this build's number. A test that
+    /// compares file bytes sets its own.
+    pub builder_ver: &'static str,
 }
 
 impl Default for WriteSettings {
     fn default() -> Self {
         Self {
             row_group_bytes: 16 * 1024 * 1024,
+            builder_ver: build_ver::BUILD_VER,
         }
     }
 }
@@ -172,15 +176,20 @@ impl FileWriter {
     pub fn create(
         path: &Path,
         table: Table,
-        parser_ver: &str,
+        parser_ver: i32,
         settings: WriteSettings,
     ) -> Result<Self, WriteError> {
         let schema = table.schema();
-        let metadata = vec![
+        let mut metadata = vec![
             ("contract_ver".to_string(), schema.contract_ver.to_string()),
             ("parser_ver".to_string(), parser_ver.to_string()),
             ("table".to_string(), schema.name.clone()),
         ];
+        // The date's marker file names the build that made the date; the
+        // other files stay the same bytes for the same L0 (contract 6).
+        if table == Table::Gap {
+            metadata.push(("builder_ver".to_string(), settings.builder_ver.to_string()));
+        }
         Ok(Self {
             table,
             inner: SchemaWriter::create(path, schema, metadata, settings)?,

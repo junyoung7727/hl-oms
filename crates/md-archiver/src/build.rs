@@ -9,6 +9,7 @@ use std::sync::{Condvar, Mutex};
 
 use md_core::adapter::{Instrument, MarketDataAdapter, Route};
 use md_core::{BookUpdate, Normalized, OrderBook, SeqRule, Side, StreamKey};
+use lake_dag::{Job, Recorder, Task};
 use md_lake::fs::Fs;
 use md_lake::qraw::{Record, Src};
 use md_lake::time::{DAY_NS, HOUR_NS, date, date_start};
@@ -16,7 +17,7 @@ use serde_json::{Value, json};
 
 use crate::input::{
     ConnInfo, ConnKey, DateState, FileKind, InputError, InstrumentsInEffect, L0File, LaterHours,
-    NoteRec, Pass1, RecRef, Refusal, Response, Topic, date_state, for_each_record,
+    NoteRec, Pass1, RecRef, Refusal, Response, Topic, date_state, for_each_record, l0_dates,
 };
 use crate::metrics::TradePx;
 use crate::parquet_out::{FileWriter, WriteError, WriteSettings};
@@ -57,6 +58,8 @@ pub struct Settings {
     /// Topics replayed at once; their rows are written in symbol order.
     pub threads: usize,
     pub disk_check: Option<DiskCheck>,
+    /// The results of the date's five tasks (ADR-051).
+    pub tasks: Recorder,
     /// Test only (`MD_ARCHIVER_TEST_HOLD_DATE=1`, `tests/memory.rs`): a
     /// replay writes its rows only at its end, holding the whole date as
     /// the build did before ADR-048. The bytes are the same.
@@ -70,6 +73,7 @@ impl Default for Settings {
             write: WriteSettings::default(),
             threads: 4,
             disk_check: None,
+            tasks: Recorder::default(),
             hold_date: false,
         }
     }
@@ -87,6 +91,9 @@ pub enum BuildError {
     Defect(String),
     /// Free disk space fell below the floor (spec R7).
     Disk(String),
+    /// A trade was received long after it was made, so it may repeat one
+    /// whose id is forgotten: build with every id kept (ADR-053).
+    OldTrade,
 }
 
 impl std::fmt::Display for BuildError {
@@ -98,6 +105,7 @@ impl std::fmt::Display for BuildError {
             BuildError::Write(e) => write!(f, "{e}"),
             BuildError::Defect(e) => write!(f, "defect: {e}"),
             BuildError::Disk(e) => write!(f, "disk: {e}"),
+            BuildError::OldTrade => write!(f, "a trade came more than 30 minutes late"),
         }
     }
 }
@@ -190,6 +198,80 @@ pub fn inputs(fs: &dyn Fs, venue: &str, d: &str) -> Result<(Vec<L0File>, Vec<L0F
     Ok((prev, cur))
 }
 
+/// The topics with records of the newest date before `d` that has any, and
+/// when the last record of each was received: what a `collector_down` note
+/// of `d` is about when neither `d` nor the date before has data (contract
+/// 3.5).
+fn last_topics(
+    fs: &dyn Fs,
+    venue: &str,
+    d: &str,
+) -> Result<BTreeMap<Topic, Option<i64>>, BuildError> {
+    for p in l0_dates(fs, venue)?.iter().rev().filter(|p| p.as_str() < d) {
+        if let DateState::Sealed(files) = date_state(fs, venue, p)? {
+            let topics: BTreeMap<Topic, Option<i64>> = files
+                .iter()
+                .filter(|f| f.records > 0)
+                .filter_map(|f| Some((f.topic()?, f.last_recv_ns)))
+                .collect();
+            if !topics.is_empty() {
+                return Ok(topics);
+            }
+        }
+    }
+    Ok(BTreeMap::new())
+}
+
+/// The `collector_down` rows of a restart after more than a whole date
+/// without data, when no note covers it: the seal looked back only 48 hours
+/// for the session before (until 2026-12-25), so a longer outage left
+/// nothing about the time between the last record and the next full hour.
+fn long_outage_rows(
+    ctx: &Ctx,
+    last: &BTreeMap<Topic, Option<i64>>,
+    noted: &[GapRow],
+) -> Vec<GapRow> {
+    let mut rows = Vec::new();
+    for (topic, carriers) in &ctx.carriers {
+        let first = carriers
+            .iter()
+            .map(|c| (&ctx.conn(c).topics[topic], c))
+            .min_by_key(|(ev, _)| ev.recv_ns);
+        let (Some((ev, conn)), Some(Some(from))) = (first, last.get(topic)) else {
+            continue;
+        };
+        let is_noted = noted.iter().any(|g| {
+            g.kind == "collector_down"
+                && (&g.market, &g.channel, &g.symbol)
+                    == (&topic.market, &topic.channel, &topic.symbol)
+                && g.start_recv_ns < ctx.day_start
+                && g.end_recv_ns.is_some()
+        });
+        if is_noted {
+            continue;
+        }
+        rows.push(GapRow {
+            conn_id: None,
+            start_recv_ns: *from,
+            end_recv_ns: Some(ev.recv_ns),
+            detail: compact(json!({ "next_session_ns": conn.session_ns })),
+            l0_file_id: Some(ev.l0_file_id.clone()),
+            rec_no: Some(ev.rec_no as i64),
+            ..gap(
+                topic,
+                "collector_down",
+                &Lineage {
+                    conn_id: 0,
+                    frame_no: 0,
+                    l0_file_id: String::new(),
+                    rec_no: 0,
+                },
+            )
+        });
+    }
+    rows
+}
+
 /// The instruments responses of `market` over the dates before `d` and `d`.
 fn responses(
     fs: &dyn Fs,
@@ -271,6 +353,8 @@ struct Ctx<'a> {
     carriers: BTreeMap<Topic, Vec<ConnKey>>,
     /// Instruments in effect per `(market, file date)`.
     instruments: BTreeMap<(String, String), InstrumentsInEffect>,
+    /// Keep the id of every trade until the end (ADR-053).
+    all_ids: bool,
 }
 
 impl Ctx<'_> {
@@ -609,13 +693,14 @@ fn parse_record(
         .get(ctx.venue, &inst)
         .ok_or_else(|| format!("no adapter for market {}", topic.market))?;
     let key = StreamKey::new(topic.channel.clone(), topic.symbol.clone());
-    match a.route(&r.payload) {
-        Route::Stream(k) if k == key => {}
-        other => return Err(format!("the record routes to {other:?}")),
-    }
+    // `parse` refuses a frame of another stream (md-core's trait), so the
+    // route is read only to name why.
     a.parse(&key, &r.payload, r.recv_ns)
         .map(|v| (v, inst))
-        .map_err(|e| e.reason)
+        .map_err(|e| match a.route(&r.payload) {
+            Route::Stream(k) if k == key => e.reason,
+            other => format!("the record routes to {other:?}"),
+        })
 }
 
 /// What one topic's replay leaves after its rows went to the files: its
@@ -1448,6 +1533,13 @@ impl TradeId {
     }
 }
 
+/// How long a trade id stays, and how late a trade may be received before
+/// the ids of the whole date are needed (ADR-053). A repeat of a forgotten
+/// id is at least the difference later than allowed, which leaves 30 minutes
+/// for the difference of the two clocks (judgement, not a model).
+const ID_KEEP_NS: i64 = HOUR_NS;
+const LATE_TRADE_NS: i64 = HOUR_NS / 2;
+
 /// No connection, no row (in [`Kept`]).
 const NONE: u32 = u32::MAX;
 
@@ -1470,8 +1562,10 @@ struct Kept {
 /// the date before and the date (spec D4). A row is written with its hour
 /// once the hour is complete: every record left to read is of a later hour,
 /// so it has a later `recv_ns` and cannot be kept in place of a written row
-/// (ADR-048). The ids of every trade seen stay until the end, so a repeat
-/// arriving hours later is still dropped.
+/// (ADR-048). The ids of the last hour stay. A repeat of an older one is
+/// received at least [`ID_KEEP_NS`] after its trade was made: a trade that
+/// late is [`BuildError::OldTrade`], and with `ctx.all_ids` every id stays
+/// until the end, so a repeat arriving hours later is still dropped (ADR-053).
 fn replay_trades(
     fs: &dyn Fs,
     ctx: &Ctx,
@@ -1514,6 +1608,12 @@ fn replay_trades(
     let mut err = None;
     for (i, f) in files.iter().enumerate() {
         let emit = ctx.in_date(f);
+        // No row of the date can repeat a trade seen before this.
+        let ids_from = if ctx.all_ids || emit {
+            i64::MIN
+        } else {
+            ctx.day_start - ID_KEEP_NS
+        };
         let file = ranks.partition_point(|x| *x < f.l0_file_id.as_str()) as u32;
         for_each_record(fs, f, |rec_no, conn, r| {
             if err.is_some() {
@@ -1561,11 +1661,18 @@ fn replay_trades(
                         (conns.len() - 1) as u32
                     }
                 });
+            if t < ids_from {
+                return;
+            }
             match parse_record(ctx, cache, topic, f, &r) {
                 Ok((msgs, _)) => {
                     for (idx, m) in msgs.into_iter().enumerate() {
                         match m {
                             Normalized::Trade(x) => {
+                                if emit && !ctx.all_ids && t - x.venue_ts_ns > LATE_TRADE_NS {
+                                    err.get_or_insert(BuildError::OldTrade);
+                                    return;
+                                }
                                 let row = emit.then(|| TradeRow {
                                     symbol: x.key.symbol.clone(),
                                     venue_ts_ns: x.venue_ts_ns,
@@ -1672,6 +1779,15 @@ fn replay_trades(
                 if let Err(e) = send(&mut rows, bound, slot, &mut out.trade_px) {
                     err = Some(e);
                 }
+                if !ctx.all_ids {
+                    // Every record left is of hour `bound` or later. The
+                    // ids of `lost` name the handover at the end.
+                    let from = ctx.day_start + bound.min(24) as i64 * HOUR_NS - ID_KEEP_NS;
+                    for part in &mut kept {
+                        part.retain(|id, k| k.recv_ns >= from || lost.contains_key(id));
+                        part.shrink_to_fit();
+                    }
+                }
             }
         })?;
         if let Some(e) = err.take() {
@@ -1708,7 +1824,7 @@ struct Out<'a> {
     root: &'a Path,
     venue: &'a str,
     date: &'a str,
-    parser_ver: &'a str,
+    parser_ver: i32,
     write: WriteSettings,
     disk_check: Option<DiskCheck>,
     pushed: u64,
@@ -1817,12 +1933,13 @@ impl Out<'_> {
         }
     }
 
-    fn close_all(&mut self) -> Result<(), BuildError> {
-        self.close_except(None)
+    fn close_all(&mut self, tasks: &Recorder) -> Result<(), BuildError> {
+        self.close_except(None, tasks)
     }
 
     /// Closes every open file but those of `keep`'s `(market, channel)`.
-    fn close_except(&mut self, keep: Option<&Topic>) -> Result<(), BuildError> {
+    /// An error fails the file's task.
+    fn close_except(&mut self, keep: Option<&Topic>, tasks: &Recorder) -> Result<(), BuildError> {
         let kept = keep.map(|t| format!("/market={}/channel={}/date=", t.market, t.channel));
         let (stay, close): (BTreeMap<_, _>, BTreeMap<_, _>) = std::mem::take(&mut self.open)
             .into_iter()
@@ -1839,10 +1956,22 @@ impl Out<'_> {
             } else {
                 Vec::new()
             };
-            w.finish(extra)?;
+            w.finish(extra)
+                .inspect_err(|_| tasks.fail(task_of_table(table)))?;
             self.done.push(BuiltFile { path, table, rows });
         }
         Ok(())
+    }
+}
+
+/// The task that writes a table.
+pub(crate) fn task_of_table(t: Table) -> Task {
+    match t {
+        Table::Instrument => Task::ScaleUnits,
+        Table::BookMsg => Task::CheckpointState,
+        Table::Trade => Task::DedupEvents,
+        Table::Ticker => Task::SparseUpdate,
+        Table::Gap => Task::CommitGaps,
     }
 }
 
@@ -1872,13 +2001,44 @@ fn account_topic(ctx: &Ctx, topic: &Topic, t: TopicOut, gaps: &mut Vec<GapRow>, 
     gaps.append(&mut g);
 }
 
+/// The task that builds the table of a channel.
+fn task_of(channel: &str) -> Option<Task> {
+    match channel.split('.').next() {
+        Some("orderbook") => Some(Task::CheckpointState),
+        Some("publicTrade") => Some(Task::DedupEvents),
+        Some("tickers") => Some(Task::SparseUpdate),
+        _ => None,
+    }
+}
+
 /// Builds `d` into `.tmp` files below `root` (the lake root of `fs`).
+/// On an error the task it happened in is failed in `settings.tasks`, when
+/// it happened in one (not, for example, in the first pass over the files);
+/// `commit_gaps` stays entered for the commit.
 pub fn build_date(
     root: &Path,
     fs: &dyn Fs,
     venue: &dyn Venue,
     d: &str,
     settings: &Settings,
+) -> Result<Built, BuildError> {
+    match build_with(root, fs, venue, d, settings, false) {
+        Err(BuildError::OldTrade) => {
+            // From the start: the same `.tmp` files are written again.
+            settings.tasks.begin(Job::Archiver);
+            build_with(root, fs, venue, d, settings, true)
+        }
+        built => built,
+    }
+}
+
+fn build_with(
+    root: &Path,
+    fs: &dyn Fs,
+    venue: &dyn Venue,
+    d: &str,
+    settings: &Settings,
+    all_ids: bool,
 ) -> Result<Built, BuildError> {
     let (prev, cur) = inputs(fs, venue.name(), d)?;
     let day_start = date_start(d).ok_or_else(|| BuildError::Defect(format!("date {d}")))?;
@@ -1894,6 +2054,8 @@ pub fn build_date(
         .iter()
         .filter_map(|f| f.topic().map(|t| t.market))
         .collect();
+    let tasks = &settings.tasks;
+    tasks.enter(Task::ScaleUnits);
     let mut instruments = BTreeMap::new();
     for m in &markets {
         let all = responses(fs, venue, d, m)?;
@@ -1901,6 +2063,7 @@ pub fn build_date(
             instruments.insert((m.clone(), fd.clone()), window(&all, &fd));
         }
     }
+    tasks.leave();
     let ctx = Ctx {
         venue,
         date: d.to_string(),
@@ -1908,6 +2071,7 @@ pub fn build_date(
         pass1,
         carriers,
         instruments,
+        all_ids,
     };
     // Topics with records in the files of D or D−1 (contract 3.5).
     let topics: BTreeSet<Topic> = files
@@ -1916,7 +2080,19 @@ pub fn build_date(
         .filter_map(L0File::topic)
         .collect();
     let ends = note_ends(&ctx, &topics);
-    let mut gaps = note_and_reconnect_rows(&ctx, &topics, &files);
+    let down = if topics.is_empty() {
+        last_topics(fs, venue.name(), d)?.into_keys().collect()
+    } else {
+        topics.clone()
+    };
+    let mut gaps = note_and_reconnect_rows(&ctx, &down, &files);
+    let has_topic = |files: &[L0File]| files.iter().any(|f| f.records > 0 && f.topic().is_some());
+    // A date before without any L0 file is unknown, not an outage.
+    if has_topic(&cur) && !prev.is_empty() && !has_topic(&prev) {
+        let last = last_topics(fs, venue.name(), d)?;
+        let rows = long_outage_rows(&ctx, &last, &gaps);
+        gaps.extend(rows);
+    }
     let out = Out {
         root,
         venue: venue.name(),
@@ -1979,9 +2155,15 @@ pub fn build_date(
                         done: false,
                     };
                     sc.spawn(move || {
-                        let t = replay_topic(fs, ctx, topic, &tfiles, ends, &mut slot)?;
-                        slot.finish()?;
-                        Ok(t)
+                        let replay = || {
+                            let t = replay_topic(fs, ctx, topic, &tfiles, ends, &mut slot)?;
+                            slot.finish()?;
+                            Ok(t)
+                        };
+                        match task_of(&topic.channel) {
+                            Some(task) => tasks.part(task, replay),
+                            None => replay(),
+                        }
                     })
                 })
                 .collect();
@@ -2000,15 +2182,28 @@ pub fn build_date(
         // The files of a (market, channel) are complete once its last topic
         // is: only the next chunk's first topic may still write to its own.
         let next = order.get((c + 1) * n).copied();
-        writer.lock()?.out.close_except(next)?;
+        writer.lock()?.out.close_except(next, tasks)?;
+        let left = order.get((c + 1) * n..).unwrap_or(&[]);
+        for t in chunk {
+            if let Some(task) = task_of(&t.channel)
+                && !left.iter().any(|l| task_of(&l.channel) == Some(task))
+            {
+                tasks.finish(task);
+            }
+        }
     }
     let mut out = writer
         .turns
         .into_inner()
         .map_err(|_| BuildError::Defect("a replay thread panicked while writing".into()))?
         .out;
-    out.close_all()?;
+    out.close_all(tasks)?;
+    // Also a channel with no topic on this date.
+    for task in [Task::CheckpointState, Task::DedupEvents, Task::SparseUpdate] {
+        tasks.finish(task);
+    }
     // Instruments of the date.
+    tasks.enter(Task::ScaleUnits);
     for m in &markets {
         let mut rows = Vec::new();
         let topic = Topic {
@@ -2059,7 +2254,9 @@ pub fn build_date(
             out.push(Table::Instrument, path, m, "instruments", &rows, |_| None)?;
         }
     }
-    out.close_all()?;
+    out.close_all(tasks)?;
+    tasks.finish(Task::ScaleUnits);
+    tasks.enter(Task::CommitGaps);
     // The gap file, always, last (spec D2, D7).
     gaps.sort_by(|a, b| a.sort_key().cmp(&b.sort_key()));
     for w in gaps.windows(2) {
@@ -2082,7 +2279,7 @@ pub fn build_date(
     let w = FileWriter::create(&file, Table::Gap, venue.parser_ver(), settings.write)?;
     out.open.insert(path.clone(), (w, 0, None, None));
     out.push(Table::Gap, path, "", "", &gaps, |_| None)?;
-    out.close_all()?;
+    out.close_all(tasks)?;
     let mut l0_bytes_by_channel: BTreeMap<String, u64> = BTreeMap::new();
     for f in &cur {
         let c = f

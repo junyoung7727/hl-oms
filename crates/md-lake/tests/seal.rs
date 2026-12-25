@@ -421,8 +421,12 @@ fn locked_file_is_never_touched() {
     let bytes_before = kit::read_all(fs.as_ref(), &p14);
     let holder = common::lock_holder::hold(&dir.join(&p14));
     let (cfs, counts) = common::counting::CountingFs::open_at(&dir);
-    let report = seal(&cfs, settings(), h15 + time::HOUR_NS + S).expect("seal");
+    let set = settings();
+    let tasks = set.tasks.clone();
+    let report = seal(&cfs, set, h15 + time::HOUR_NS + S).expect("seal");
     assert!(report.sealed.is_empty(), "14 waits, so 15 waits too");
+    // Blocked is not an OK: the last result grows old (ADR-051).
+    assert!(tasks.results().is_empty(), "{:?}", tasks.results());
     assert_eq!(report.waiting_on.as_deref(), Some(p14.as_str()));
     assert!(
         !counts
@@ -643,6 +647,35 @@ fn session_gap_across_runs_is_the_same_as_in_one_run() {
         assert_eq!(one[0]["end_recv_ns"], h16 + 20 * S);
         assert_eq!(gap_notes(layout, true), one, "{layout:?} two runs");
     }
+}
+
+/// The server was off for 66 hours from 2026-12-20: the note about the
+/// time between the sessions was missing.
+#[test]
+fn a_session_gap_of_days_is_noted() {
+    let fs = lake("seal-gap-days");
+    let back = T14 + 66 * time::HOUR_NS;
+    let first = [md(T14 + 10 * S, 1, 0, OB)];
+    kit::write_open(&fs, "md1", T14 - 5 * S, 1, &first, false);
+    // The first run after the restart closes the empty hours; the hour of
+    // the restart is sealed by a later run.
+    seal(&fs, settings(), back + S).expect("run 1");
+    kit::write_open(&fs, "md1", back + 5 * S, 1, &[md(back + 20 * S, 1, 0, OB)], false);
+    seal(&fs, settings(), back + time::HOUR_NS + S).expect("run 2");
+    let dir = format!("crypto/l0/venue=bybit/_session/date={}", time::date(back));
+    let mut notes: Vec<serde_json::Value> = Vec::new();
+    for name in fs.list(&dir).expect("list") {
+        if name.starts_with("md_sealer-") {
+            let (records, _) = kit::day_records(fs.as_ref(), &format!("{dir}/{name}"));
+            for r in records.iter().filter(|r| r.src == Src::Note) {
+                notes.push(serde_json::from_slice(&r.payload).expect("note json"));
+            }
+        }
+    }
+    notes.retain(|n| !n["end_recv_ns"].is_null());
+    assert_eq!(notes.len(), 1, "{notes:?}");
+    assert_eq!(notes[0]["start_recv_ns"], T14 + 10 * S);
+    assert_eq!(notes[0]["end_recv_ns"], back + 20 * S);
 }
 
 #[test]

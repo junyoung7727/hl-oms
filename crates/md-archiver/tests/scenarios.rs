@@ -300,6 +300,37 @@ fn trade_dedup_against_the_date_before() {
     assert_eq!(d, ["x2"], "x1 was kept on the date before");
 }
 
+/// ADR-053: the ids of only the last hour stay, and a repeat of an older
+/// trade, also one of the date before, is still dropped.
+#[test]
+fn a_repeat_of_a_trade_made_hours_ago_is_dropped() {
+    let dir = common::test_dir("trade_old_repeat");
+    let mut s = base();
+    s.instruments(S, t0() - 12 * H_NS);
+    let old = t0() - 10 * H_NS;
+    let first = t0() + H_NS;
+    let late = t0() + 9 * H_NS;
+    s.topic("publicTrade", S, vec![ws(old, 1, 1, trade_frame(old, &["x1"]))]);
+    s.topic(
+        "publicTrade",
+        S,
+        vec![
+            ws(first, 1, 2, trade_frame(first, &["x2"])),
+            ws(late, 1, 3, trade_frame(old, &["x1"])),
+            ws(late + SEC_NS, 1, 4, trade_frame(first, &["x2"])),
+            ws(late + 2 * SEC_NS, 1, 5, trade_frame(late, &["x3"])),
+        ],
+    );
+    s.write(&dir);
+    let all = build(&dir, &["2026-02-01", D]);
+    let d: Vec<&str> = table(&all, "trade")
+        .iter()
+        .filter(|(p, _)| p.contains(&format!("date={D}")))
+        .map(|(_, r)| r["trade_id"].as_str().expect("id"))
+        .collect();
+    assert_eq!(d, ["x2", "x3"]);
+}
+
 #[test]
 fn parse_error_rows() {
     let dir = common::test_dir("parse_error");
@@ -568,6 +599,88 @@ fn collector_down_one_row_per_topic() {
             "publicTrade/BTCUSDT"
         ]
     );
+}
+
+/// The server is off for whole days: every one of them gets its rows, of
+/// the topics of the last day with data (2026-12-22 had none and looked
+/// complete).
+#[test]
+fn collector_down_rows_on_every_day_of_a_long_outage() {
+    let dir = common::test_dir("collector_down_long");
+    let mut s = base();
+    s.topic(
+        "publicTrade",
+        S,
+        vec![ws(t0() + H_NS, 2, 1, trade_frame(t0() + H_NS, &["a"]))],
+    );
+    let days = ["2026-02-03", "2026-02-04", "2026-02-05"];
+    for (i, d) in days.iter().enumerate() {
+        let start = t0() + 24 * (1 + i as i64) * H_NS;
+        let hours: Vec<_> = (0..24)
+            .map(|h| {
+                note(
+                    start + h * H_NS,
+                    json!({
+                        "note": "collector_down", "writer": "md_lake", "conn_id": null,
+                        "topics": null, "start_recv_ns": start + h * H_NS,
+                        "end_recv_ns": null, "detail": {}
+                    }),
+                )
+            })
+            .collect();
+        s.session(d, "md_lake", start, hours);
+    }
+    s.write(&dir);
+    for d in days {
+        let all = build(&dir, &[d]);
+        let down = gaps(&all, "collector_down");
+        for topic in ["publicTrade", "instruments"] {
+            let rows = down.iter().filter(|r| r["channel"] == topic).count();
+            assert_eq!(rows, 24, "{d} {topic}");
+        }
+        assert_eq!(down.len(), 48, "{d}");
+    }
+}
+
+/// The first date after days without data says from when nothing was
+/// received, unless a note already does (2026-12-20 17:26 to 18:00 was in
+/// no row).
+#[test]
+fn the_restart_after_a_long_outage_covers_it_from_the_last_record() {
+    for noted in [false, true] {
+        let dir = common::test_dir(&format!("restart_after_days_{noted}"));
+        let mut s = base();
+        let last = t0() + 17 * H_NS + 26 * MIN_NS;
+        let back = t0() + 72 * H_NS + 11 * H_NS + 33 * MIN_NS;
+        s.topic("publicTrade", S, vec![ws(last, 2, 1, trade_frame(last, &["a"]))]);
+        s.instruments(back, back);
+        s.topic("publicTrade", back, vec![ws(back, 1, 1, trade_frame(back, &["b"]))]);
+        for i in 1..4 {
+            let start = t0() + 24 * i * H_NS;
+            let mut notes = vec![note(
+                start,
+                json!({"note": "collector_down", "writer": "md_lake", "conn_id": null,
+                       "topics": null, "start_recv_ns": start, "end_recv_ns": null, "detail": {}}),
+            )];
+            if noted && i == 3 {
+                notes.push(note(
+                    back,
+                    json!({"note": "collector_down", "writer": "md_lake", "conn_id": null,
+                           "topics": null, "start_recv_ns": last, "end_recv_ns": back, "detail": {}}),
+                ));
+            }
+            s.session(&md_lake::time::date(start), "md_lake", start, notes);
+        }
+        s.write(&dir);
+        let all = build(&dir, &["2026-02-05"]);
+        let rows: Vec<_> = gaps(&all, "collector_down")
+            .into_iter()
+            .filter(|r| r["channel"] == "publicTrade" && !r["end_recv_ns"].is_null())
+            .collect();
+        assert_eq!(rows.len(), 1, "noted={noted}: {rows:?}");
+        assert_eq!(rows[0]["start_recv_ns"], last, "noted={noted}");
+        assert_eq!(rows[0]["end_recv_ns"], back, "noted={noted}");
+    }
 }
 
 #[test]

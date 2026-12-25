@@ -1,7 +1,7 @@
 {
   "uid": "d1-trading",
   "title": "D1 거래: 지금 한도까지 얼마나 남았나",
-  "description": "포지션·손익·증거금과 그 옆의 한도와 거리, 정지 사유, 워처, 열린 알림(설계 §8.4). 값은 프로젝터가 저널을 다시 읽어 넣은 것이다. 알림은 vmalert가 낸다.",
+  "description": "포지션·손익·증거금과 그 옆의 한도와 거리, 정지 사유, 워처, 열린 알림. 값은 프로젝터가 저널을 다시 읽어 넣은 것이다. 알림은 vmalert가 낸다.",
   "tags": [
     "hl-oms"
   ],
@@ -92,7 +92,7 @@
       "id": 2,
       "type": "table",
       "title": "정지 사유",
-      "description": "지금 켜진 보류 사유(저널의 마지막 상태라 OMS가 꺼져도 남는다). 래치 사유는 OmsHoldLatched, unmonitored는 OmsUnmonitored, 지나가는 사유는 OmsHoldLasting, operator_account는 OmsOperatorHalt가 알린다(관측 문서 §9). 해제 명령은 §13.6.",
+      "description": "지금 켜진 보류 사유(저널의 마지막 상태라 OMS가 꺼져도 남는다). 래치 사유는 OmsHoldLatched, unmonitored는 OmsUnmonitored, 지나가는 사유는 OmsHoldLasting, operator_account는 OmsOperatorHalt가 알린다. 해제 명령은 런북 6장.",
       "gridPos": {
         "h": 4,
         "w": 18,
@@ -157,7 +157,7 @@
       "id": 4,
       "type": "table",
       "title": "한도와 거리",
-      "description": "한도(oms_limit)와 그까지 남은 거리(oms_limit_distance)를 종류(kind)·종목(symbol)마다 나란히 둔다(설계 §8.4). 거리가 0보다 작으면 이미 넘었다(OmsLimitPassed, P1). 한도 절댓값의 10% 안이면 OmsLimitNear(P2).",
+      "description": "한도(oms_limit)와 그까지 남은 거리(oms_limit_distance)를 종류(kind)·종목(symbol)마다 나란히 둔다. 거리가 0보다 작으면 이미 넘었다(OmsLimitPassed, P1). 한도 절댓값의 10% 안이면 OmsLimitNear(P2).",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -454,7 +454,7 @@
       "id": 10,
       "type": "table",
       "title": "열린 알림",
-      "description": "vmalert가 지금 울리는 알림(VictoriaMetrics의 ALERTS). 침묵(silence)되거나 억제된 알림도 나온다: 보냈는지는 Alertmanager가 정한다(관측 문서 §10).",
+      "description": "vmalert가 지금 울리는 알림(VictoriaMetrics의 ALERTS). 침묵(silence)되거나 억제된 알림도 나온다: 보냈는지는 Alertmanager가 정한다(런북 12.4).",
       "gridPos": {
         "h": 8,
         "w": 12,

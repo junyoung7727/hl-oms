@@ -114,6 +114,9 @@ const DAILY: &[&str] = &[
     "crypto-lake-audit@.service",
     "oms-export.service",
 ];
+/// Makes the lock file as root (`+`) before the job takes it: a file of
+/// `hllake` there would be closed to `oms-export`, which runs as root.
+const LOCK_FILE: &str = "+/usr/bin/touch /run/lock/hl-oms-daily.lock";
 const LOCK: &str = "/usr/bin/flock /run/lock/hl-oms-daily.lock ";
 
 /// The audit unit, its script, and the directories that verify and the
@@ -127,6 +130,8 @@ const AUDIT_DIR: &str = "/mnt/nvme/lake/crypto/audit";
 const KR_CHECKOUT: &str = "/mnt/nvme/gitproject/quant-data-platform";
 /// The auditor's state file in the script: the unit's state directory.
 const AUDIT_STATE: &str = "--state \"$STATE_DIRECTORY/audit-$venue.json\"";
+/// The value check's state file, beside it (ADR-054).
+const VALUES_STATE: &str = "--state \"$STATE_DIRECTORY/values-$venue.json\"";
 /// The auditor pushes to the local VictoriaMetrics only.
 const AUDIT_VM_URL: &str = "--vm-url http://127.0.0.1:8428";
 /// The script lines that decide which dates are verified again and what the
@@ -138,6 +143,20 @@ const AUDIT_SCRIPT_LINES: &[&str] = &[
     "if ! changed=$(sealed \"$d\" -cnewer \"$stamp\"); then",
     "rm -f \"$stamp.new\"",
     "exit 5",
+    // The value check (ADR-054): public files over HTTPS only, its result in
+    // the exit status.
+    "if mkdir \"$files\" && wanted=$(values --wanted); then",
+    "curl -fsS --proto =https --retry 3 --max-time 900 -o \"$file.part\" \"$url\" && mv \"$file.part\" \"$file\"",
+    "values --files \"$files\" || values_failed=1",
+    "[ \"$status\" -eq 0 ] || exit \"$status\"",
+    "exit 6",
+    // The two DAG tasks' results (ADR-051), to the loopback only.
+    "\"$MD_LAKE\" task --venue \"$venue\" --vm 127.0.0.1:8428 --task \"$1\" --result \"$2\" --value \"$3\" --seconds \"$(($(date -u +%s) - $4))\" ||",
+    "damaged=$([ -z \"$results\" ] || grep -lE '\"framing_errors\":[1-9]|\"error\":\"' $results)",
+    "if [ -n \"$verify_failed\" ] || [ -n \"$damaged\" ]; then",
+    "task verify_raw fail 0 \"$now\"",
+    "task verify_raw ok \"$verified\" \"$now\"",
+    "task audit_tables ok 0 \"$audit_start\"",
 ];
 /// The stamp is taken, then a second passes, then verify lists the files,
 /// then the stamp is kept: these lines once each, in this order.
@@ -218,6 +237,13 @@ const WATCHER_NO_GIVE_UP: &[&str] = &[
 
 /// U22: the OMS's user and group; the watcher must have the same ones.
 const OMS_USER: &str = "hloms";
+const LAKE_USER: &str = "hllake";
+const LAKE_WRITERS: [&str; 4] = [
+    "md-collector@.service",
+    "md-lake-seal@.service",
+    ARCHIVER,
+    AUDIT,
+];
 const PROJECTOR: &str = "oms-projector.service";
 const EXPORT: &str = "oms-export.service";
 /// U22: the one polkit rule and its text, compared line by line without the
@@ -317,6 +343,7 @@ const HANDLER_SANDBOX: &[(&str, &str, Want)] = &[
 /// U26 (ADR-046): the archiver pushes its content metrics to the loopback
 /// VictoriaMetrics, and that is its only network.
 const ARCHIVER: &str = "md-archiver@.service";
+const SEAL: &str = "md-lake-seal@.service";
 const ARCHIVER_VM: &str = "127.0.0.1:8428";
 const ARCHIVER_NET: &[(&str, &str, Want)] = &[
     ("Service", "IPAddressDeny", Is("any")),
@@ -329,7 +356,7 @@ const BIN_DIR: &str = "/usr/local/bin/";
 const BIN_MODE: &str = "0755";
 
 /// Files under `deploy/observability/` that are not installed (U14).
-const NOT_INSTALLED: &[&str] = &["README.md", "install.toml", "venues.toml", "metrics.toml"];
+const NOT_INSTALLED: &[&str] = &["install.toml", "venues.toml", "metrics.toml"];
 const NOT_INSTALLED_DIRS: &[&str] = &["vmalert/tests/"];
 
 #[derive(Clone, Copy)]
@@ -693,7 +720,8 @@ fn u7_daily_lock(p: &Parsed, out: &mut Vec<Finding>) {
             }
             for key in ["ExecStart", "ExecStartPre", "ExecStartPost"] {
                 for v in u.ini.values("Service", key) {
-                    if !v.starts_with(LOCK) {
+                    let makes_lock_file = key == "ExecStartPre" && v == LOCK_FILE;
+                    if !v.starts_with(LOCK) && !makes_lock_file {
                         finding(
                             out,
                             &u.path,
@@ -911,12 +939,13 @@ fn u12_audit_checkout_and_state(t: &Tree, p: &Parsed, out: &mut Vec<Finding>) {
                 .match_indices("--state")
                 .map(|(i, _)| &text[i..])
                 .collect();
-            if states.is_empty() || !states.iter().all(|r| r.starts_with(AUDIT_STATE)) {
+            let own = |s: &str| states.iter().filter(|r| r.starts_with(s)).count();
+            if (states.len(), own(AUDIT_STATE), own(VALUES_STATE)) != (2, 1, 1) {
                 finding(
                     out,
                     &script,
                     "U12",
-                    format!("every --state must be {AUDIT_STATE}, outside the lake"),
+                    format!("the --state options must be {AUDIT_STATE} and {VALUES_STATE}, outside the lake"),
                 );
             }
             if text.contains("STATE_DIRECTORY=") {
@@ -1243,6 +1272,19 @@ fn u15_identity(p: &Parsed, out: &mut Vec<Finding>) {
     for name in STACK.iter().map(|(n, _)| n).chain(HANDLERS) {
         for u in named(p, name) {
             expect(u, "U15", ("Service", "User", Is("hlobs")), out);
+        }
+    }
+    // The four programs that write the lake: one account, so that each can
+    // replace the others' files, and no rights outside the lake.
+    for name in LAKE_WRITERS {
+        for u in required(p, name, "U15", out) {
+            expect(u, "U15", ("Service", "User", Is(LAKE_USER)), out);
+            expect(u, "U15", ("Service", "Group", Is(LAKE_USER)), out);
+        }
+    }
+    for name in [ARCHIVER, AUDIT] {
+        for u in required(p, name, "U15", out) {
+            expect(u, "U15", ("Service", "ExecStartPre", Is(LOCK_FILE)), out);
         }
     }
 }
@@ -1820,6 +1862,17 @@ fn u25_job_handlers(p: &Parsed, out: &mut Vec<Finding>) {
 }
 
 fn u26_archiver_metrics(p: &Parsed, out: &mut Vec<Finding>) {
+    // The seal's task results (ADR-051); its own network is Telegram too.
+    for u in required(p, SEAL, "U26", out) {
+        if flag_values(u, "vm") != [ARCHIVER_VM] {
+            finding(
+                out,
+                &u.path,
+                "U26",
+                format!("--vm must be given once as {ARCHIVER_VM}"),
+            );
+        }
+    }
     for u in required(p, ARCHIVER, "U26", out) {
         if flag_values(u, "vm") != [ARCHIVER_VM] {
             finding(
@@ -2284,8 +2337,8 @@ fn a_timer_without_its_service_fails() {
     let mut t = Tree::real();
     t.remove(&unit("md-lake-seal@.service"));
     // The seal service gone: its timer is an orphan, and its design row,
-    // its run bound and its handler hooks are missing.
-    assert_rules(&crate::check(&t), &["U2", "U6", "U14", "U19", "U25"]);
+    // its run bound, its handler hooks and its task results are missing.
+    assert_rules(&crate::check(&t), &["U2", "U6", "U14", "U15", "U19", "U25", "U26"]);
 }
 
 #[test]
@@ -2334,7 +2387,7 @@ fn a_daily_job_without_the_lock_fails() {
         "md-archiver@.service",
         "Nice=10\n",
         "Nice=10\nExecStartPre=/bin/true\n",
-        &["U7"],
+        &["U15", "U7"],
     );
     plant(
         "md-archiver@.service",
@@ -2353,7 +2406,7 @@ fn a_daily_job_without_the_lock_fails() {
         "crypto-lake-audit@.service",
         "Nice=10\n",
         "Nice=10\nExecStartPre=/usr/local/bin/md-lake verify --venue %i\n",
-        &["U7"],
+        &["U15", "U7"],
     );
     // The export takes the same lock.
     plant(
@@ -3024,6 +3077,14 @@ fn stack_units_run_as_hlobs_and_never_as_root() {
         "Type=oneshot\nUser=root\n",
         &["U15"],
     );
+    for name in LAKE_WRITERS {
+        plant(name, "User=hllake\n", "", &["U15"]);
+        plant(name, "User=hllake\n", "User=hlobs\n", &["U15"]);
+        plant(name, "Group=hllake\n", "", &["U15"]);
+    }
+    for name in [ARCHIVER, AUDIT] {
+        plant(name, &format!("ExecStartPre={LOCK_FILE}\n"), "", &["U15"]);
+    }
     plant("grafana.service", "User=hlobs\n", "", &["U15"]);
     plant(
         "victoriametrics.service",
@@ -3171,6 +3232,11 @@ fn the_audit_script_keeps_its_verify_rules() {
         ("\tsleep 1\n", "\tsleep 1\n\trm -f \"$stamp.new\"\n"),
         // A failed verify leaves the unit green.
         ("\texit 5\n", "\texit 0\n"),
+        // The same for a failed value check, and a check that never runs.
+        ("\texit 6\n", "\texit 0\n"),
+        ("|| values_failed=1\n", "|| true\n"),
+        ("--proto =https", "--proto =http"),
+        ("/values-$venue.json", "/../../../mnt/nvme/lake/values.json"),
         // A stamp from the future hides the files sealed since.
         ("-newermt \"@$now\"", "-newermt \"@0\""),
         // Pushes off loopback.
@@ -3604,7 +3670,7 @@ fn the_oms_and_watcher_share_one_user() {
         "",
         &["U22"],
     );
-    // The export runs as root, as every user of the daily-job lock.
+    // The export runs as root: it reads the journal of hloms.
     plant(
         "oms-export.service",
         "Type=oneshot\n",
@@ -4173,6 +4239,23 @@ fn the_handler_binary_and_units_are_in_the_install_map() {
         "ExecStart=/usr/local/bin/daily-job-alert-old ",
         &["U14", "U25"],
     );
+}
+
+#[test]
+fn the_seal_and_the_audit_record_their_tasks_on_the_loopback_vm_only() {
+    for to in ["", " --vm 10.0.0.1:8428", " --vm 127.0.0.1:8429"] {
+        plant(SEAL, " --vm 127.0.0.1:8428", to, &["U26"]);
+    }
+    let script = format!("{OBS}bin/{AUDIT_SCRIPT}");
+    for (from, to) in [
+        ("--vm 127.0.0.1:8428", "--vm 10.0.0.1:8428"),
+        ("task verify_raw fail", "task verify_raw ok"),
+        ("task audit_tables ok 0 \"$audit_start\"\n", ""),
+    ] {
+        let mut t = Tree::real();
+        t.replace(&script, from, to);
+        assert_rules(&crate::check(&t), &["U12"]);
+    }
 }
 
 #[test]

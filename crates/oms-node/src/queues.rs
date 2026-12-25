@@ -14,7 +14,7 @@
 //!
 //! This is a mutex and a condition variable around three `VecDeque`s. At the
 //! request rates the venue allows, contention on the mutex is not measurable
-//! next to a journal sync; see docs/performance for the numbers.
+//! next to a journal sync; see docs/verification.md 5.3 for the numbers.
 
 use oms_core::{Input, Reply};
 use std::collections::VecDeque;

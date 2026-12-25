@@ -1,4 +1,4 @@
-# Not installed by this repository: docs/operations/observability.md.
+# Not installed by this repository: docs/runbook.md 2.
 [Unit]
 Description=Trading services: weighted CPU and reserved memory
 

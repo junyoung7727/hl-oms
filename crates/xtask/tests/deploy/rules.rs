@@ -436,6 +436,17 @@ impl<'a> Rule<'a> {
     }
     /// The scan of the expression and of each `query` of the annotation
     /// templates, which vmalert runs against the same storage.
+    /// Every selector of the expression and of the annotations' queries.
+    fn selectors(&self) -> Vec<(String, Vec<expr::Matcher>)> {
+        let mut out = expr::selectors(self.expr().unwrap_or(""));
+        let texts = self.v.get("annotations").and_then(Value::as_object);
+        for a in texts.into_iter().flat_map(|m| m.values()) {
+            let (queries, _) = expr::template_queries(a.as_str().unwrap_or(""));
+            out.extend(queries.iter().flat_map(|q| expr::selectors(q)));
+        }
+        out
+    }
+
     fn scans(&self) -> Vec<expr::Scan> {
         let mut out = vec![expr::scan(self.expr().unwrap_or(""))];
         for a in self
@@ -1015,7 +1026,7 @@ fn r9_scrape(p: &Parsed, rules: &[Rule], out: &mut Vec<Finding>) {
                 continue;
             }
             for j in value.split('|') {
-                if !SCRAPE_JOBS.contains(&j) {
+                if !SCRAPE_JOBS.contains(&j) && !only_batch(r, j) {
                     finding(
                         out,
                         r.file,
@@ -2332,4 +2343,33 @@ fn the_pinned_rules_are_evaluated_at_the_design_interval() {
             .push(serde_json::json!({"name": "late", "interval": "1h", "rules": [r]}));
     });
     assert_rules(&crate::check(&t), &["R6"]);
+}
+
+/// Whether `job` is a batch job of the lake and `r` names it only on the
+/// metrics that carry one (`daily_job_*`, `lake_job_status`).
+fn only_batch(r: &Rule, job: &str) -> bool {
+    lake_dag::Job::ALL.iter().any(|b| b.unit() == Some(job))
+        && r.selectors().iter().all(|(metric, matchers)| {
+            metric.starts_with("daily_job_")
+                || metric == "lake_job_status"
+                || !matchers
+                    .iter()
+                    .any(|(l, _, v)| l == "job" && v.split('|').any(|j| j == job))
+        })
+}
+
+#[test]
+fn a_batch_job_on_a_scrape_metric_fails() {
+    const FILE: &str = "deploy/observability/vmalert/metrics/lake-dag.rules.json";
+    let rule = |metric: &str| {
+        let mut t = Tree::real();
+        let text = t.files[FILE].replace(
+            "daily_job_last_end_ts{job=\\\"md-archiver",
+            &format!("{metric}{{job=\\\"md-archiver"),
+        );
+        t.set(FILE, &text);
+        crate::check(&t)
+    };
+    assert!(rule("daily_job_last_end_ts").is_empty());
+    assert!(rule("up").iter().any(|f| f.rule == "R9"));
 }

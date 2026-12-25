@@ -4,6 +4,8 @@ use md_core::StreamKey;
 use md_core::adapter::Route;
 use serde_json::Value;
 
+use crate::fast;
+
 /// The channels this adapter parses, as they appear before the symbol.
 pub(crate) const CHANNELS: [&str; 6] = [
     "orderbook.1",
@@ -24,6 +26,9 @@ pub(crate) fn split_topic(topic: &str) -> Option<StreamKey> {
 }
 
 pub(crate) fn route(frame: &[u8]) -> Route {
+    if let Some(key) = fast::topic(frame).and_then(split_topic) {
+        return Route::Stream(key);
+    }
     let topic = serde_json::from_slice::<Value>(frame)
         .ok()
         .and_then(|v| v.get("topic").and_then(Value::as_str).map(str::to_owned));

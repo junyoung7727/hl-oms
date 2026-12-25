@@ -38,7 +38,7 @@ pub struct Common<'a> {
     pub venue: &'a str,
     pub market: &'a str,
     pub channel: &'a str,
-    pub parser_ver: &'a str,
+    pub parser_ver: i32,
 }
 
 pub trait L1Row {
@@ -58,7 +58,7 @@ pub fn cells<'a, R: L1Row>(
         .iter()
         .map(|c| match c.name.as_str() {
             "venue" => Ok(Cell::Str(common.venue)),
-            "parser_ver" => Ok(Cell::Str(common.parser_ver)),
+            "parser_ver" => Ok(Cell::Int(i64::from(common.parser_ver))),
             name => row
                 .cell(common, name)
                 .ok_or_else(|| format!("{}: the row has no column {name}", schema.name)),

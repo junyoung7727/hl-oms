@@ -1,4 +1,4 @@
-# Not installed or enabled by this repository: docs/operations/observability.md.
+# Not installed or enabled by this repository: docs/runbook.md 2.
 # Instance = venue. Set FIRST_HOUR once (the first UTC hour this lake seals,
 # YYYY-MM-DDTHH) and never move it back (md-lake F7).
 [Unit]
@@ -9,16 +9,18 @@ OnSuccess=daily-job-resolve@%n.service
 
 [Service]
 Type=oneshot
+User=hllake
+Group=hllake
 # Exit 3 = another seal run of the venue holds the lock: not a failure.
 SuccessExitStatus=3
 Environment=LAKE=/mnt/nvme/lake
 Environment=FIRST_HOUR=2026-12-01T00
-# An absolute path (a system unit's %h is /root). The file is
-# {"token", "chat_id"}, mode 0600, outside any repository; one that cannot
+# An absolute path. The file is {"token", "chat_id"}, mode 0600, owned by
+# hllake, outside any repository; one that cannot
 # be loaded makes the run exit 2 before the lake is touched.
-Environment=TELEGRAM=/etc/hl-oms/telegram.json
+Environment=TELEGRAM=/etc/md-collector/telegram.json
 MemoryMax=1G
 # Ends a hung seal only; the next hour's run resumes from the seal log.
 # systemd never starts a second run of an active oneshot (ADR-035).
 TimeoutStartSec=6h
-ExecStart=/usr/local/bin/md-lake seal --venue %i --lake ${LAKE} --first-hour ${FIRST_HOUR} --telegram ${TELEGRAM}
+ExecStart=/usr/local/bin/md-lake seal --venue %i --lake ${LAKE} --first-hour ${FIRST_HOUR} --telegram ${TELEGRAM} --vm 127.0.0.1:8428

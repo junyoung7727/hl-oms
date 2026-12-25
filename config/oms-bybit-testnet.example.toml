@@ -1,0 +1,79 @@
+# OMS 예제 설정: Bybit testnet, 하위 계정, 교차 증거금. /etc/hl-oms/oms-node.toml로 복사해 고친다.
+# 모르는 키가 있으면 시작하지 않는다. "설치 값"은 deploy/observability/systemd의 단위와 맞아야 하는 값이다.
+# 키는 이 파일에 적지 않는다(docs/runbook.md 2.4, 2.5).
+
+data_dir = "/mnt/nvme/hl-oms-journal/data"   # 설치 값. 단위가 OMS에게 쓰기를 허락한 곳
+
+# [api]의 socket, admin_socket, monitor_socket은 적지 않는다. 기본값은 데이터 디렉터리 아래이고, 단위는 그 밖에
+# 소켓을 만들지 못한다(종료 코드 3).
+
+[runtime]
+tick_ms = 250                 # [core.policy.monitor]가 있으면 1000 이하
+
+[http]
+listen = "127.0.0.1:8188"     # loopback만. 워처, 프로젝터, 내보내기의 status_url이 이 포트를 가리킨다
+
+[venue]
+kind = "bybit"
+network = "testnet"           # mainnet은 mainnet_confirmed = true와 [alert], [kill], 증거금 정책, 모니터링 게이트,
+                              # 사용 중인 모든 전략의 [liveness]가 있어야 시작한다
+credentials_file = "/etc/hl-oms/oms-bybit.toml"   # 절대 경로, 데이터 디렉터리 밖, 0600
+sub_account_uid = 1           # 하위 계정의 UID로 바꾼다. 키가 다른 계정의 것이면 막힌다
+ip_echo_url = "https://ip.example/"   # https만. 답의 본문이 이 PC의 공인 IP여야 한다. 실제 주소로 바꾼다
+# ip_check_secs = 60          # 10 이상
+# recv_window_ms = 5000       # 1000~20000
+# ping_interval_ms = 5000     # 1000~20000
+# kill_after_ms = 10000       # 비공개 스트림을 이만큼 잃으면 킬. ping_interval_ms의 2배~60000
+# kill_round_ms = 1000        # 일괄 취소 간격. kill_watch_ms = 30000 동안 0건이어야 끝난다
+
+[alert]                       # 직접 알림 [OMS P1]
+telegram = "/etc/hl-oms/telegram.json"   # 절대 경로, git 저장소 밖, 0600
+# grace_ms = 30000            # 지나가는 상태가 이만큼 이어져야 보낸다
+# repeat_ms = 300000          # 계속되는 조건을 다시 보내는 간격
+# exit_flush_ms = 15000       # 끝나기 전에 남은 알림을 기다리는 시간
+
+[kill]
+marker = "/var/lib/hl-oms/kill.marker"   # 설치 값. 워처의 [kill] marker와 같은 파일이어야 한다. 디렉터리가 있어야 시작한다
+
+[liveness]                    # 전략마다 ms(1000~60000). 이만큼 요청이 없으면 그 전략의 일반 주문을 취소한다
+strategies = { demo = 5000 }
+
+[core]
+version = 1                   # [core]의 내용을 바꾸면 올린다. 저널에 기록된다
+
+# 종목 규칙은 거래소의 규칙과 같거나 더 거칠어야 한다. 시작할 때 거래소와 대조한다.
+[core.instruments.BTCUSDT]
+qty_step = "0.001"
+px_tick = "0.1"
+min_notional = "5"
+max_order_qty = "0.002"
+max_order_notional = "300"
+price_band_bps = 500          # 참조 가격에서 5 % 넘게 벗어난 지정가는 거절
+account_pos_min = "-0.003"
+account_pos_max = "0.003"
+
+[core.strategies.demo]
+enabled = true
+max_open_orders = 5
+[core.strategies.demo.limits.BTCUSDT]
+min = "-0.002"
+max = "0.002"
+
+[core.policy]
+max_open_orders = 10
+max_inflight_sends = 4
+venue_enforces_expiry = true      # Bybit에서는 이 값이어야 시작한다
+absence_not_found_needed = 2      # 〃 "없음"을 두 번 들어야 부재로 인정
+
+[core.policy.margin]
+max_account_leverage = "2.0"
+daily_loss_bps = 500              # 워처의 [w3] daily_loss_bps와 같은 값
+account_mm_rate_max_bps = 5000    # 교차 계좌의 유지증거금률 한도. 워처의 [w3]와 같은 값
+venue_leverage = 2                # 거래소에 있어야 하는 종목 레버리지. OMS는 바꾸지 않는다
+isolated = false                  # Bybit는 교차만 된다. true면 시작하지 않는다
+account_modes_allowed = ["REGULAR_MARGIN"]   # 비우면 일반 주문이 모두 막힌다. Bybit는 이 값만 받는다
+
+[core.policy.monitor]             # 워처가 없으면 거래를 멈추는 관문
+heartbeat_max_age_us = 30000000   # 하트비트가 30초 넘게 없으면 일반 주문 거절
+check_max_age_us = 10000000       # W1·W2가 10초 넘게 성공하지 못해도 같다
+unmonitored_cancel_us = 60000000  # 그 상태가 60초 이어지면 걸린 일반 주문을 취소

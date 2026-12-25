@@ -1231,16 +1231,17 @@ fn an_inline_token_or_chat_id_fails() {
     // here so this file holds no such string.
     let token = format!("{}:{}", "7".repeat(10), "a".repeat(35));
     let chat = format!("chat_id: -{}", "1".repeat(10));
-    let readme = "deploy/observability/README.md";
+    // A comment, so the planted line leaves the file valid TOML.
+    let catalogue = "deploy/observability/metrics.toml";
     let unit = "deploy/observability/systemd/alertmanager.service";
     for (path, line) in [
-        (readme, token.clone()),
+        (catalogue, format!("# {token}")),
         (unit, format!("# bot {token}")),
-        (readme, chat.clone()),
-        (readme, format!("\"chat\": \"{}\"", "2".repeat(6))),
+        (catalogue, format!("# {chat}")),
+        (catalogue, format!("# \"chat\": \"{}\"", "2".repeat(6))),
         (unit, format!("# CHAT_ID={}", "3".repeat(9))),
         // The shortest shapes.
-        (readme, format!("{}:{}", "7".repeat(6), "Z_-9".repeat(8))),
+        (catalogue, format!("# {}:{}", "7".repeat(6), "Z_-9".repeat(8))),
     ] {
         let f = append(path, &line);
         assert!(
@@ -1258,7 +1259,7 @@ fn an_inline_token_or_chat_id_fails() {
         format!("chat_id: {}", "1".repeat(5)),
         format!("chat_id_file: /etc/{}", "1".repeat(9)),
     ] {
-        assert_rules(&append(readme, &line), &[]);
+        assert_rules(&append(catalogue, &format!("# {line}")), &[]);
     }
 }
 

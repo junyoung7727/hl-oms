@@ -52,7 +52,7 @@ fn sample_row(table: Table, nulls: bool, n: i64) -> Vec<Cell<'static>> {
 }
 
 fn write(table: Table, rows: &[Vec<Cell>], settings: WriteSettings, path: &std::path::Path) {
-    let mut w = FileWriter::create(path, table, "bybit-1", settings).expect("create");
+    let mut w = FileWriter::create(path, table, 2, settings).expect("create");
     for r in rows {
         w.push(r).expect("push");
     }
@@ -127,12 +127,23 @@ fn schema_read_back_equals_contract() {
                 .expect("metadata")
                 .iter()
                 .map(|v| v.as_str().expect("key"))
+                .chain(
+                    contract["metadata_since"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .map(|m| m["name"].as_str().expect("name")),
+                )
                 .collect();
             assert_eq!(keys, want, "{}", table.name());
             let get = |k: &str| kv.iter().find(|(x, _)| x == k).map(|(_, v)| v.as_str());
-            assert_eq!(get("contract_ver"), Some("2"));
-            assert_eq!(get("parser_ver"), Some("bybit-1"));
+            assert_eq!(get("contract_ver"), Some("3"));
+            assert_eq!(get("parser_ver"), Some("2"));
             assert_eq!(get("table"), Some(table.name()));
+            assert_eq!(
+                get("builder_ver"),
+                (table == Table::Gap).then_some(build_ver::BUILD_VER)
+            );
             assert_eq!(r.metadata().file_metadata().num_rows(), rows);
         }
     }
@@ -193,6 +204,7 @@ fn row_groups_are_cut() {
         &rows,
         WriteSettings {
             row_group_bytes: 16 * 1024,
+            ..WriteSettings::default()
         },
         &path,
     );
@@ -213,7 +225,7 @@ fn a_cell_of_the_wrong_type_is_refused() {
     let mut w = FileWriter::create(
         &dir.join("bad.parquet"),
         Table::Gap,
-        "bybit-1",
+        2,
         WriteSettings::default(),
     )
     .expect("create");
@@ -228,7 +240,7 @@ fn a_cell_of_the_wrong_type_is_refused() {
     let mut w = FileWriter::create(
         &dir.join("bad2.parquet"),
         Table::Instrument,
-        "bybit-1",
+        2,
         WriteSettings::default(),
     )
     .expect("create");
@@ -244,7 +256,7 @@ fn a_cell_of_the_wrong_type_is_refused() {
     let mut w = FileWriter::create(
         &dir.join("bad3.parquet"),
         Table::BookMsg,
-        "bybit-1",
+        2,
         WriteSettings::default(),
     )
     .expect("create");

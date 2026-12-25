@@ -9,7 +9,8 @@
       "type": "integer",
       "enum": [
         1,
-        2
+        2,
+        3
       ]
     },
     "venue": {
@@ -33,6 +34,7 @@
       "enum": [
         "clean",
         "fail",
+        "no_data",
         "not_audited"
       ]
     },

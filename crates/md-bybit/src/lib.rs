@@ -8,6 +8,7 @@
 
 mod adapter;
 mod instruments;
+mod fast;
 mod parse;
 mod plan;
 mod route;
