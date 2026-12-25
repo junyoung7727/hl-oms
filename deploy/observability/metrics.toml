@@ -633,7 +633,8 @@ component = "vmalert"
 version = "v1.157.0"
 
 # quant-data-platform: `quant_data.crypto sli` pushes one sample per UTC date
-# (labels with venue), its macro rules record one per minute (without).
+# (labels with venue), its macro rules record one per minute and its Korean
+# lake pushes one per weekday (both without).
 [[stack]]
 name = "data_sli_ratio"
 labels = ["pipeline", "venue", "sli"]

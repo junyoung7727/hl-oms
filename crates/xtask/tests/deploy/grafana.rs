@@ -1725,6 +1725,16 @@ const SLO: &[(&str, &[(&str, &str)])] = &[
             ("timeliness", "99"),
         ],
     ),
+    (
+        "kr",
+        &[
+            ("completeness", "99"),
+            ("uniqueness", "100"),
+            ("validity", "99"),
+            ("accuracy", "100"),
+            ("timeliness", "99"),
+        ],
+    ),
 ];
 
 #[test]
