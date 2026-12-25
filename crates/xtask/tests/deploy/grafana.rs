@@ -1870,7 +1870,7 @@ const NOT_AUDITED: &str = "아직 검증 안 된 파일 수";
 const JOBS_TABLE: &str = "일일 작업마다 마지막 결과";
 
 #[test]
-fn the_crypto_board_leaves_the_macro_job_to_its_own_board() {
+fn the_crypto_board_leaves_the_macro_and_kr_jobs_out() {
     // This board answers for the four jobs of the coin lake.
     let mut t = Tree::real();
     let mut selectors = Vec::new();
@@ -1890,7 +1890,8 @@ fn the_crypto_board_leaves_the_macro_job_to_its_own_board() {
         // The DAG's history names one coin job in each selector.
         let coin = ["job=\"md-", "job=\"crypto-lake-audit"];
         assert!(
-            labels.contains("job!=\"macro\"") || coin.iter().any(|j| labels.contains(j)),
+            labels.contains("job!=\"macro\",job!=\"kr\"")
+                || coin.iter().any(|j| labels.contains(j)),
             "{labels}"
         );
     }

@@ -447,7 +447,7 @@ labels = ["venue", "host", "watcher"]
 source = "crates/watcher/src/runtime.rs"
 
 # The daily-job handler's gauges (ADR-045): one sample per run of a daily
-# job, pushed when the job ends. venue is absent for oms-export and macro.
+# job, pushed when the job ends. venue is absent for oms-export, macro and kr.
 
 [[metric]]
 name = "daily_job_last_end_ts"
