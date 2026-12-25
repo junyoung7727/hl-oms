@@ -1,0 +1,56 @@
+# 워처 예제 설정(Bybit linear/USDT). /etc/hl-oms/watcher.toml로 복사해 고친다. 모르는 키는 거부한다(종료 코드 2).
+# "설치 값"은 deploy/observability의 단위, polkit 규칙, 알림 규칙과 맞아야 하는 값이다. 워처는 OMS의 설정을 읽지 않는다.
+
+name = "watcher-1"            # 하트비트와 지표의 이름, 1~64자
+network = "testnet"           # mainnet은 mainnet_confirmed = true와 [telegram], [kill]이 있어야 시작한다
+credentials_file = "/etc/hl-oms/watcher-bybit.toml"   # OMS의 키와 다른 키. 데이터 디렉터리 밖, 0600 또는 0400
+sub_account_uid = 1           # OMS와 같은 하위 계정의 UID로 바꾼다
+symbols = ["BTCUSDT"]         # OMS가 거래하는 기호, 1~200개. 200개면 시작에 30초가 걸린다
+ip_echo_url = "https://ip.example/"                   # https만. 실제 주소로 바꾼다
+data_dir = "/mnt/nvme/hl-oms-journal/data"            # 설치 값(읽기만 한다)
+status_url = "http://127.0.0.1:8188/api/status"       # OMS [http] listen의 포트. 틀리면 워처가 OMS를 킬한다
+# admin_socket, monitor_socket: 기본값은 data_dir 아래
+
+[intervals]                   # ms
+w1_ms = 1000                  # 열린 주문 대조. 500~10000
+w2_ms = 1000                  # 포지션 대조. 500~10000
+w3_ms = 2000                  # 지갑과 증거금. 설치 값 15000 이하(WatcherCheckStale이 라운드 둘을 놓친 뒤에만 울리게)
+w4_ms = 5000                  # 체결. 설치 값 15000 이하
+heartbeat_ms = 5000           # 1000~10000
+ip_check_ms = 60000           # 10000~3600000
+export_ms = 1000              # 설치 값 20000 이하(워처 생존 규칙의 1분 창에 표본이 셋 이상)
+
+[rules]
+min_age_ms = 2000             # 저널 항목이 이만큼 오래돼야 차이로 확정. 500~10000
+w4_overlap_ms = 10000         # 0~60000
+w4_max_pages = 10             # 1~50
+w4_initial_lookback_ms = 600000   # 0~86400000
+mismatch_resend_ms = 10000    # 1000~600000
+
+[w3]                          # OMS의 [core.policy.margin]과 같은 값
+account_mm_rate_max_bps = 5000
+daily_loss_bps = 500
+
+[http]
+recv_window_ms = 5000         # 1000~20000
+request_timeout_ms = 2000     # 200~10000
+
+[telemetry]
+vm_url = "http://127.0.0.1:8428"   # loopback 주소 숫자만
+
+[telegram]
+token_file = "/etc/hl-oms/watcher-telegram.json"   # 데이터 디렉터리와 git 저장소 밖, 0600 또는 0400
+
+[kill]                        # 없으면(testnet만 된다) W5가 꺼지고 OMS가 조용해도 아무것도 하지 않는다
+marker = "/var/lib/hl-oms/kill.marker"   # 설치 값. OMS의 [kill] marker와 같은 파일
+oms_unit = "oms-node.service"            # 설치 값. polkit 규칙이 허락하는 단위 하나
+systemd = "system"                       # 설치 값
+stop_wait_ms = 10000          # 이만큼 기다린 뒤 "OMS 정지 미확인"을 알린다. systemd는 60초에 SIGKILL로 끝낸다
+round_ms = 1000               # 일괄 취소 간격. 1000~10000
+watch_ms = 30000              # 0건이 이만큼 이어져야 끝난다. 10000~300000
+watch_every_ms = 5000         # 1000~watch_ms
+notice_ms = 60000             # 60000~600000
+
+[w5]
+probe_ms = 1000               # 500~5000
+silence_ms = 10000            # OMS가 이만큼 답하지 않으면 킬. 3 × probe_ms + 3 × request_timeout_ms + 1000 이상

@@ -1,0 +1,17 @@
+# 프로젝터 예제 설정: OMS 저널을 VictoriaMetrics와 VictoriaLogs로 옮긴다. /etc/hl-oms/oms-projector.toml로 복사해 고친다.
+# OMS와 같은 PC, 같은 PID 네임스페이스에서 돌린다(/proc/locks로 OMS가 살아 있는지 본다).
+
+data_dir = "/mnt/nvme/hl-oms-journal/data"                # 설치 값(읽기만 한다)
+status_url = "http://127.0.0.1:8188/api/status"           # OMS [http] listen의 포트. loopback만
+venue = "bybit"                                           # 모든 계열과 줄의 venue 라벨
+cursor_file = "/var/lib/oms-projector/projector.cursor"   # 설치 값. 지우면 1번 기록부터 다시 보낸다
+poll_ms = 1000                # 설치 값 10000 이하(OMS 생존 규칙의 30초 창에 표본이 셋 이상)
+dead_after_ms = 10000
+disk_every_ms = 10000         # 설치 값 60000 이하(저널 디스크 규칙의 5분 창)
+max_records = 1000
+max_pending_lines = 20000
+
+[telemetry]                   # 없으면 아무것도 보내지 않는다
+vm_url = "http://127.0.0.1:8428"
+vl_url = "http://127.0.0.1:9428"
+queue_lines = 100000          # max_pending_lines보다 커야 한다

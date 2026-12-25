@@ -1,4 +1,4 @@
-# Not installed or enabled by this repository: docs/operations/observability.md §13.
+# Not installed or enabled by this repository: docs/runbook.md 2.
 [Unit]
 Description=Export the journal's finished dates once a day, after the audit
 

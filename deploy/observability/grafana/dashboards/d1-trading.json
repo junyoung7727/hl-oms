@@ -92,7 +92,7 @@
       "id": 2,
       "type": "table",
       "title": "정지 사유",
-      "description": "지금 켜진 보류 사유(저널의 마지막 상태라 OMS가 꺼져도 남는다). 래치 사유는 OmsHoldLatched, unmonitored는 OmsUnmonitored, 지나가는 사유는 OmsHoldLasting, operator_account는 OmsOperatorHalt가 알린다(관측 문서 §9). 해제 명령은 §13.6.",
+      "description": "지금 켜진 보류 사유(저널의 마지막 상태라 OMS가 꺼져도 남는다). 래치 사유는 OmsHoldLatched, unmonitored는 OmsUnmonitored, 지나가는 사유는 OmsHoldLasting, operator_account는 OmsOperatorHalt가 알린다. 해제 명령은 런북 6장.",
       "gridPos": {
         "h": 4,
         "w": 18,
@@ -454,7 +454,7 @@
       "id": 10,
       "type": "table",
       "title": "열린 알림",
-      "description": "vmalert가 지금 울리는 알림(VictoriaMetrics의 ALERTS). 침묵(silence)되거나 억제된 알림도 나온다: 보냈는지는 Alertmanager가 정한다(관측 문서 §10).",
+      "description": "vmalert가 지금 울리는 알림(VictoriaMetrics의 ALERTS). 침묵(silence)되거나 억제된 알림도 나온다: 보냈는지는 Alertmanager가 정한다(런북 12.4).",
       "gridPos": {
         "h": 8,
         "w": 12,

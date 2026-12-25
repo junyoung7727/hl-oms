@@ -531,7 +531,7 @@ function screenItem(id) {
     h('h2', null, '검증 근거'), claimTable(c.claims));
 }
 
-async function screenAdr(id) {
+function screenAdr(id) {
   const d = S.reg.decisions.find((x) => x.id === id);
   if (!d) return notFound(id);
   const R = S.reg;
@@ -543,10 +543,11 @@ async function screenAdr(id) {
   field(dl, '재검토 조건', d.revisit);
   field(dl, '이 결정이 다루는 고려사항', idLinks(R.considerations.filter((c) => c.adr.includes(id)).map((c) => c.id)));
   field(dl, '이 결정에서 나온 계약', idLinks(R.contracts.filter((c) => c.adr.includes(id)).map((c) => c.id)));
-  field(dl, '문서', fileLink(d.file));
+  if (d.accepted) field(dl, '채택한 날', d.accepted);
+  if (d.replaced_by) field(dl, '대체한 결정', idLinks([d.replaced_by]));
   return h('div', null,
     h('div', { class: 'crumbs' }, h('a', { href: '#/items/decisions' }, '설계 결정')),
-    h('h1', null, `${d.id} ${d.title}`), dl, h('h2', null, '전문'), await docBlock(d.file));
+    h('h1', null, `${d.id} ${d.title}`), dl);
 }
 
 function screenSimple(kind, id) {
@@ -854,7 +855,7 @@ function screenVerify() {
   }
 
   root.appendChild(h('h2', null, '성능 측정'));
-  root.appendChild(h('p', { class: 'small muted' }, '지연은 "보내려던 시각 → 응답"으로 잰다(부하 생성기가 밀려도 기다린 시간이 빠지지 않는다). 가상 거래소를 같은 호스트에 둔 측정이며 실제 거래소 왕복 시간은 들어 있지 않다. 조건과 해석: ', fileLink('docs/performance/README.md')));
+  root.appendChild(h('p', { class: 'small muted' }, '지연은 "보내려던 시각 → 응답"으로 잰다(부하 생성기가 밀려도 기다린 시간이 빠지지 않는다). 가상 거래소를 같은 호스트에 둔 측정이며 실제 거래소 왕복 시간은 들어 있지 않다. 조건과 해석: ', fileLink('docs/verification.md')));
   if (!S.perf.length) root.appendChild(h('div', { class: 'notice none' }, '성능 결과 파일이 없다.'));
   for (const p of S.perf) {
     root.appendChild(h('h3', null, p.label, ' ', h('span', { class: 'small muted' }, `${fmtTs(p.taken_at_us)} · ${p.build || ''}`)));
@@ -916,7 +917,7 @@ function screenOps() {
   S.liveKey = String(st.as_of);
   const core = st.core;
   const j = st.journal;
-  if (st.fatal) root.appendChild(h('div', { class: 'notice bad' }, h('b', null, '치명 상태. '), st.fatal, ' — 새 입력을 받지 않는다. 절차: ', fileLink('docs/operations/runbook.md')));
+  if (st.fatal) root.appendChild(h('div', { class: 'notice bad' }, h('b', null, '치명 상태. '), st.fatal, ' — 새 입력을 받지 않는다. 절차: ', fileLink('docs/runbook.md')));
   root.appendChild(h('p', { class: 'small muted' }, `출처 /api/status · 기준 시각 ${fmtTs(st.as_of)} · 2초마다 다시 읽는다 · pid ${st.node.pid} · 시작 ${fmtTs(st.node.started_at)} · 인스턴스 ${core.instance_id} · 부팅 ${core.boot} · 설정 v${core.config_version}`));
 
   const card = (title, cls, ...kids) => h('div', { class: 'card ' + (cls || '') }, h('h3', null, title), kids);
@@ -1015,7 +1016,7 @@ function screenOps() {
   root.appendChild(jv(st.node.recovery));
   root.appendChild(h('h2', null, '계수기'));
   root.appendChild(h('div', { class: 'two' }, h('div', null, h('h3', null, '코어 (저널 기준, 재시작해도 이어진다)'), jv(core.stats)), h('div', null, h('h3', null, '파이프라인 (프로세스 시작 이후)'), jv(st.pipeline.stats))));
-  root.appendChild(h('p', { class: 'small' }, '운영 절차: ', fileLink('docs/operations/runbook.md')));
+  root.appendChild(h('p', { class: 'small' }, '운영 절차: ', fileLink('docs/runbook.md')));
   return root;
 }
 

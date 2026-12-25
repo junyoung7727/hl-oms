@@ -289,8 +289,7 @@ expect ok "unformatted code added to an existing file (exempt by design)" fmt
 undo
 
 # ---- links in living documents ----------------------------------------------
-mkdir -p docs/adr
-links_base="$(git rev-parse HEAD)"
+mkdir -p docs
 links() { g add -A && tools/ci/doc_links.sh; }
 printf '# a\n\n[b](b.md) [web](https://example.invalid/x) [here](#top) [b again](b.md#part)\n' > docs/a.md
 printf '# b\n' > docs/b.md
@@ -299,11 +298,7 @@ printf '# a\n\n[gone](gone.md)\n' > docs/a.md
 expect fail "links: a target that does not exist" links
 printf '# a\n\n[spaced](<b.md>)\n' > docs/a.md
 expect fail "links: a target in <...> is refused" links
-printf '# a\n' > docs/a.md
-printf '# ADR-009\n\n상태: 채택.\n\n[old](../gone.md)\n' > docs/adr/ADR-009-x.md
-expect ok "links: an old ADR may name a removed document" links
-git reset -q --hard "$links_base" && git clean -fdxq
-
+reset
 rm -rf docs
 
 # ---- watcher independence --------------------------------------------------

@@ -132,7 +132,7 @@
       "id": 4,
       "type": "state-timeline",
       "title": "알림",
-      "description": "vmalert가 울린 알림(ALERTS)의 시간 순서. 침묵되거나 억제된 알림도 나온다(관측 문서 §10).",
+      "description": "vmalert가 울린 알림(ALERTS)의 시간 순서. 침묵되거나 억제된 알림도 나온다(런북 12.4).",
       "gridPos": {
         "h": 8,
         "w": 24,

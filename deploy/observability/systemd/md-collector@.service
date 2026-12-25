@@ -1,4 +1,4 @@
-# Not installed or enabled by this repository: docs/operations/observability.md.
+# Not installed or enabled by this repository: docs/runbook.md 2.
 # Instance = venue: md-collector@bybit.service reads /etc/md-collector/bybit.toml.
 [Unit]
 Description=md-collector for %i (market data to the lake's stage-1 files)

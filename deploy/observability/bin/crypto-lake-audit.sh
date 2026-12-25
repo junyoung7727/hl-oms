@@ -1,7 +1,7 @@
 #!/bin/sh
 # crypto-lake-audit.sh <venue>: the daily lake audit of one venue, run by
 # crypto-lake-audit@.service under the daily-job lock
-# (docs/operations/observability.md §4).
+# (docs/runbook.md 11.4).
 #
 # 1. md-lake verify for each of the 9 UTC dates from yesterday back that has
 #    a sealed L0 file and no verify result, no verify stamp, a stamp later

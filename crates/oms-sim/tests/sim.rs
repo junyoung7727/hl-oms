@@ -1,4 +1,4 @@
-//! Seeded simulation runs. See docs/verification/simulation.md.
+//! Seeded simulation runs. See docs/verification.md 1.4.
 //!
 //! `OMS_SIM_SEEDS` sets how many seeds each profile runs (default 40).
 //! `OMS_SIM_SEED` and `OMS_SIM_PROFILE` rerun exactly one failing case.

@@ -1,4 +1,4 @@
-# Not installed or enabled by this repository: docs/operations/observability.md.
+# Not installed or enabled by this repository: docs/runbook.md 2.
 # Instance = venue. Set FIRST_HOUR once (the first UTC hour this lake seals,
 # YYYY-MM-DDTHH) and never move it back (md-lake F7).
 [Unit]

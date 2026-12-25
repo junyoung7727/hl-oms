@@ -1,4 +1,4 @@
-# Not installed or enabled by this repository: docs/operations/observability.md.
+# Not installed or enabled by this repository: docs/runbook.md 2.
 # Instance = the failed job unit's full name: the OnFailure= handler of the
 # four daily jobs (seal, archiver, audit, export; ADR-043). Posts
 # DailyJobFailed (P2) to Alertmanager, then pushes the job's metrics

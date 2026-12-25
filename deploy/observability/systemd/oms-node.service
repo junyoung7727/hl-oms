@@ -1,4 +1,4 @@
-# Not installed or enabled by this repository: docs/operations/observability.md §13.
+# Not installed or enabled by this repository: docs/runbook.md 2.
 # Started by a person only (ADR-036): no restart, no [Install] section, and no
 # other unit may pull it in. After a crash, a fatal exit or a watcher kill the
 # OMS stays down until the operator starts it.

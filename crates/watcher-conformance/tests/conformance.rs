@@ -17,7 +17,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 use watcher::decimal::Dec;
-use watcher::events::KNOWN;
 use watcher::journal::{MAX_RECORDS, Tail};
 use watcher::state::JournalState;
 
@@ -831,6 +830,14 @@ fn purge_and_restart() -> H {
     h
 }
 
+/// The event names of the C-TAIL field table, read from the contract at
+/// test time.
+fn table_names() -> BTreeSet<String> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../contracts/journal/events.toml");
+    let events: toml::Table = std::fs::read_to_string(&path).unwrap().parse().unwrap();
+    events.keys().cloned().collect()
+}
+
 /// Drives the core through the harness and returns it with its records.
 type Scenario = fn() -> H;
 
@@ -852,11 +859,11 @@ fn the_watcher_sets_equal_the_core_on_journals_with_every_event_kind() {
     for (name, run) in scenarios {
         written.extend(conforms(name, &run()));
     }
-    let known: BTreeSet<String> = KNOWN.iter().map(|s| s.to_string()).collect();
-    assert_eq!(known.len(), KNOWN.len(), "a name is listed twice");
+    let table = table_names();
+    assert!(table.len() > 40, "the table was not read: {table:?}");
     let written: BTreeSet<String> = written.iter().map(|s| s.to_string()).collect();
-    let missing: Vec<_> = known.difference(&written).collect();
+    let missing: Vec<_> = table.difference(&written).collect();
     assert!(missing.is_empty(), "no scenario writes: {missing:?}");
-    let extra: Vec<_> = written.difference(&known).collect();
-    assert!(extra.is_empty(), "written but unknown to the watcher: {extra:?}");
+    let extra: Vec<_> = written.difference(&table).collect();
+    assert!(extra.is_empty(), "written but not in the table: {extra:?}");
 }

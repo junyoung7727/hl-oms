@@ -213,12 +213,12 @@ async fn serve_file(app: &App, sub: Option<&str>, name: &str) -> Response {
 }
 
 /// True for a path the document viewer may read: a text file under `docs/`,
-/// `crates/` or `registry/` whose every component is a plain name.
+/// `crates/`, `registry/` or `contracts/` whose every component is a plain name.
 fn source_path_allowed(path: &str) -> bool {
     let plain = |s: &str| !s.is_empty() && !s.starts_with('.') && s.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c));
     let parts: Vec<&str> = path.split('/').collect();
     let text = matches!(path.rsplit('.').next(), Some("md" | "rs" | "toml"));
-    parts.len() >= 2 && parts.len() <= 8 && matches!(parts[0], "docs" | "crates" | "registry") && parts.iter().all(|p| plain(p)) && text
+    parts.len() >= 2 && parts.len() <= 8 && matches!(parts[0], "docs" | "crates" | "registry" | "contracts") && parts.iter().all(|p| plain(p)) && text
 }
 
 /// Serves a document or source file as plain text, so the dashboard can show
@@ -284,7 +284,8 @@ mod tests {
     #[test]
     fn the_document_viewer_cannot_leave_its_directories() {
         for ok in [
-            "docs/adr/ADR-004-commit-gate.md",
+            "docs/research/hyperliquid-protocol.md",
+            "contracts/journal/events.toml",
             "crates/oms-core/src/decide.rs",
             "registry/claims.toml",
             "docs/explanation.md",

@@ -1,4 +1,4 @@
-# Not installed or enabled by this repository: docs/operations/observability.md.
+# Not installed or enabled by this repository: docs/runbook.md 2.
 [Unit]
 Description=tg-relay: Alertmanager to Telegram on 127.0.0.1:18081 over alert-direct's routes (ADR-042)
 After=network.target

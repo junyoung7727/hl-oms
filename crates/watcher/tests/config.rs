@@ -867,3 +867,25 @@ fn kill_and_w5_are_validated_and_kill_is_required_on_mainnet() {
     assert_eq!(ok(MIN).kill, None);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The shipped example passes every check; only the marker's directory is
+/// moved, because it must exist when the file is loaded. Its optional
+/// values are the defaults written out.
+#[test]
+fn the_shipped_example_loads_and_shows_the_defaults() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../config/watcher.example.toml"
+    );
+    let dir = common::test_dir("shipped-example");
+    let text = std::fs::read_to_string(path)
+        .unwrap()
+        .replace("/var/lib/hl-oms", dir.to_str().unwrap());
+    let c = Config::from_toml(&text).unwrap();
+    let min = Config::from_toml(MIN).unwrap();
+    assert_eq!(format!("{:?}", c.intervals), format!("{:?}", min.intervals));
+    assert_eq!(format!("{:?}", c.rules), format!("{:?}", min.rules));
+    assert_eq!(format!("{:?}", c.w3), format!("{:?}", min.w3));
+    assert_eq!(format!("{:?}", c.http), format!("{:?}", min.http));
+    assert_eq!(format!("{:?}", c.w5), format!("{:?}", min.w5));
+}

@@ -1,4 +1,4 @@
-# Not installed or enabled by this repository: docs/operations/observability.md.
+# Not installed or enabled by this repository: docs/runbook.md 2.
 [Unit]
 Description=vmalert for the metric rules (VictoriaMetrics, every 10 s)
 After=victoriametrics.service victorialogs.service alertmanager.service

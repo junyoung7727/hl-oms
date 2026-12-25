@@ -1,0 +1,369 @@
+# C-TAIL: 저널 이벤트의 필드 목록과 저널을 밖에서 읽는 규칙.
+#
+# OMS 밖의 프로그램(프로젝터, 내보내기, 워처)은 이 파일을 보고 저널을 해석한다. 워처는 OMS 코드에
+# 의존하지 않으므로(tools/ci/watcher_independent.sh) 이 파일이 둘 사이의 유일한 약속이다.
+# 표마다 이벤트 하나이고, 키는 필드 경로, type은 JSON 값의 종류, note는 뜻이다. "[]"는 목록의 각 항목이다.
+# type이 enum이나 object로 시작하면 그 값을 통째로 읽는다(안의 필드를 따로 적지 않는다).
+# 이벤트나 필드를 더하면 이 파일도 고친다. 빠뜨리면 시험이 실패한다(oms-core event_fields, watcher events,
+# watcher-conformance conformance, oms-export export).
+#
+# == 읽는 규칙 (구현: crates/oms-journal/src/tail.rs, 워처는 crates/watcher/src/journal.rs. 결정: ADR-025)
+# 1. 데이터 디렉터리의 LOCK을 잡지 않고 파일을 쓰지 않는다. OMS가 돌고 있어도, 꺼져 있어도 읽을 수 있다.
+# 2. OMS /api/status의 journal.durable_seq보다 큰 번호는 돌려주지 않는다. 디스크에 더 있어도 그렇다:
+#    쓰는 중이거나, 장애 뒤 복구가 잘라 내고 같은 번호에 다른 기록을 쓸 수 있다.
+# 3. 다음 번호로 시작하는 세그먼트가 생기면 넘어간다. 기록 스키마가 바뀌면 새 세그먼트가 열린다. 아직 프레임을
+#    읽지 않은 세그먼트는 헤더를 다시 읽는다(헤더만 있는 세그먼트가 새 스키마로 다시 쓰일 수 있다).
+# 4. durable_seq 이하의 프레임이 불완전하거나, 체크섬이 틀리거나, 번호가 이어지지 않으면 오류다. 커서 앞의
+#    손상도 오류다. 그 앞의 기록을 먼저 돌려주고 다음 호출이 오류를 내며, 위치는 움직이지 않는다.
+# 5. durable_seq 뒤를 보는 것(peek_beyond)은 OMS가 죽었다고 판단한 쪽만 하고, 그 기록을 미확정으로 표시한다.
+#    위치를 움직이지 않고, 틀린 첫 프레임에서 멈춘다(오류가 아니다).
+# 6. 읽는 쪽이 자기 커서를 저장하고, 처리를 마친 기록까지만 올린다. 같은 기록이 두 번 올 수 있으므로 seq로 거른다.
+#
+# == 기록 하나
+# {"seq": u64, "at": u64 µs, "input": {...}, "events": [{"<이벤트 이름>": {필드...}}, ...]}
+# events만 해석한다. input은 감사용이다. 수량·가격·금액은 소수 문자열이다(소수점 아래 최대 8자리, 지수 표기 없음).
+# 숫자로 읽지 않는다. enum은 문자열이거나 키가 하나인 객체다.
+# 기본값이라 쓰지 않는 필드: position_adjusted.reason이 operator일 때, 없는 request.market_ref.
+# order_acked.session은 옛 기록에 없을 수 있다(0으로 읽는다).
+#
+# == 이벤트가 바꾸는 상태 (워처의 구현: crates/watcher/src/state.rs)
+# 이벤트마다 "상태:" 주석이 무엇을 바꾸는지 적는다. 주석이 없는 이벤트는 아래 상태를 바꾸지 않는다.
+#   주문     : 주문 번호 → 전략, 종목, 방향, 수량, 클라이언트 주문 ID, 거래소 주문 번호, 누적 체결, 확인·결과 불명·
+#              거래소 종결 표시. order_accepted부터 purged까지 둔다. 열린 주문은 그중 order_closed가 없는 것이다.
+#   키       : 체결 키, 거래소 변경 키, 펀딩 키. purged에서만 잊는다.
+#   포지션   : 종목 → 부호 있는 수량 = fill_booked + external_fill_booked + venue_position_changed + position_adjusted.
+#   그 밖    : 체결 바닥, 킬 보류와 워처 불일치 보류, 일 기준값.
+# order_closed에서 주문 정보를 지우면 안 된다. 닫힌 뒤에 그 주문의 fill_booked가 올 수 있고, 그 체결의 방향과
+# 종목은 주문 정보에서만 알 수 있다.
+
+
+[config_activated]
+"config" = { type = "object CoreConfig", note = "활성화된 설정 전체(종목, 전략, 정책). C-OPS의 설정 표" }
+
+# 상태(키): 잊지 않는다(키는 purged에서만 잊는다)
+# 상태(그 밖): 체결 바닥 = max(옛 값, fill_floor)
+[booted]
+"binary" = { type = "string", note = "바이너리 식별" }
+"boot" = { type = "u32", note = "부팅 번호(1부터)" }
+"fill_floor" = { type = "u64 µs", note = "이 거래소 시각 이전 체결은 이 인스턴스와 무관" }
+
+[link_changed]
+"reason" = { type = "string", note = "사유 문장" }
+"session" = { type = "u64", note = "링크 세션 번호" }
+"up" = { type = "bool", note = "링크가 올라왔는가" }
+
+[request_rejected]
+"reasons" = { type = "enum list RejectReason", note = "거절 사유 코드들(ADR-008 §7)" }
+"request.client_order_id" = { type = "string", note = "요청의 전략이 정한 멱등 키" }
+"request.expires_at" = { type = "u64 µs", note = "요청의 이 시각 뒤에는 보내지 않음" }
+"request.instrument" = { type = "string", note = "요청의 종목" }
+"request.market_ref.channel" = { type = "string", note = "요청의 시세 참조: 채널(orderbook.50 등)" }
+"request.market_ref.market" = { type = "string", note = "요청의 시세 참조: 시장(linear 등)" }
+"request.market_ref.recv_ns" = { type = "i64 ns", note = "요청의 시세 참조: 수신 시각" }
+"request.market_ref.symbol" = { type = "string", note = "요청의 시세 참조: 종목" }
+"request.market_ref.update_id" = { type = "i64 또는 null", note = "요청의 시세 참조: 마지막 적용 메시지의 update_id" }
+"request.market_ref.venue" = { type = "string", note = "요청의 시세 참조: 거래소" }
+"request.market_ref.venue_ts_ns" = { type = "i64 ns", note = "요청의 시세 참조: 거래소 시각" }
+"request.px" = { type = "decimal string", note = "요청의 가격" }
+"request.qty" = { type = "decimal string", note = "요청의 수량(0 이상)" }
+"request.reduce_only" = { type = "bool", note = "요청의 거래소 감소 전용 표시" }
+"request.side" = { type = "enum buy/sell", note = "요청의 방향" }
+"request.strategy" = { type = "string", note = "요청의 전략" }
+"request.tif" = { type = "enum gtc/ioc/alo", note = "요청의 유효 조건" }
+
+# 상태(주문): 주문 정보와 열린 주문에 추가: order_id, request.strategy, request.instrument, request.side, request.qty, request.client_order_id. 거래소 주문 번호 없음, 누적 체결 0, 확인·결과 불명·거래소 종결 표시는 아님
+[order_accepted]
+"config_version" = { type = "u32", note = "판단에 쓴 설정 버전" }
+"order_id" = { type = "u64", note = "주문 번호(코어가 1부터 매김)" }
+"ref_px" = { type = "decimal string 또는 null", note = "수용 때의 참조 가격" }
+"request.client_order_id" = { type = "string", note = "요청의 전략이 정한 멱등 키" }
+"request.expires_at" = { type = "u64 µs", note = "요청의 이 시각 뒤에는 보내지 않음" }
+"request.instrument" = { type = "string", note = "요청의 종목" }
+"request.market_ref.channel" = { type = "string", note = "요청의 시세 참조: 채널(orderbook.50 등)" }
+"request.market_ref.market" = { type = "string", note = "요청의 시세 참조: 시장(linear 등)" }
+"request.market_ref.recv_ns" = { type = "i64 ns", note = "요청의 시세 참조: 수신 시각" }
+"request.market_ref.symbol" = { type = "string", note = "요청의 시세 참조: 종목" }
+"request.market_ref.update_id" = { type = "i64 또는 null", note = "요청의 시세 참조: 마지막 적용 메시지의 update_id" }
+"request.market_ref.venue" = { type = "string", note = "요청의 시세 참조: 거래소" }
+"request.market_ref.venue_ts_ns" = { type = "i64 ns", note = "요청의 시세 참조: 거래소 시각" }
+"request.px" = { type = "decimal string", note = "요청의 가격" }
+"request.qty" = { type = "decimal string", note = "요청의 수량(0 이상)" }
+"request.reduce_only" = { type = "bool", note = "요청의 거래소 감소 전용 표시" }
+"request.side" = { type = "enum buy/sell", note = "요청의 방향" }
+"request.strategy" = { type = "string", note = "요청의 전략" }
+"request.tif" = { type = "enum gtc/ioc/alo", note = "요청의 유효 조건" }
+
+# 상태(주문): 확인됨. 결과 불명이 풀린다. venue_oid가 null이 아니면 그 주문의 거래소 주문 번호(null이면 아는 번호를 남긴다)
+[order_acked]
+"order_id" = { type = "u64", note = "주문 번호(코어가 1부터 매김)" }
+"session" = { type = "u64", note = "증거를 모은 링크 세션, 옛 증거면 0" }
+"venue_oid" = { type = "string 또는 null", note = "거래소 주문 번호" }
+"via" = { type = "enum EvidenceSource", note = "증거의 출처: send_result/stream/query/fill" }
+
+# 상태(주문): 그 주문의 거래소 주문 번호
+[venue_oid_learned]
+"order_id" = { type = "u64", note = "주문 번호(코어가 1부터 매김)" }
+"venue_oid" = { type = "string", note = "새로 알게 된 거래소 주문 번호" }
+
+# 상태(주문): 결과 불명
+[order_in_doubt]
+"detail" = { type = "string", note = "설명 문장" }
+"order_id" = { type = "u64", note = "주문 번호(코어가 1부터 매김)" }
+"reason" = { type = "enum DoubtReason", note = "transport/restart/no_result" }
+
+[status_noted]
+"order_id" = { type = "u64", note = "주문 번호(코어가 1부터 매김)" }
+"reported_cum" = { type = "decimal string", note = "거래소가 말한 누적 체결 수량의 최댓값" }
+"session" = { type = "u64", note = "링크 세션 번호" }
+"venue_ts" = { type = "u64 µs", note = "거래소 시각" }
+
+[order_recheck]
+"order_id" = { type = "u64", note = "주문 번호(코어가 1부터 매김)" }
+
+# 상태(주문): 그 주문의 누적 체결 += qty(닫힌 주문일 수도 있다)
+# 상태(키): 추가: key → qty, venue_ts, 방향과 종목은 주문 정보의 request.side, request.instrument
+# 상태(포지션): 그 종목 += 부호 있는 qty(매수 +, 매도 −)
+[fill_booked]
+"fee" = { type = "decimal string", note = "수수료, 양수는 비용" }
+"is_maker" = { type = "bool", note = "거래소의 maker 표시(Bybit `isMaker`). 게이트웨이가 모르면 쓰지 않음" }
+"key" = { type = "string", note = "체결 키(게이트웨이가 정함, C-GW G-8)" }
+"order_id" = { type = "u64", note = "주문 번호(코어가 1부터 매김)" }
+"px" = { type = "decimal string", note = "가격" }
+"qty" = { type = "decimal string", note = "수량(0 이상)" }
+"recv_ns" = { type = "i64 ns", note = "게이트웨이가 체결 통보를 받은 시각. 모르면 쓰지 않음" }
+"venue_ts" = { type = "u64 µs", note = "거래소 시각" }
+
+[fill_parked]
+"fill.fee" = { type = "decimal string", note = "체결 통보의 수수료, 양수는 비용" }
+"fill.instrument" = { type = "string", note = "체결 통보의 종목" }
+"fill.is_maker" = { type = "bool", note = "체결 통보의 maker 표시. 모르면 쓰지 않음" }
+"fill.key" = { type = "string", note = "체결 통보의 체결 키(게이트웨이가 정함, C-GW G-8)" }
+"fill.order_id" = { type = "u64 또는 null", note = "게이트웨이가 클라이언트 ID에서 복원한 주문 번호(없으면 null)" }
+"fill.px" = { type = "decimal string", note = "체결 통보의 가격" }
+"fill.qty" = { type = "decimal string", note = "체결 통보의 수량(0 이상)" }
+"fill.recv_ns" = { type = "i64 ns", note = "체결 통보를 받은 시각. 모르면 쓰지 않음" }
+"fill.side" = { type = "enum buy/sell", note = "체결 통보의 방향" }
+"fill.venue_oid" = { type = "string 또는 null", note = "체결 통보의 거래소 주문 번호" }
+"fill.venue_ts" = { type = "u64 µs", note = "체결 통보의 거래소 시각" }
+
+[fill_unparked]
+"key" = { type = "string", note = "체결 키(게이트웨이가 정함, C-GW G-8)" }
+
+# 상태(키): 추가: fill.key → fill.qty, fill.side, fill.instrument, fill.venue_ts
+# 상태(포지션): fill.instrument += 부호 있는 fill.qty
+[external_fill_booked]
+"fill.fee" = { type = "decimal string", note = "체결 통보의 수수료, 양수는 비용" }
+"fill.instrument" = { type = "string", note = "체결 통보의 종목" }
+"fill.is_maker" = { type = "bool", note = "체결 통보의 maker 표시. 모르면 쓰지 않음" }
+"fill.key" = { type = "string", note = "체결 통보의 체결 키(게이트웨이가 정함, C-GW G-8)" }
+"fill.order_id" = { type = "u64 또는 null", note = "게이트웨이가 클라이언트 ID에서 복원한 주문 번호(없으면 null)" }
+"fill.px" = { type = "decimal string", note = "체결 통보의 가격" }
+"fill.qty" = { type = "decimal string", note = "체결 통보의 수량(0 이상)" }
+"fill.recv_ns" = { type = "i64 ns", note = "체결 통보를 받은 시각. 모르면 쓰지 않음" }
+"fill.side" = { type = "enum buy/sell", note = "체결 통보의 방향" }
+"fill.venue_oid" = { type = "string 또는 null", note = "체결 통보의 거래소 주문 번호" }
+"fill.venue_ts" = { type = "u64 µs", note = "체결 통보의 거래소 시각" }
+
+# 상태(주문): 거래소 종결 표시. 결과 불명이 풀린다. 열린 주문에 남는다(order_closed까지, C-TERM)
+[venue_terminal]
+"final_cum" = { type = "decimal string 또는 null", note = "최종 누적 체결 수량" }
+"kind" = { type = "enum VenueFinal", note = "filled/canceled/rejected" }
+"order_id" = { type = "u64", note = "주문 번호(코어가 1부터 매김)" }
+"reason" = { type = "string", note = "사유 문장" }
+"venue_ts" = { type = "u64 µs", note = "거래소 시각" }
+
+[missing_fills_flagged]
+"order_id" = { type = "u64", note = "주문 번호(코어가 1부터 매김)" }
+
+# 상태(주문): 열린 주문에서 제거. 주문 정보는 남긴다. 거래소 종결 표시는 바꾸지 않는다
+[order_closed]
+"order_id" = { type = "u64", note = "주문 번호(코어가 1부터 매김)" }
+"reason" = { type = "enum CloseReason", note = "종결 사유: filled, canceled{venue_reason}, rejected_by_venue{reason}, not_sent{reason}, not_placed{evidence}, manual{note}" }
+
+[cancel_requested]
+"by" = { type = "enum Actor", note = "요청자: strategy(이름)/operator/rule(규칙)" }
+"order_id" = { type = "u64", note = "주문 번호(코어가 1부터 매김)" }
+
+[cancel_sent]
+"attempt" = { type = "u32", note = "취소 시도 번호(1부터)" }
+"order_id" = { type = "u64", note = "주문 번호(코어가 1부터 매김)" }
+
+[cancel_outcome_noted]
+"attempt" = { type = "u32", note = "취소 시도 번호(1부터)" }
+"order_id" = { type = "u64", note = "주문 번호(코어가 1부터 매김)" }
+"outcome" = { type = "enum CancelOutcome", note = "confirmed, rejected{reason}, unknown{reason}, not_sent{reason}, lost_on_restart" }
+
+[fills_synced]
+"session" = { type = "u64", note = "링크 세션 번호" }
+"up_to" = { type = "u64 µs", note = "이 거래소 시각까지의 체결은 모두 전달됨" }
+
+[open_orders_swept]
+"session" = { type = "u64", note = "링크 세션 번호" }
+
+[positions_verified]
+"session" = { type = "u64", note = "링크 세션 번호" }
+
+[mismatch_raised]
+"detail" = { type = "string", note = "설명 문장" }
+"id" = { type = "u32", note = "불일치 번호" }
+"kind" = { type = "enum MismatchKind", note = "불일치 종류(C-MISMATCH 표)" }
+"subject" = { type = "string", note = "대상: order:N, instrument:X 등. 같은 종류·대상은 확인 전 한 건" }
+
+[mismatch_acked]
+"id" = { type = "u32", note = "불일치 번호" }
+"note" = { type = "string", note = "운영자가 적은 사유" }
+
+[operator_halted]
+"note" = { type = "string", note = "운영자가 적은 사유" }
+"scope" = { type = "enum Scope", note = "account 또는 strategy(이름)" }
+
+[operator_resumed]
+"note" = { type = "string", note = "운영자가 적은 사유" }
+"scope" = { type = "enum Scope", note = "account 또는 strategy(이름)" }
+
+[storage_low_changed]
+"free_bytes" = { type = "u64", note = "측정한 남은 바이트" }
+"low" = { type = "bool", note = "저장 공간 부족 상태" }
+
+[ref_price_updated]
+"instrument" = { type = "string", note = "종목" }
+"px" = { type = "decimal string", note = "가격" }
+"venue_ts" = { type = "u64 µs", note = "거래소 시각" }
+
+# 상태(포지션): instrument += delta(부호 있음)
+[position_adjusted]
+"delta" = { type = "decimal string, 부호 있음", note = "포지션 증감" }
+"instrument" = { type = "string", note = "종목" }
+"ledger" = { type = "enum Ledger", note = "unattributed 또는 strategy(이름)" }
+"note" = { type = "string", note = "사유: 운영자가 적은 것, 또는 코어가 거래소 포지션으로 맞춘 근거" }
+"reason" = { type = "enum AdjustReason", note = "operator(기본, 쓰지 않음) 또는 snapshot_after_venue_change" }
+
+# 상태(주문): order_ids의 주문 정보를 지운다(모두 닫힌 주문이다. 열린 주문이나 모르는 주문이면 저널이 이 표와 다르다). 열린 주문은 바뀌지 않는다
+# 상태(키): 바닥을 올린 뒤, 세 가지 키 중 거래소 시각 < 체결 바닥인 것을 잊는다(바닥과 같은 시각은 남긴다)
+# 상태(그 밖): 체결 바닥 = max(옛 값, fill_floor)
+[purged]
+"cutoff" = { type = "u64 µs", note = "이보다 오래된 확인된 불일치도 지움" }
+"fill_floor" = { type = "u64 µs", note = "새 체결 바닥 시각. 이보다 이른 체결 키는 잊음" }
+"order_ids" = { type = "u64 list", note = "메모리에서 지운 닫힌 주문" }
+
+[margin_reported]
+"report.account_mm.maintenance" = { type = "decimal string", note = "교차 증거금 계좌의 유지증거금(USD, Bybit `totalMaintenanceMargin`). 게이트웨이가 주지 않으면(Hyperliquid) `account_mm` 전체를 쓰지 않음" }
+"report.account_mm.margin_balance" = { type = "decimal string", note = "교차 증거금 계좌의 증거금 잔고(USD, Bybit `totalMarginBalance`). 위와 같이 쓰지 않을 수 있음" }
+"report.account_value" = { type = "decimal string", note = "증거금 보고의 계좌 가치" }
+"report.positions[].instrument" = { type = "string", note = "보고된 포지션의 종목" }
+"report.positions[].leverage_type" = { type = "enum isolated/cross", note = "보고된 포지션의 증거금 방식" }
+"report.positions[].leverage_value" = { type = "u32", note = "보고된 포지션의 레버리지" }
+"report.positions[].margin_used" = { type = "decimal string", note = "보고된 포지션의 사용 증거금" }
+"report.positions[].max_leverage" = { type = "u32", note = "보고된 포지션의 거래소 최대 레버리지" }
+"report.positions[].position_value" = { type = "decimal string", note = "보고된 포지션의 포지션 가치" }
+"report.positions[].szi" = { type = "decimal string, 부호 있음", note = "보고된 포지션의 포지션 수량(키 이름은 처음 쓰인 그대로)" }
+"report.queried_at" = { type = "u64 µs", note = "증거금 조회를 보내기 직전의 노드 시각" }
+"report.seq" = { type = "u64", note = "증거금 보고의 증거금 조회 번호(세션 안에서 증가)" }
+"report.session" = { type = "u64", note = "증거금 보고의 링크 세션 번호" }
+
+[margin_report_rejected]
+"queried_at" = { type = "u64 µs", note = "조회를 보내기 직전의 노드 시각" }
+"reason" = { type = "string", note = "사유 문장" }
+"seq" = { type = "u64", note = "증거금 조회 번호(세션 안에서 증가)" }
+"session" = { type = "u64", note = "링크 세션 번호" }
+
+# 상태(그 밖): 일 기준값 = {day, value}
+[day_base_set]
+"day" = { type = "u64", note = "UTC 일 번호" }
+"set_by" = { type = "enum BaseSetBy", note = "report/operator" }
+"value" = { type = "decimal string", note = "일 기준 계좌 가치" }
+
+[reducing_entered]
+"detail" = { type = "string", note = "설명 문장" }
+"rule" = { type = "enum RuleId", note = "daily_loss/mm_buffer/account_mm/margin_stale" }
+
+[venue_setting_noted]
+"instrument" = { type = "string", note = "종목" }
+"isolated" = { type = "bool", note = "격리 마진인가" }
+"leverage" = { type = "u32", note = "레버리지" }
+"session" = { type = "u64", note = "링크 세션 번호" }
+
+[account_mode_noted]
+"mode" = { type = "string", note = "거래소가 부르는 계좌 모드 이름" }
+"session" = { type = "u64", note = "링크 세션 번호" }
+
+[reducing_cleared]
+"new_base" = { type = "decimal string", note = "새 일 기준" }
+"note" = { type = "string", note = "운영자가 적은 사유" }
+"old_base" = { type = "decimal string 또는 null", note = "판정에 쓴 옛 일 기준" }
+
+# 상태(키): 펀딩 키 추가: funding.key → funding.instrument, funding.venue_ts(현금만. 수량을 바꾸지 않는다)
+[funding_booked]
+"funding.amount" = { type = "decimal string, 부호 있음", note = "펀딩의 금액, 양수는 계좌가 냄" }
+"funding.instrument" = { type = "string", note = "펀딩의 종목" }
+"funding.key" = { type = "string", note = "펀딩의 체결 키(게이트웨이가 정함, C-GW G-8)" }
+"funding.rate" = { type = "string", note = "거래소가 쓴 펀딩 비율(감사용)" }
+"funding.venue_ts" = { type = "u64 µs", note = "펀딩의 거래소 시각" }
+
+# 상태(키): 거래소 변경 키 추가: change.key → change.instrument, change.qty, change.kind, change.venue_ts(체결이 아니다. 감시자 W4는 거래소의 위치 변경 행과 비교한다)
+# 상태(포지션): change.instrument += change.qty(이미 부호 있음)
+[venue_position_changed]
+"change.instrument" = { type = "string", note = "거래소 변경의 종목" }
+"change.key" = { type = "string", note = "거래소 변경의 체결 키(게이트웨이가 정함, C-GW G-8)" }
+"change.kind" = { type = "enum VenueChangeKind", note = "변경 종류: adl/takeover/delivery/settle" }
+"change.px" = { type = "decimal string", note = "거래소 변경의 가격" }
+"change.qty" = { type = "decimal string, 부호 있음", note = "거래소가 옮긴 수량, 양수는 롱에 더함" }
+"change.venue_ts" = { type = "u64 µs", note = "거래소 변경의 거래소 시각" }
+
+[unclassified_execution_noted]
+"detail" = { type = "string", note = "설명 문장" }
+"exec_type" = { type = "string", note = "거래소의 실행 종류 이름" }
+"instrument" = { type = "string", note = "종목" }
+"key" = { type = "string", note = "체결 키(게이트웨이가 정함, C-GW G-8)" }
+"venue_ts" = { type = "u64 µs", note = "거래소 시각" }
+
+[venue_change_settled]
+"instrument" = { type = "string", note = "종목" }
+
+[absence_noted]
+"order_id" = { type = "u64", note = "주문 번호(코어가 1부터 매김)" }
+"queried_at" = { type = "u64 µs", note = "조회를 보내기 직전의 노드 시각" }
+
+# 상태(그 밖): hold가 kill이면 킬 보류를, watcher_mismatch면 워처 불일치 보류를 건다(hold_set) 또는 푼다(hold_cleared). hold_cleared의 venue_change는 이 둘을 바꾸지 않는다(그 보류는 거래소 변경 이벤트에서 생긴다)
+[hold_set]
+"hold" = { type = "enum kill/watcher_mismatch", note = "걸린 보류(C-HOLD). `venue_change`는 이 이벤트로 걸지 않는다" }
+"source" = { type = "enum stream/watcher/marker/W1..W4", note = "건 쪽: 킬은 개인 스트림·워처·킬 마커, 워처 불일치는 워처의 검사 이름" }
+"note" = { type = "string", note = "이유 문장(워처의 detail, 마커 내용 등)" }
+
+# 상태(그 밖): hold가 kill이면 킬 보류를, watcher_mismatch면 워처 불일치 보류를 건다(hold_set) 또는 푼다(hold_cleared). hold_cleared의 venue_change는 이 둘을 바꾸지 않는다(그 보류는 거래소 변경 이벤트에서 생긴다)
+[hold_cleared]
+"hold" = { type = "enum kill/watcher_mismatch/venue_change", note = "운영자가 푼 보류(C-HOLD, `clear_hold`)" }
+"note" = { type = "string", note = "운영자의 메모" }
+
+[kill_loop_ended]
+"outcome" = { type = "enum confirmed/unsupported", note = "킬 루프의 끝: 미체결 0건 확인, 또는 일괄 취소가 없는 게이트웨이(C-HOLD, C-KILL)" }
+"rounds" = { type = "u32", note = "일괄 취소 회차 수" }
+"cancel_all_calls" = { type = "u32", note = "보낸 일괄 취소 요청 수" }
+"detail" = { type = "string", note = "설명 문장" }
+
+[kill_rearmed]
+"source" = { type = "enum stream/watcher", note = "킬 루프의 0건 확인(`confirmed`) 뒤의 새 킬 계기(C-KILL, `unsupported` 뒤는 아님). 킬 래치의 확인을 지우고 새 킬 루프를 부른다. 래치의 첫 메모는 그대로다" }
+"note" = { type = "string", note = "새 계기의 메모" }
+
+[strategy_link_lost]
+"strategy" = { type = "string", note = "노드가 연결을 잃은 전략(C-LIVE). 그 전략의 일반 주문을 보류하고, 같은 기록의 `cancel_requested`(`by` = `{\"rule\": \"strategy_link\"}`)가 그 전략의 걸린 일반 주문 취소를 요청한다" }
+"why" = { type = "string", note = "노드가 본 이유: `last trading connection closed` 또는 `no request for {ms} ms`" }
+
+[strategy_link_restored]
+"strategy" = { type = "string", note = "다시 `hello`한 전략(C-LIVE). 그 전략의 보류가 풀린다" }
+
+[watcher_heartbeat]
+"watcher" = { type = "string", note = "하트비트를 보낸 워처의 이름(C-LIVE 2부, 1~64자)" }
+"checks.W1" = { type = "u64 또는 null", note = "워처 검사 W1(미체결 주문 대조)의 마지막 성공 시각(µs, 호스트 시계), null = 아직 성공 없음. 늘 있다. 게이트는 이 하트비트 기록의 시각에서 이 값까지가 `check_max_age_us`보다 길면 `unmonitored`로 본다" }
+"checks.W2" = { type = "u64 또는 null", note = "W2(포지션 대조)의 마지막 성공 시각, W1과 같은 규칙. 늘 있다" }
+"checks.W3" = { type = "u64 또는 null", note = "W3의 마지막 성공 시각(있을 때만). 기록하고 보여 줄 뿐 게이트는 보지 않는다" }
+"checks.W4" = { type = "u64 또는 null", note = "W4의 마지막 성공 시각(있을 때만). 기록하고 보여 줄 뿐 게이트는 보지 않는다" }
+"checks.W5" = { type = "u64 또는 null", note = "W5의 마지막 성공 시각(있을 때만). 기록하고 보여 줄 뿐 게이트는 보지 않는다" }
+"checks.W6" = { type = "u64 또는 null", note = "W6의 마지막 성공 시각(있을 때만). 기록하고 보여 줄 뿐 게이트는 보지 않는다" }
+"checks.W7" = { type = "u64 또는 null", note = "W7의 마지막 성공 시각(있을 때만). 기록하고 보여 줄 뿐 게이트는 보지 않는다" }
+"checks.W8" = { type = "u64 또는 null", note = "W8의 마지막 성공 시각(있을 때만). 기록하고 보여 줄 뿐 게이트는 보지 않는다" }
+"checks.W9" = { type = "u64 또는 null", note = "W9의 마지막 성공 시각(있을 때만). 기록하고 보여 줄 뿐 게이트는 보지 않는다" }
+
+[monitor_changed]
+"monitored" = { type = "bool", note = "모니터링 게이트의 판정이 바뀌었다(C-LIVE 2부). false: 일반 주문 보류(`unmonitored`), `unmonitored_cancel_us` 뒤 같은 규칙의 `cancel_requested`(`by` = `{\"rule\": \"unmonitored\"}`)가 걸린 일반 주문 취소를 요청한다. true: 보류가 풀린다" }
+"reason" = { type = "string", note = "판정의 이유(`no heartbeat for more than {ms} ms`, `W2 last succeeded more than {ms} ms before the heartbeat`, `W1 and W2 fresh (watcher)` 등)" }

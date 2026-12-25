@@ -88,7 +88,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: tools/ci/rustfmt_added.sh "${{ github.event.pull_request.base.sha }}"
 
-  # The metric rules against their test files (observability.md §11), with
+  # The metric rules against their test files (docs/runbook.md 12.5), with
   # the tool of the installed stack's version. A parallel job: no Rust.
   rules:
     runs-on: ubuntu-24.04
@@ -111,7 +111,7 @@ jobs:
       - name: Rule syntax and unit tests
         run: tools/ci/rule_tests.sh "$RUNNER_TEMP"
 
-  # The OMS and watcher joint tests (docs/verification/joint.md, ADR-039):
+  # The OMS and watcher joint tests (docs/verification.md 1.5, ADR-039):
   # both real binaries against one fake Bybit, five runs in a row. A
   # parallel job, so the check job's 30 minutes stay as they are.
   joint:

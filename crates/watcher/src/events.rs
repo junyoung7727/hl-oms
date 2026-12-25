@@ -1,5 +1,5 @@
-//! The event names the watcher knows: every row of the C-TAIL field table
-//! (`docs/contracts/tail.md`, "이벤트 필드 표"). An event outside this list
+//! The event names the watcher knows: every table of C-TAIL
+//! (`contracts/journal/events.toml`). An event outside this list
 //! stops the reader (C-TAIL "기록 형식": unknown names are not skipped).
 
 /// In the order of the field table.
@@ -59,4 +59,42 @@ pub const KNOWN: &[&str] = &[
 
 pub fn is_known(name: &str) -> bool {
     KNOWN.contains(&name)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    /// The event names of the contract, read at test time (a file read, so
+    /// the watcher holds no copy of OMS text).
+    fn table_names() -> BTreeSet<String> {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../contracts/journal/events.toml");
+        let text = std::fs::read_to_string(&path)
+            .unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
+        let events: toml::Table = text.parse().expect("events.toml parses");
+        events.keys().cloned().collect()
+    }
+
+    #[test]
+    fn the_known_events_are_the_rows_of_the_tail_table() {
+        let table = table_names();
+        let known: BTreeSet<String> = KNOWN.iter().map(|s| s.to_string()).collect();
+        assert!(
+            table.len() > 40,
+            "the table was not found or not read: {table:?}"
+        );
+        let untaught: Vec<_> = table.difference(&known).collect();
+        let stale: Vec<_> = known.difference(&table).collect();
+        assert!(
+            untaught.is_empty(),
+            "events of the tail table the watcher does not know: {untaught:?}"
+        );
+        assert!(
+            stale.is_empty(),
+            "known events that are not in the tail table: {stale:?}"
+        );
+        assert_eq!(known.len(), KNOWN.len(), "a name is listed twice");
+    }
 }

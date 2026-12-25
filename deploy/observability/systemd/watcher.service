@@ -1,4 +1,4 @@
-# Not installed or enabled by this repository: docs/operations/observability.md §13.
+# Not installed or enabled by this repository: docs/runbook.md 2.
 # Enabled at boot (ADR-036): after a reboot with the journal mounted it finds
 # the OMS down and kills (marker, stop, cancel-all with its own key).
 [Unit]
