@@ -4,7 +4,7 @@
     {
       "name": "hl-oms",
       "type": "file",
-      "disableDeletion": true,
+      "disableDeletion": false,
       "allowUiUpdates": false,
       "options": {
         "path": "/etc/hl-oms-obs/grafana/dashboards"

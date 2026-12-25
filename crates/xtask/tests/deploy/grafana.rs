@@ -103,8 +103,10 @@ const SOURCE_KEYS: &[&str] = &[
 const API_VERSION: u64 = 1;
 const SOURCES_TOP: &[&str] = &["apiVersion", "datasources"];
 const PROVIDERS_TOP: &[&str] = &["apiVersion", "providers"];
-/// G5: the one dashboard provider: files, not deleted from the UI, not
-/// saved from the UI (the repository is the only source).
+/// G5: the one dashboard provider: files, not saved from the UI (the
+/// repository is the only source). disableDeletion is false: with true,
+/// Grafana 13.3 keeps a dashboard whose file is gone. Deleting a provisioned
+/// dashboard from the UI is refused either way.
 const PROVIDER_KEYS: &[&str] = &[
     "name",
     "type",
@@ -435,7 +437,7 @@ fn g5_provider(p: &Parsed, ini: &Ini, out: &mut Vec<Finding>) {
                     .and_then(|o| o.get("path"))
                     .and_then(Value::as_str);
                 pr.get("type").and_then(Value::as_str) == Some("file")
-                    && pr.get("disableDeletion").and_then(Value::as_bool) == Some(true)
+                    && pr.get("disableDeletion").and_then(Value::as_bool) == Some(false)
                     && pr.get("allowUiUpdates").and_then(Value::as_bool) == Some(false)
                     && keys_within(pr, PROVIDER_KEYS)
                     && path.is_some()
@@ -450,7 +452,7 @@ fn g5_provider(p: &Parsed, ini: &Ini, out: &mut Vec<Finding>) {
             PROVIDERS,
             "G5",
             format!(
-                "one file provider: disableDeletion true, allowUiUpdates false, options.path = the directory every dashboard installs to (found {dirs:?})"
+                "one file provider: disableDeletion false, allowUiUpdates false, options.path = the directory every dashboard installs to (found {dirs:?})"
             ),
         );
     }
@@ -1240,7 +1242,7 @@ fn the_dashboard_provider_reads_the_installed_dashboards() {
                 .unwrap()
                 .remove("allowUiUpdates");
         }),
-        Box::new(|v| v["providers"][0]["disableDeletion"] = json!(false)),
+        Box::new(|v| v["providers"][0]["disableDeletion"] = json!(true)),
         Box::new(|v| v["providers"][0]["type"] = json!("git")),
         Box::new(|v| v["providers"][0]["options"]["foldersFromFilesStructure"] = json!(true)),
         Box::new(move |v| {
