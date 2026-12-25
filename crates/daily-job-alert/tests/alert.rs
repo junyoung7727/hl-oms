@@ -22,6 +22,8 @@ fn now() -> SystemTime {
 const NOW: &str = "2026-12-03T01:10:05.250Z";
 /// `NOW` + 26 h.
 const NOW_PLUS_26H: &str = "2026-12-04T03:10:05.250Z";
+/// `NOW` + 74 h.
+const NOW_PLUS_74H: &str = "2026-12-06T03:10:05.250Z";
 
 const FAILED: &str = "Result=exit-code\nExecMainStatus=3\n";
 
@@ -179,6 +181,36 @@ fn a_failed_export_posts_without_a_venue_label() {
 }
 
 #[test]
+fn a_failed_macro_run_fires_past_the_days_it_does_not_run() {
+    // Tuesday to Saturday: the alert of a Saturday must last until Tuesday.
+    let (am, vm) = (ok_fake(), ok_fake());
+    let show = Some("Result=exit-code\nExecMainStatus=4\n");
+    let (r, _) = handle_both(&am, &vm, "fire", "macro.service", show);
+    assert_eq!(r, Ok(()));
+    let a = alert(&am.requests());
+    assert_eq!(
+        a["labels"],
+        json!({
+            "alertname": "DailyJobFailed",
+            "severity": "P2",
+            "unit": "macro.service",
+        })
+    );
+    assert_eq!(a["endsAt"], NOW_PLUS_74H);
+    let s = summary(&a);
+    assert!(s.contains("거시지표 수집 실패"), "{s}");
+    assert!(s.contains("종료 코드 4"), "{s}");
+    assert!(s.contains("journalctl -u macro.service"), "{s}");
+    let pushed = String::from_utf8(vm.requests()[0].body.clone()).unwrap();
+    assert!(pushed.contains("daily_job_last_ok{job=\"macro\"} 0 "), "{pushed}");
+
+    let fake = ok_fake();
+    let (r, _) = handle(&fake, "resolve", "macro.service", None);
+    assert_eq!(r, Ok(()));
+    assert_eq!(alert(&fake.requests())["endsAt"], NOW);
+}
+
+#[test]
 fn a_kill_or_timeout_is_named_by_its_result() {
     let fake = ok_fake();
     let (r, _) = handle(
@@ -277,6 +309,9 @@ fn a_bad_unit_name_posts_nothing_and_is_refused() {
         "watcher.service",
         "oms-export",
         "oms-export@bybit.service",
+        "macro",
+        "macro.timer",
+        "macro@bybit.service",
         "md-archiver@.service",
         "md-archiver@bybit",
         "md-archiver@bybit.timer",

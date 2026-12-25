@@ -7,10 +7,11 @@
 //! memory peak and cap, CPU) to the loopback VictoriaMetrics for the D6
 //! dashboard.
 //!
-//! Only the four daily jobs are accepted: `md-lake-seal@<venue>.service`,
+//! Only five jobs are accepted: `md-lake-seal@<venue>.service`,
 //! `md-archiver@<venue>.service`, `crypto-lake-audit@<venue>.service` with a
-//! venue of `[a-z0-9_-]+`, and `oms-export.service`. Anything else is
-//! refused before the unit state is read or anything is posted.
+//! venue of `[a-z0-9_-]+`, `oms-export.service` and `macro.service` (its
+//! unit file is in another repository). Anything else is refused before
+//! the unit state is read or anything is posted.
 //!
 //! Time: `startsAt`, `endsAt`, the gauges' timestamp and
 //! `daily_job_last_end_ts` come from the wall clock given to [`run`]
@@ -35,8 +36,13 @@ pub const METRICS_PATH: &str = "/api/v1/import/prometheus";
 /// than one daily period, so a daily job that keeps failing stays firing
 /// (판단(모델 아님)).
 pub const FIRING_FOR: Duration = Duration::from_secs(26 * 3600);
-/// The one job without a venue.
+/// The same for `macro.service`, which runs from Tuesday to Saturday: longer
+/// than Saturday's start to the end of Tuesday's run (72 h and its 30 min
+/// limit).
+pub const MACRO_FIRING_FOR: Duration = Duration::from_secs(74 * 3600);
+/// The jobs without a venue.
 pub const EXPORT_UNIT: &str = "oms-export.service";
+pub const MACRO_UNIT: &str = "macro.service";
 
 const USAGE: &str = "usage: daily-job-alert --alertmanager 127.0.0.1:<port> --vm 127.0.0.1:<port> fire|resolve <unit>";
 
@@ -88,6 +94,7 @@ enum Kind {
     Archiver,
     Audit,
     Export,
+    Macro,
 }
 
 const VENUE_TEMPLATES: &[Kind] = &[Kind::Seal, Kind::Archiver, Kind::Audit];
@@ -100,6 +107,14 @@ impl Kind {
             Kind::Archiver => "md-archiver",
             Kind::Audit => "crypto-lake-audit",
             Kind::Export => "oms-export",
+            Kind::Macro => "macro",
+        }
+    }
+
+    fn firing_for(self) -> Duration {
+        match self {
+            Kind::Macro => MACRO_FIRING_FOR,
+            Kind::Seal | Kind::Archiver | Kind::Audit | Kind::Export => FIRING_FOR,
         }
     }
 }
@@ -112,14 +127,16 @@ struct Job<'a> {
 
 /// The job of a unit name, or why it is refused.
 fn job(unit: &str) -> Result<Job<'_>, String> {
-    if unit == EXPORT_UNIT {
-        return Ok(Job {
-            unit,
-            kind: Kind::Export,
-            venue: None,
-        });
+    for (name, kind) in [(EXPORT_UNIT, Kind::Export), (MACRO_UNIT, Kind::Macro)] {
+        if unit == name {
+            return Ok(Job {
+                unit,
+                kind,
+                venue: None,
+            });
+        }
     }
-    let refused = || format!("unit {unit:?} is not one of the four daily jobs");
+    let refused = || format!("unit {unit:?} is not one of the five daily jobs");
     let (template, venue) = unit
         .strip_suffix(".service")
         .and_then(|r| r.split_once('@'))
@@ -181,6 +198,7 @@ fn summary(job: &Job, mode: Mode, outcome: Option<&(String, u32)>) -> String {
         Kind::Archiver => "아카이버(L1 만들기)",
         Kind::Audit => "레이크 감사(verify와 qdp 감사기)",
         Kind::Export => "저널 내보내기",
+        Kind::Macro => "거시지표 수집",
     };
     let unit = job.unit;
     if mode == Mode::Resolve {
@@ -207,6 +225,9 @@ fn summary(job: &Job, mode: Mode, outcome: Option<&(String, u32)>) -> String {
         }
         Kind::Audit => " 종료 코드의 뜻은 docs/operations/observability.md §4.1.",
         Kind::Export => " 종료 코드의 뜻은 docs/operations/observability.md §13.7.",
+        Kind::Macro => {
+            " 종료 코드: 1 예상하지 못한 오류, 2 설정 오류, 3 다른 실행이 도는 중, 4 지표나 로그 전송 실패."
+        }
     };
     format!("{what} 실패: {unit}, {how}. 다음: journalctl -u {unit}로 원인을 본다.{more}")
 }
@@ -247,7 +268,7 @@ fn body(
     outcome: Option<&(String, u32)>,
 ) -> Result<String, String> {
     let ends = match mode {
-        Mode::Fire => now.checked_add(FIRING_FOR),
+        Mode::Fire => now.checked_add(job.kind.firing_for()),
         Mode::Resolve => Some(now),
     };
     let (Some(starts), Some(ends)) = (rfc3339_ms(now), ends.and_then(rfc3339_ms)) else {
