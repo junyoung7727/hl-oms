@@ -127,7 +127,8 @@ const METRICS_UID: &str = "vm";
 const SYSTEM_UID: &str = "d3-system";
 const FAILED_JOBS_TITLE: &str = "매일 도는 작업이 실패했을 때";
 const FAILED_JOBS_ALERT: &str = "[MON P2] DailyJobFailed";
-const FAILED_JOBS_COMMAND: &str = "systemctl list-units --failed 'md-*' 'crypto-lake-audit*' 'oms-export*'";
+const FAILED_JOBS_COMMAND: &str =
+    "systemctl list-units --failed 'md-*' 'crypto-lake-audit*' 'oms-export*' 'macro.service'";
 /// G8: the dashboards of design §8.4 (uid, title: the one question each
 /// answers).
 const BOARDS: &[(&str, &str)] = &[
@@ -1673,7 +1674,7 @@ fn the_system_dashboard_has_the_failed_jobs_text_panel() {
 fn the_daily_check_names_the_export() {
     // An export exit 1 (a lake write or schema error while the OMS is up)
     // has no metric and no alert: the daily command is its only signal.
-    assert!(FAILED_JOBS_COMMAND.ends_with(" 'oms-export*'"));
+    assert!(FAILED_JOBS_COMMAND.contains(" 'oms-export*'"));
     plant_json(
         D3,
         |v| {
@@ -2218,6 +2219,28 @@ fn the_market_data_dashboard_exists() {
 const D6: &str = "deploy/observability/grafana/dashboards/d6-pipeline.json";
 const NOT_AUDITED: &str = "아직 검증 안 된 파일 수";
 const JOBS_TABLE: &str = "일일 작업마다 마지막 결과";
+
+#[test]
+fn the_pipeline_dashboard_leaves_the_macro_job_to_its_own_board() {
+    // D6 answers for the four jobs of the coin lake; `macro` is on D8.
+    let mut t = Tree::real();
+    let mut selectors = Vec::new();
+    edit(&mut t, D6, |v| {
+        let text = v.to_string();
+        for (at, _) in text.match_indices("daily_job_") {
+            let name_end = text[at..]
+                .find(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+                .unwrap();
+            if let Some(labels) = text[at + name_end..].strip_prefix('{') {
+                selectors.push(labels[..labels.find('}').unwrap()].replace('\\', ""));
+            }
+        }
+    });
+    assert!(!selectors.is_empty());
+    for labels in selectors {
+        assert!(labels.contains("job!=\"macro\""), "{labels}");
+    }
+}
 
 #[test]
 fn the_pipeline_dashboard_exists_and_follows_the_not_audited_alert() {

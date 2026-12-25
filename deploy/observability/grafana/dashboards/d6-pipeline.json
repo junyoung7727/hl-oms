@@ -467,7 +467,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "max by (job, venue) (last_over_time(daily_job_last_ok{venue=~\"$venue|\"}[30d]))",
+          "expr": "max by (job, venue) (last_over_time(daily_job_last_ok{job!=\"macro\",venue=~\"$venue|\"}[30d]))",
           "instant": true,
           "range": false,
           "format": "table"
@@ -478,7 +478,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "time() - max by (job, venue) (last_over_time(daily_job_last_success_ts{venue=~\"$venue|\"}[30d]))",
+          "expr": "time() - max by (job, venue) (last_over_time(daily_job_last_success_ts{job!=\"macro\",venue=~\"$venue|\"}[30d]))",
           "instant": true,
           "range": false,
           "format": "table"
@@ -489,7 +489,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "max by (job, venue) (last_over_time(daily_job_duration_seconds{venue=~\"$venue|\"}[30d]))",
+          "expr": "max by (job, venue) (last_over_time(daily_job_duration_seconds{job!=\"macro\",venue=~\"$venue|\"}[30d]))",
           "instant": true,
           "range": false,
           "format": "table"
@@ -500,7 +500,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "max by (job, venue) (last_over_time(daily_job_memory_peak_bytes{venue=~\"$venue|\"}[30d]))",
+          "expr": "max by (job, venue) (last_over_time(daily_job_memory_peak_bytes{job!=\"macro\",venue=~\"$venue|\"}[30d]))",
           "instant": true,
           "range": false,
           "format": "table"
@@ -511,7 +511,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "max by (job, venue) (last_over_time(daily_job_memory_max_bytes{venue=~\"$venue|\"}[30d]))",
+          "expr": "max by (job, venue) (last_over_time(daily_job_memory_max_bytes{job!=\"macro\",venue=~\"$venue|\"}[30d]))",
           "instant": true,
           "range": false,
           "format": "table"
@@ -522,7 +522,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "max by (job, venue) (last_over_time(daily_job_memory_peak_bytes{venue=~\"$venue|\"}[30d]) / last_over_time(daily_job_memory_max_bytes{venue=~\"$venue|\"}[30d]))",
+          "expr": "max by (job, venue) (last_over_time(daily_job_memory_peak_bytes{job!=\"macro\",venue=~\"$venue|\"}[30d]) / last_over_time(daily_job_memory_max_bytes{job!=\"macro\",venue=~\"$venue|\"}[30d]))",
           "instant": true,
           "range": false,
           "format": "table"
@@ -533,7 +533,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "max by (job, venue) (last_over_time(daily_job_cpu_seconds{venue=~\"$venue|\"}[30d]))",
+          "expr": "max by (job, venue) (last_over_time(daily_job_cpu_seconds{job!=\"macro\",venue=~\"$venue|\"}[30d]))",
           "instant": true,
           "range": false,
           "format": "table"
@@ -789,7 +789,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "max by (job, venue) (last_over_time(daily_job_memory_peak_bytes{venue=~\"$venue|\"}[26h]) / last_over_time(daily_job_memory_max_bytes{venue=~\"$venue|\"}[26h]))",
+          "expr": "max by (job, venue) (last_over_time(daily_job_memory_peak_bytes{job!=\"macro\",venue=~\"$venue|\"}[26h]) / last_over_time(daily_job_memory_max_bytes{job!=\"macro\",venue=~\"$venue|\"}[26h]))",
           "legendFormat": "{{job}} {{venue}}"
         }
       ],
@@ -880,7 +880,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "max by (job, venue) (last_over_time(daily_job_duration_seconds{venue=~\"$venue|\"}[26h]))",
+          "expr": "max by (job, venue) (last_over_time(daily_job_duration_seconds{job!=\"macro\",venue=~\"$venue|\"}[26h]))",
           "legendFormat": "{{job}} {{venue}}"
         }
       ],
