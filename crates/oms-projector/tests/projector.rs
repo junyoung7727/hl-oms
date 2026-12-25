@@ -1165,6 +1165,27 @@ fn a_price_move_between_the_two_halves_of_a_transfer_changes_no_result() {
 }
 
 #[test]
+fn a_correction_left_alone_is_not_the_half_of_a_later_transfer() {
+    let (a, b) = (Ledger::Strategy(sid("a")), Ledger::Strategy(sid("b")));
+    let mut h = H::ready();
+    h.ref_price("X", "100");
+    adjust(&mut h, Ledger::Unattributed, "1");
+    adjust(&mut h, Ledger::Unattributed, "-1");
+    adjust(&mut h, a.clone(), "1");
+    h.ref_price("X", "200");
+    adjust(&mut h, a.clone(), "-1");
+    adjust(&mut h, b.clone(), "1");
+    // Found positions: 1 of b, then 11 minutes later -1 of a.
+    adjust(&mut h, b, "1");
+    h.advance(11 * 60 * 1_000_000);
+    h.ref_price("X", "300");
+    adjust(&mut h, a, "-1");
+    let s = projected("strategy-pnl-corrections", &h);
+    assert_eq!(strategy_pnl(&s, "a")[0], Some(100.0));
+    assert_eq!(strategy_pnl(&s, "b")[0], Some(200.0));
+}
+
+#[test]
 fn funding_booked_after_a_transfer_stays_with_the_holder_at_settlement() {
     let mut h = H::ready();
     trade(&mut h, "a", "a1", Side::Buy, "2", "100", "0");

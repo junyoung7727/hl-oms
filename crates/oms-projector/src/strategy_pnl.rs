@@ -12,13 +12,17 @@
 //!
 //! - Fills without an order of ours and position changes by the venue
 //!   belong to [`UNATTRIBUTED`].
-//! - An adjustment is a trade at the reference price of that moment. The
-//!   opposite adjustment of another book within 24 h is taken as the second
-//!   half of a transfer and gets the price of the first, so moving a
-//!   quantity from one book to another keeps the total.
+//! - An adjustment is a trade at the reference price of that moment. When
+//!   the adjustment just before it on the instrument, at most 10 minutes
+//!   earlier, is the opposite one of another book, the two are a transfer:
+//!   the second gets the price of the first and the total does not change.
+//!   The journal does not link the two, so a transfer in unequal parts is
+//!   not recognised.
 //! - Without a reference price the last trade gives the price. With neither,
 //!   an adjusted quantity counts from the first price seen.
 //! - Funding with no position left to share by belongs to [`UNATTRIBUTED`].
+//!   A position found and adjusted in after the settlement is one of these:
+//!   it was in no book at that time.
 //! - The venue settles the net position only: what a long and a short of
 //!   two strategies would have paid each other at a net of 0 is not seen.
 //!
@@ -30,6 +34,10 @@ use std::collections::BTreeMap;
 
 /// The label of what no strategy owns.
 pub const UNATTRIBUTED: &str = "unattributed";
+
+/// The longest time between the two halves of a transfer: 10 minutes, for
+/// an operator who types both commands.
+const TRANSFER_US: u64 = 600 * 1_000_000;
 
 /// Trades older than this before the newest one are no longer needed to
 /// find a position at a settlement time: 24 h, three settlements.
@@ -49,9 +57,9 @@ struct Instrument {
     books: BTreeMap<String, Book>,
     /// Recent trades and adjustments: time, strategy, signed quantity.
     trades: Vec<(u64, String, i128)>,
-    /// Adjustments whose opposite half has not come: time, strategy, signed
-    /// quantity, price.
-    halves: Vec<(u64, String, i128, f64)>,
+    /// The last adjustment, unless it completed a transfer: time, strategy,
+    /// signed quantity, price.
+    half: Option<(u64, String, i128, f64)>,
     /// The price of the last trade or the first reference price.
     last_px: Option<f64>,
 }
@@ -129,12 +137,10 @@ impl StrategyPnl {
         at: u64,
     ) {
         let i = self.at(instrument);
-        i.halves.retain(|h| h.0 + KEEP_US >= at);
         let first = i
-            .halves
-            .iter()
-            .position(|h| h.1 != strategy && h.2 == -qty)
-            .map(|n| i.halves.remove(n));
+            .half
+            .take()
+            .filter(|h| h.1 != strategy && h.2 == -qty && at.saturating_sub(h.0) <= TRANSFER_US);
         let px = match &first {
             Some(h) => Some(h.3),
             None => mark.or(i.last_px),
@@ -145,7 +151,7 @@ impl StrategyPnl {
             None => b.pnl.shift(qty),
         }
         if let (None, Some(px)) = (first, px) {
-            i.halves.push((at, strategy.to_string(), qty, px));
+            i.half = Some((at, strategy.to_string(), qty, px));
         }
         i.note(strategy, qty, at);
     }
@@ -216,5 +222,19 @@ mod tests {
         // The position 23 h before the last trade.
         let at = 86_400 * hour / 60 - 23 * hour;
         assert_eq!(i.positions_at(at)["a"], 86_400 - 23 * 60);
+    }
+
+    #[test]
+    fn only_an_equal_and_unused_half_gives_its_price() {
+        let mut p = StrategyPnl::default();
+        let at = |p: &mut StrategyPnl, s: &str, qty: i128, px: f64| {
+            p.adjust(s, "X", qty, Some(px), 0);
+            p.instruments["X"].books[s].pnl.avg
+        };
+        at(&mut p, "a", -2, 100.0);
+        assert_eq!(at(&mut p, "b", 1, 200.0), Some(200.0), "another quantity");
+        at(&mut p, "a", -3, 100.0);
+        assert_eq!(at(&mut p, "c", 3, 200.0), Some(100.0), "a transfer");
+        assert_eq!(at(&mut p, "d", 3, 200.0), Some(200.0), "its half is used");
     }
 }
