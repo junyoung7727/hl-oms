@@ -310,7 +310,11 @@ fn ko_status(st: &str) -> &'static str {
     }
 }
 
-pub fn run(root: &Path) -> i32 {
+/// Checks the registry: every id, file, event and test function it names
+/// exists. Without `docs` that is all (`xtask registry`, in CI), and no
+/// document is read. With it the explanation is checked too and the generated
+/// files are written.
+pub fn run(root: &Path, docs: bool) -> i32 {
     let mut errors: Vec<String> = Vec::new();
     let mut get = |file: &str, key: &str| match load(root, file, key) {
         Ok(v) => v,
@@ -493,13 +497,19 @@ pub fn run(root: &Path) -> i32 {
         }
     }
     check_requirements(&requirements, &claims, &claim_ids, &mut errors);
-    check_explanation(root, &claim_ids, &assumption_ids, &mut errors);
+    if docs {
+        check_explanation(root, &claim_ids, &assumption_ids, &mut errors);
+    }
     if !errors.is_empty() {
         eprintln!("registry has {} problems:", errors.len());
         for e in &errors {
             eprintln!("  - {e}");
         }
         return 1;
+    }
+    if !docs {
+        println!("registry: ok ({} claims)", claims.len());
+        return 0;
     }
 
     // ---- join with evidence --------------------------------------------------
@@ -770,4 +780,43 @@ fn requirements_view(requirements: &[Value], claims_out: &[Value], claim_state: 
         md += "\n";
     }
     md
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// This repository with one line of a registry file changed: links to
+    /// everything else. The answer of `xtask registry` for it.
+    fn check_with(case: &str, file: &str, from: &str, to: &str) -> i32 {
+        let real = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().expect("the root");
+        let root = std::env::temp_dir().join(format!("xtask-registry-{}-{case}", std::process::id()));
+        std::fs::create_dir_all(root.join("registry")).expect("a new folder");
+        for e in std::fs::read_dir(&real).expect("the root").flatten().filter(|e| e.file_name() != "registry") {
+            std::os::unix::fs::symlink(e.path(), root.join(e.file_name())).expect("a link");
+        }
+        for e in std::fs::read_dir(real.join("registry")).expect("the registry").flatten() {
+            std::fs::copy(e.path(), root.join("registry").join(e.file_name())).expect("a copy");
+        }
+        let path = root.join("registry").join(file);
+        let text = std::fs::read_to_string(&path).expect("the file");
+        assert!(text.contains(from), "{file} has no {from}");
+        std::fs::write(&path, text.replacen(from, to, 1)).expect("the change");
+        let code = run(&root, false);
+        std::fs::remove_dir_all(&root).expect("the folder goes");
+        code
+    }
+
+    #[test]
+    fn the_registry_check_fails_on_planted_faults() {
+        assert_eq!(check_with("clean", "claims.toml", "V-NEW-1", "V-NEW-1"), 0);
+        for (case, file, from, to) in [
+            ("test", "claims.toml", "tests = [\"", "tests = [\"core/no_such_test\", \""),
+            ("claim", "claims.toml", "id = \"V-NEW-1\"", "id = \"V-NEW-0\""),
+            ("event", "contracts.toml", "events = [\"", "events = [\"no_such_event\", \""),
+            ("adr", "decisions.toml", "id = \"ADR-004\"", "id = \"ADR-904\""),
+        ] {
+            assert_eq!(check_with(case, file, from, to), 1, "{case}");
+        }
+    }
 }

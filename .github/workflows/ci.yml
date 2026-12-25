@@ -67,6 +67,11 @@ jobs:
       - name: Crate layering table
         run: cargo run --locked -q -p xtask -- layers
 
+      # A claim names tests that exist, every journal event has a contract,
+      # and no entry points to one that is gone. No document is read.
+      - name: The registry names only what exists
+        run: cargo run --locked -q -p xtask -- registry
+
       - name: Test
         run: cargo test --workspace --locked
 

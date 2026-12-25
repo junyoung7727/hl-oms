@@ -6,6 +6,7 @@
 //! digest                                            source digest, as embedded in oms-node
 //! verify [--quick] [--live-testnet] [--bybit-testnet] run the acceptance suite, write evidence/latest
 //! docs                                              validate the registry, generate tables and dashboard data
+//! registry                                          only check that what the registry names exists (CI)
 //! mutants [--only M03]                              selective mutation check, write evidence/mutants.json
 //! joint [--runs N] [--only <test name>]             the OMS and watcher joint tests (needs OMS_TEST_DIR)
 //! recovery-time [--dir D] [--orders N]              journal replay time after a kill, write evidence/perf/recovery.json
@@ -53,7 +54,8 @@ fn main() {
             println!("{}", digest::source_digest(&root()));
             0
         }
-        Some("docs") => registry::run(&root()),
+        Some("docs") => registry::run(&root(), true),
+        Some("registry") => registry::run(&root(), false),
         Some("dag") => dag::run(&root()),
         Some("layers") => layers::run(&root()),
         Some("joint") => joint::run(&root(), opt(&args, "--runs").as_deref(), opt(&args, "--only").as_deref()),
