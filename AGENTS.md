@@ -25,6 +25,7 @@
 | `crates/oms-core` | 결정적 코어(I/O·시계·스레드 없음) |
 | `crates/oms-node` | 실행 계층과 게이트웨이(가상, Hyperliquid, Bybit), `omsctl`, `simvenue` |
 | `crates/oms-sim` | 결정적 시뮬레이션(장애 주입) |
+| `crates/oms-testkit` | 코어 시험 도구를 다른 저장소의 시험에 내준다(`quant-data-platform`의 `oms-export`) |
 | `crates/http-fake` | loopback 가짜 HTTP/WS 서버(시험용) |
 | `crates/watcher` | 독립 워처(OMS 코드에 의존하지 않음) |
 | `crates/xtask` | 수용 시험, 변이 점검, 성능, 문서 생성기(레이크 DAG와 ERD 포함), 배치 파일 검사(`tests/deploy/`) |
