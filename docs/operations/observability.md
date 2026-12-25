@@ -22,7 +22,7 @@
 | `systemd/crypto-lake-audit@.service`, `.timer` | 매일 02:30 레이크 감사: 최근 9일 중 바뀐 날짜의 verify, 그다음 qdp 감사기(§4.1) |
 | `systemd/oms-node.service`, `watcher.service`, `oms-projector.service` | OMS(사람만 시작), 워처(부팅 때 시작), 프로젝터(§13) |
 | `systemd/oms-export.service`, `.timer` | 매일 03:30 저널의 끝난 날짜를 레이크 `crypto/trading/`에(§13.7) |
-| `systemd/daily-job-alert@.service`, `daily-job-resolve@.service` | 일일 작업 넷(봉인, 아카이버, 감사, 내보내기)의 `OnFailure=`·`OnSuccess=` 처리기(인스턴스 = 작업 단위의 전체 이름). 실패하면 Alertmanager에 `DailyJobFailed`(P2)를 올리고 다음 성공에 해소한다(§4, §9, ADR-043). 그 뒤 둘 다 작업의 결과·걸린 시간·메모리·CPU를 VictoriaMetrics에 올린다(D6, §12.11, ADR-045). 실행 파일은 이 저장소의 crate `daily-job-alert` |
+| `systemd/daily-job-alert@.service`, `daily-job-resolve@.service` | 일일 작업 넷(봉인, 아카이버, 감사, 내보내기)과 다른 저장소의 `macro.service`(ADR-051)의 `OnFailure=`·`OnSuccess=` 처리기(인스턴스 = 작업 단위의 전체 이름). 실패하면 Alertmanager에 `DailyJobFailed`(P2)를 올리고 다음 성공에 해소한다(§4, §9, ADR-043). 그 뒤 둘 다 작업의 결과·걸린 시간·메모리·CPU를 VictoriaMetrics에 올린다(D6, §12.11, ADR-045). 실행 파일은 이 저장소의 crate `daily-job-alert` |
 | `polkit/50-hl-oms-watcher-stop.rules` | 워처의 사용자 `hloms`가 `oms-node.service`를 멈추는 것만 허락(§13.1, ADR-036) |
 | `bin/crypto-lake-audit.sh` | 감사 단위가 돌리는 스크립트(POSIX `sh`, GNU `find`·`date` 필요) |
 | `install.toml` | 저장소 파일 → 설치 경로와 권한, 그리고 이 저장소에서 빌드해 스택 단위가 돌리는 실행 파일(`[[binary]]`)(§8) |
@@ -435,7 +435,7 @@ OMS의 값은 모두 프로젝터가 넣는다: 저널을 다시 읽은 상태(`
 
 | 이름 | 등급 | 조건 | 뜻 | 할 일 |
 |---|---|---|---|---|
-| `DailyJobFailed` | P2 | 봉인·아카이버·감사·내보내기 단위가 실패함(`OnFailure=`). 라벨 `unit`, 거래소 템플릿이면 `venue`(내보내기는 없음). 같은 단위의 다음 성공이 풀고(`OnSuccess=`), 그렇지 않으면 26시간 뒤 저절로 끝남 | 일일 작업이 끝나지 않았다: 봉인되지 않은 시간, 만들지 못한 L1(뒤 날짜도 밀림), 감사·verify 못 한 날짜, 레이크에 쓰지 못한 저널 날짜 | 문자의 `Result`와 종료 코드를 보고 `journalctl -u <unit>`. 종료 코드의 뜻은 §4.1(감사), §13.7(내보내기). 아카이버의 메모리 상한이면 §4의 손 실행 |
+| `DailyJobFailed` | P2 | 봉인·아카이버·감사·내보내기 단위나 거시지표 수집 `macro.service`가 실패함(`OnFailure=`). 라벨 `unit`, 거래소 템플릿이면 `venue`(내보내기와 `macro`는 없음). 같은 단위의 다음 성공이 풀고(`OnSuccess=`), 그렇지 않으면 26시간(`macro`는 74시간, ADR-051) 뒤 저절로 끝남 | 일일 작업이 끝나지 않았다: 봉인되지 않은 시간, 만들지 못한 L1(뒤 날짜도 밀림), 감사·verify 못 한 날짜, 레이크에 쓰지 못한 저널 날짜 | 문자의 `Result`와 종료 코드를 보고 `journalctl -u <unit>`. 종료 코드의 뜻은 §4.1(감사), §13.7(내보내기). 아카이버의 메모리 상한이면 §4의 손 실행 |
 
 - Alertmanager가 vmalert를 거치지 않고 받으므로 `vmalert/` 규칙 파일과 R1~R8의 검사 대상이 아니다. 배치 검사 U25가 단위의 연결과 처리기를 고정한다(§7).
 - 4번 경로(`telegram-p2`, 해소 문자 있음)로 간다. 새 억제 규칙은 없다. 수집기 억제 규칙의 이름 패턴에 걸리지 않으므로 수집기가 죽어 있어도 온다. OMS가 꺼진 날 내보내기가 종료 코드 3으로 실패하면 `OmsDown`(P1)과 `DailyJobFailed`(P2)가 둘 다 온다: 받아들였다(내보내기 쪽은 날짜가 밀렸다는 다른 사실이다).
@@ -666,7 +666,7 @@ _stream:{service="oms"} venue:="$venue" kind:in(<종류 목록>) | fields _time,
 
 시세 하루치가 수집 → 시간 봉인 → 날짜 봉인 → 정리본(L1) → 감사까지 갔는지, 일일 작업이 성공했는지, 메모리와 시간이 얼마나 들었는지, 하루 데이터가 얼마나 됐는지(ADR-045), 날짜마다의 내용이 보통의 날과 같은지 본다(ADR-046). 매일 볼 때 이 화면을 먼저 연다(§4). 시스템 자원과 서비스 생존은 D3(§12.5).
 
-변수: `거래소`(D2와 같음). 일일 작업 패널의 선택자는 `venue=~"$venue|"`다: 빈 대안이 거래소 라벨이 없는 `oms-export`를 어느 거래소를 골라도 남긴다. 기본 시간 범위는 7일.
+변수: `거래소`(D2와 같음). 일일 작업 패널의 선택자는 `job!="macro",venue=~"$venue|"`다(거시지표 수집은 뺌, ADR-051): 빈 대안이 거래소 라벨이 없는 `oms-export`를 어느 거래소를 골라도 남긴다. 기본 시간 범위는 7일.
 
 | 행 | 패널 | 값 | 관련 알림(§9) |
 |---|---|---|---|

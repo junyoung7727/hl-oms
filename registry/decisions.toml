@@ -479,3 +479,13 @@ alternatives = ["새 요청 subscribe_account와 새 메시지, 연결의 구독
 chosen = "subscribe_account. 계좌 사건 넷(funding_booked, venue_position_changed, external_fill_booked, position_adjusted)을 {seq, at, account}로 보낸다. 장부의 조정은 그 장부의 전략만(미귀속 장부의 조정은 어느 전략도 아님), 나머지는 그 종목에 한도나 장부가 있는 전략, 전략 없는 운영 소켓 연결은 전부. 주문 이벤트와 채널 하나를 써서 저널 순서, 느리면 끊고 재전송은 없다(status의 내구 순번과 장부로 맞춘다). 저널의 모양은 그대로"
 gives_up = "놓친 계좌 사건의 재전송(끊긴 동안의 펀딩은 소켓으로 알 수 없다); 펀딩과 변경 수량은 계좌 전체의 값이라 같은 종목의 전략끼리 몫이 섞여 보인다"
 revisit = "펀딩이나 포지션 변경을 전략에 나눠 귀속할 때, 전략이 놓친 펀딩을 소켓으로 알아야 할 때, 계좌의 현금이나 포지션을 바꾸는 새 이벤트를 더할 때"
+
+[[adr]]
+id = "ADR-051"
+title = "일일 작업 처리기가 macro.service를 받는다"
+file = "docs/adr/ADR-051-macro-daily-job.md"
+problem = "같은 PC의 거시지표 수집 macro.service가 부르면 처리기가 이름을 거부해 실패 알림이 오지 않는다. 화~토만 돌아서 26시간 알림은 토요일의 실패를 일요일에 해소로 알린다"
+alternatives = ["macro.service를 받고 울리는 시간을 작업마다 정함", "모든 단위 이름을 받음", "수집 쪽에 처리기를 따로 만듦"]
+chosen = "macro.service를 받음(venue 없음, job=macro). 울리는 시간은 74시간, 나머지 네 작업은 26시간 그대로. D6의 작업 식은 job!=macro"
+gives_up = "수집의 요일과 74시간을 배치 검사가 비교하지 못함(단위 파일이 다른 저장소에 있음)"
+revisit = "수집의 일정이 바뀔 때, 다른 저장소의 작업을 더 받을 때"

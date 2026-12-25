@@ -420,7 +420,7 @@ The file `/run/lock/hl-oms-daily.lock` that every daily job (archiver and audit 
 _Avoid_: seal lock (that is `md-lake seal`'s own lock, exit 3)
 
 **Daily-job alert** (일일 작업 알림):
-The alert `DailyJobFailed` (P2) that a daily job (seal, archiver, audit, export) raises itself when it fails: its `OnFailure=` starts `daily-job-alert@<unit>.service`, which posts it straight to the loopback Alertmanager (not through vmalert), and its `OnSuccess=` starts `daily-job-resolve@<unit>.service`, which resolves it (ADR-043). When Alertmanager or the relay is down, `systemctl list-units --failed` is still the check.
+The alert `DailyJobFailed` (P2) that a daily job (seal, archiver, audit, export, and `macro.service` of another repository) raises itself when it fails: its `OnFailure=` starts `daily-job-alert@<unit>.service`, which posts it straight to the loopback Alertmanager (not through vmalert), and its `OnSuccess=` starts `daily-job-resolve@<unit>.service`, which resolves it (ADR-043). When Alertmanager or the relay is down, `systemctl list-units --failed` is still the check.
 _Avoid_: unit-state metric (the handler's gauges are the daily-job metrics, below), OnFailure hook (that is the unit key, not the alert)
 
 **Daily-job metrics** (일일 작업 지표):
