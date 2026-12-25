@@ -806,6 +806,7 @@ sudo -u hllake md-lake verify --venue bybit --lake /mnt/nvme/lake --date <YYYY-M
 | `the push queue dropped log lines`가 되풀이 | `queue_lines`를 늘린다. 한 번이면 스스로 복구한다 |
 | `the log store refused lines for good` | VictoriaLogs의 로그로 원인을 본다. 그 줄은 없다 |
 | `status answer ignored` | `status_url`이 다른 OMS를 가리킨다. 포트를 고친다 |
+| `oms_strategy_pnl_usdt{strategy="unattributed"}`가 움직인다 | 어느 전략의 것도 아닌 포지션이나 펀딩이 있다. 이벤트 줄 `external_fill_booked`, `venue_position_changed`, `position_adjusted`, `funding_booked`로 언제 생겼는지 본다. 그 포지션이 남아 있으면 가격을 따라 계속 움직인다 |
 | `oms_up = 0`인데 `unconfirmed` 줄이 없다 | OMS가 멈춘 채 잠금을 쥐고 있거나 상한 너머에 기록이 없다. OMS를 직접 본다 |
 
 `unconfirmed=true` 줄은 OMS가 죽은 동안 디스크에서 읽은 기록이다. 같은 `seq`가 표시 없이 다시 오면 그쪽이 맞다.

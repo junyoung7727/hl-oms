@@ -190,6 +190,12 @@ pub trait Logic {
     fn at_once(&self, _kind: &str) -> bool {
         false
     }
+    /// The signed venue size of every symbol of the read that just ended
+    /// (W2): the value of `watcher_position_qty`. `None`: the check reads no
+    /// positions.
+    fn sizes(&self) -> Option<BTreeMap<String, f64>> {
+        None
+    }
     /// The round failed: a venue answer, a page, the status, the journal
     /// or a deadline.
     fn failed(&mut self) {}
@@ -197,6 +203,9 @@ pub trait Logic {
     /// that are neither confirmed nor dismissed (pending or young).
     fn judged(&mut self, _open: &BTreeSet<Ident>) {}
 }
+
+/// How long `watcher_position_qty` outlives the read it came from.
+pub const SIZES_MAX_AGE_MS: u64 = 10_000;
 
 /// `(kind, subject, value)`; the check is the slot's.
 pub type Ident = (&'static str, String, String);
@@ -252,6 +261,9 @@ struct Slot {
     hold_answer_req: Option<u64>,
     /// The reason of the last failed round, until a round succeeds.
     failing: Option<String>,
+    /// When the last complete read ended, and the symbols whose size is
+    /// exported from it (W2).
+    sizes: Option<(u64, Vec<String>)>,
 }
 
 pub struct Engine {
@@ -332,6 +344,7 @@ impl Engine {
             last_send_ms: None,
             hold_answer_req: None,
             failing: None,
+            sizes: None,
         });
     }
 
@@ -401,12 +414,48 @@ impl Engine {
     /// `watcher_check_age_s` of every check at `now`. `poll` calls it, and
     /// the runtime calls it at every tick while a kill pauses the engine
     /// (U19b3c), so the ages keep growing while no check runs.
-    pub fn export_ages(&self, now: u64) {
+    pub fn export_ages(&mut self, now: u64) {
+        self.expire_sizes(now);
         for s in &self.slots {
             let since = s.success_ms.unwrap_or(self.boot_ms);
             let age = now.saturating_sub(since) as f64 / 1000.0;
             let c = [("check", s.logic.check().name())];
             self.metrics.set("watcher_check_age_s", &c, age);
+        }
+    }
+
+    /// `watcher_position_qty{symbol}` of a complete venue read. It does not
+    /// wait for the OMS, so it is there while the OMS is down.
+    fn publish_sizes(&mut self, i: usize, now: u64) {
+        let s = &mut self.slots[i];
+        let Some(mut sizes) = s.logic.sizes() else {
+            return;
+        };
+        // A journal position the venue does not list is 0 there.
+        for symbol in self.state.positions.keys() {
+            sizes.entry(symbol.clone()).or_insert(0.0);
+        }
+        for (symbol, size) in &sizes {
+            let l = [("symbol", symbol.as_str())];
+            self.metrics.set("watcher_position_qty", &l, *size);
+        }
+        s.sizes = Some((now, sizes.into_keys().collect()));
+    }
+
+    /// Removes the sizes of a read older than [`SIZES_MAX_AGE_MS`] (or three
+    /// intervals): a size nobody reads any more is not shown as current,
+    /// whatever stopped the reads.
+    fn expire_sizes(&mut self, now: u64) {
+        for s in &mut self.slots {
+            let max = SIZES_MAX_AGE_MS.max(3 * s.interval_ms);
+            // A clock that stepped back gives no age: taken as too old.
+            let old = |at: u64| now.checked_sub(at).is_none_or(|age| age > max);
+            if let Some((_, symbols)) = s.sizes.take_if(|(at, _)| old(*at)) {
+                for symbol in &symbols {
+                    let l = [("symbol", symbol.as_str())];
+                    self.metrics.remove("watcher_position_qty", &l);
+                }
+            }
         }
     }
 
@@ -430,6 +479,7 @@ impl Engine {
             Page::Next(req) => self.emit_venue(i, now, req, &mut out),
             Page::Pause => self.slots[i].round = None,
             Page::Done => {
+                self.publish_sizes(i, now);
                 let req_id = self.next_id();
                 self.slots[i].round = Some(Open {
                     req_id,

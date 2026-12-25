@@ -465,6 +465,11 @@ const PROJECTOR: &[(&str, &[&str])] = &[
     ("oms_limit", &["venue", "kind", "symbol"]),
     ("oms_limit_distance", &["venue", "kind", "symbol"]),
     ("journal_disk_free_bytes", &["venue"]),
+    ("oms_strategy_pnl_usdt", &["venue", "strategy", "kind"]),
+    ("oms_open_order_count", &["venue", "strategy", "symbol", "side", "state"]),
+    ("oms_open_order_notional_usdt", &["venue", "strategy", "symbol", "side", "state"]),
+    ("oms_open_order_age_s", &["venue", "strategy", "symbol", "side", "state"]),
+    ("oms_account_mm_ratio", &["venue"]),
 ];
 
 /// The series the watcher exports and the labels it gives them, besides
@@ -497,6 +502,7 @@ const WATCHER: &[(&str, &[&str], &str)] = &[
     ("watcher_kill_round", &[], "runtime.rs"),
     ("watcher_kill_remaining", &[], "runtime.rs"),
     ("watcher_oms_silence_s", &[], "runtime.rs"),
+    ("watcher_position_qty", &["symbol"], "engine.rs"),
 ];
 
 #[test]

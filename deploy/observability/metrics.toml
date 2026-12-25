@@ -267,6 +267,31 @@ labels = ["venue"]
 source = "crates/oms-projector/src/metrics.rs"
 
 [[metric]]
+name = "oms_account_mm_ratio"
+labels = ["venue"]
+source = "crates/oms-projector/src/metrics.rs"
+
+[[metric]]
+name = "oms_strategy_pnl_usdt"
+labels = ["venue", "strategy", "kind"]
+source = "crates/oms-projector/src/metrics.rs"
+
+[[metric]]
+name = "oms_open_order_count"
+labels = ["venue", "strategy", "symbol", "side", "state"]
+source = "crates/oms-projector/src/metrics.rs"
+
+[[metric]]
+name = "oms_open_order_notional_usdt"
+labels = ["venue", "strategy", "symbol", "side", "state"]
+source = "crates/oms-projector/src/metrics.rs"
+
+[[metric]]
+name = "oms_open_order_age_s"
+labels = ["venue", "strategy", "symbol", "side", "state"]
+source = "crates/oms-projector/src/metrics.rs"
+
+[[metric]]
 name = "oms_margin_ratio"
 labels = ["venue", "symbol"]
 source = "crates/oms-projector/src/metrics.rs"
@@ -299,6 +324,11 @@ source = "crates/watcher/src/engine.rs"
 [[metric]]
 name = "watcher_mismatch_active"
 labels = ["venue", "host", "watcher", "check"]
+source = "crates/watcher/src/engine.rs"
+
+[[metric]]
+name = "watcher_position_qty"
+labels = ["venue", "host", "watcher", "symbol"]
 source = "crates/watcher/src/engine.rs"
 
 [[metric]]

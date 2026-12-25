@@ -964,6 +964,371 @@ fn venue_changes_and_adjustments_move_the_average_cost_position() {
     assert_eq!(p.core().account_book(&iid("X")).pos, sq("2"));
 }
 
+/// A fill of `id` with a fee, made at the venue at `venue_ts`.
+fn fill_with_fee(h: &mut H, id: OrderId, key: &str, qty: &str, price: &str, fee: &str) {
+    let o = h.order(id).clone();
+    let venue_ts = h.now;
+    h.venue(VenueInput::Fill(FillIn {
+        key: fkey(key),
+        order_id: Some(id),
+        venue_oid: o.venue_oid,
+        instrument: o.instrument,
+        side: o.side,
+        qty: q(qty),
+        px: px(price),
+        fee: amt(fee),
+        venue_ts,
+        is_maker: None,
+        recv_ns: None,
+    }));
+}
+
+/// `strategy` trades `qty` at `price` with one order filled at once.
+fn trade(h: &mut H, strategy: &str, key: &str, side: Side, qty: &str, price: &str, fee: &str) {
+    let id = h.accept(strategy, key, side, qty, price);
+    h.placed_open(id, key);
+    fill_with_fee(h, id, key, qty, price, fee);
+    h.status(id, VenueStatus::Filled, Some(qty));
+}
+
+fn funding(h: &mut H, key: &str, paid: &str, venue_ts: Ts) {
+    h.venue(VenueInput::Funding(FundingIn {
+        key: fkey(key),
+        instrument: iid("X"),
+        amount: amt(paid),
+        rate: "0.0001".into(),
+        venue_ts,
+    }));
+}
+
+/// Projects the whole journal of `h` and returns the stores.
+fn projected(name: &str, h: &H) -> Stores {
+    let root = tmp(name);
+    let _w = journal(&root.join("data"), h, 1 << 20);
+    let last = h.log.len() as u64;
+    let (f, s) = (Fakes::default(), stores());
+    f.alive(last);
+    let mut now = 1_800_000_000_000_000;
+    let mut p = projector(&root, &f, Some(obs(&s)), now);
+    step_until(&mut p, &mut now, |p| p.cursor() == last);
+    std::thread::sleep(Duration::from_millis(100));
+    s
+}
+
+/// The price, funding and fee series of `strategy`.
+fn strategy_pnl(s: &Stores, strategy: &str) -> [Option<f64>; 3] {
+    ["price", "funding", "fee"].map(|kind| {
+        let l = [("strategy", strategy), ("kind", kind)];
+        last_value(s, "oms_strategy_pnl_usdt", &l).map(|v| (v * 1e6).round() / 1e6)
+    })
+}
+
+#[test]
+fn each_strategy_has_its_own_price_funding_and_fee_result() {
+    let mut h = H::ready();
+    trade(&mut h, "a", "a1", Side::Buy, "2", "100", "0.2");
+    trade(&mut h, "b", "b1", Side::Sell, "1", "110", "0.1");
+    // The account holds 1 and pays 1: the long of 2 pays 2, the short of 1
+    // receives 1.
+    let at = h.now;
+    funding(&mut h, "f1", "1", at);
+    h.ref_price("X", "105");
+    let s = projected("strategy-pnl", &h);
+    assert_eq!(strategy_pnl(&s, "a"), [Some(10.0), Some(-2.0), Some(-0.2)]);
+    assert_eq!(strategy_pnl(&s, "b"), [Some(5.0), Some(1.0), Some(-0.1)]);
+    assert_eq!(strategy_pnl(&s, "unattributed"), [Some(0.0); 3]);
+}
+
+#[test]
+fn a_strategy_that_never_traded_has_a_result_of_zero() {
+    let s = projected("strategy-pnl-zero", &H::ready());
+    assert_eq!(strategy_pnl(&s, "b"), [Some(0.0); 3]);
+}
+
+#[test]
+fn a_position_without_a_reference_price_is_valued_at_its_last_trade() {
+    let mut h = H::ready();
+    trade(&mut h, "a", "a1", Side::Buy, "1", "100", "0.2");
+    trade(&mut h, "a", "a2", Side::Buy, "1", "110", "0");
+    let s = projected("strategy-pnl-no-mark", &h);
+    assert_eq!(strategy_pnl(&s, "a"), [Some(10.0), Some(0.0), Some(-0.2)]);
+}
+
+#[test]
+fn a_fill_without_an_order_of_ours_belongs_to_no_strategy() {
+    let mut h = H::ready();
+    trade(&mut h, "a", "a1", Side::Buy, "1", "100", "0");
+    let venue_ts = h.now;
+    h.venue(VenueInput::Fill(FillIn {
+        key: fkey("ext1"),
+        order_id: None,
+        venue_oid: Some(void("manual")),
+        instrument: iid("X"),
+        side: Side::Sell,
+        qty: q("2"),
+        px: px("110"),
+        fee: amt("0.3"),
+        venue_ts,
+        is_maker: None,
+        recv_ns: None,
+    }));
+    h.ref_price("X", "105");
+    let s = projected("strategy-pnl-external", &h);
+    assert_eq!(strategy_pnl(&s, "a"), [Some(5.0), Some(0.0), Some(0.0)]);
+    let want = [Some(10.0), Some(0.0), Some(-0.3)];
+    assert_eq!(strategy_pnl(&s, "unattributed"), want);
+}
+
+#[test]
+fn funding_is_shared_by_the_positions_at_its_settlement() {
+    let mut h = H::ready();
+    trade(&mut h, "a", "a1", Side::Buy, "2", "100", "0");
+    trade(&mut h, "b", "b1", Side::Sell, "1", "100", "0");
+    let settled = h.now;
+    h.advance(1_000_000);
+    // Booked after a trade that came later than the settlement.
+    trade(&mut h, "b", "b2", Side::Buy, "4", "100", "0");
+    funding(&mut h, "f1", "1", settled);
+    let s = projected("strategy-funding-time", &h);
+    assert_eq!(strategy_pnl(&s, "a")[1], Some(-2.0));
+    assert_eq!(strategy_pnl(&s, "b")[1], Some(1.0));
+}
+
+#[test]
+fn funding_without_a_position_belongs_to_no_strategy() {
+    let mut h = H::ready();
+    let at = h.now;
+    funding(&mut h, "f1", "3", at);
+    let s = projected("strategy-funding-flat", &h);
+    assert_eq!(strategy_pnl(&s, "unattributed")[1], Some(-3.0));
+    assert_eq!(strategy_pnl(&s, "a")[1], Some(0.0));
+}
+
+#[test]
+fn moving_a_position_between_ledgers_keeps_the_total_result() {
+    let mut h = H::ready();
+    trade(&mut h, "a", "a1", Side::Buy, "1", "100", "0");
+    h.ref_price("X", "95");
+    // The venue takes the long away at 90 (ADL); the operator then moves
+    // that change into the book of the strategy.
+    h.venue(VenueInput::PositionChange(VenuePositionChangeIn {
+        key: fkey("adl1"),
+        kind: VenueChangeKind::Adl,
+        instrument: iid("X"),
+        qty: sq("-1"),
+        px: px("90"),
+        venue_ts: h.now,
+    }));
+    for (ledger, delta) in [
+        (Ledger::Strategy(sid("a")), "-1"),
+        (Ledger::Unattributed, "1"),
+    ] {
+        h.op(OperatorCmd::AdjustPosition {
+            instrument: iid("X"),
+            ledger,
+            delta: sq(delta),
+            note: "adl of a".into(),
+        })
+        .unwrap();
+    }
+    h.ref_price("X", "200");
+    let s = projected("strategy-pnl-adl", &h);
+    let (a, u) = (
+        strategy_pnl(&s, "a")[0].unwrap(),
+        strategy_pnl(&s, "unattributed")[0].unwrap(),
+    );
+    // Bought at 100, taken away at 90, whatever the price does later.
+    assert_eq!((a, u), (-5.0, -5.0));
+}
+
+fn adjust(h: &mut H, ledger: Ledger, delta: &str) {
+    h.op(OperatorCmd::AdjustPosition {
+        instrument: iid("X"),
+        ledger,
+        delta: sq(delta),
+        note: "moved".into(),
+    })
+    .unwrap();
+}
+
+#[test]
+fn a_price_move_between_the_two_halves_of_a_transfer_changes_no_result() {
+    let mut h = H::ready();
+    trade(&mut h, "a", "a1", Side::Buy, "1", "100", "0");
+    h.ref_price("X", "95");
+    adjust(&mut h, Ledger::Strategy(sid("a")), "-1");
+    h.ref_price("X", "105");
+    adjust(&mut h, Ledger::Strategy(sid("b")), "1");
+    let s = projected("strategy-pnl-transfer", &h);
+    assert_eq!(strategy_pnl(&s, "a")[0], Some(-5.0));
+    assert_eq!(strategy_pnl(&s, "b")[0], Some(10.0));
+}
+
+#[test]
+fn a_correction_left_alone_is_not_the_half_of_a_later_transfer() {
+    let (a, b) = (Ledger::Strategy(sid("a")), Ledger::Strategy(sid("b")));
+    let mut h = H::ready();
+    h.ref_price("X", "100");
+    adjust(&mut h, Ledger::Unattributed, "1");
+    adjust(&mut h, Ledger::Unattributed, "-1");
+    adjust(&mut h, a.clone(), "1");
+    h.ref_price("X", "200");
+    adjust(&mut h, a.clone(), "-1");
+    adjust(&mut h, b.clone(), "1");
+    // Found positions: 1 of b, then 11 minutes later -1 of a.
+    adjust(&mut h, b, "1");
+    h.advance(11 * 60 * 1_000_000);
+    h.ref_price("X", "300");
+    adjust(&mut h, a, "-1");
+    let s = projected("strategy-pnl-corrections", &h);
+    assert_eq!(strategy_pnl(&s, "a")[0], Some(100.0));
+    assert_eq!(strategy_pnl(&s, "b")[0], Some(200.0));
+}
+
+#[test]
+fn funding_booked_after_a_transfer_stays_with_the_holder_at_settlement() {
+    let mut h = H::ready();
+    trade(&mut h, "a", "a1", Side::Buy, "2", "100", "0");
+    let settled = h.now;
+    h.advance(1_000_000);
+    adjust(&mut h, Ledger::Strategy(sid("a")), "-2");
+    adjust(&mut h, Ledger::Strategy(sid("b")), "2");
+    funding(&mut h, "f1", "1", settled);
+    let s = projected("strategy-funding-transfer", &h);
+    assert_eq!(strategy_pnl(&s, "a")[1], Some(-1.0));
+    assert_eq!(strategy_pnl(&s, "b")[1], Some(0.0));
+}
+
+#[test]
+fn an_adjustment_before_the_first_price_counts_from_that_price() {
+    let mut h = H::ready();
+    h.op(OperatorCmd::AdjustPosition {
+        instrument: iid("X"),
+        ledger: Ledger::Strategy(sid("a")),
+        delta: sq("2"),
+        note: "position found at start".into(),
+    })
+    .unwrap();
+    h.ref_price("X", "100");
+    h.ref_price("X", "103");
+    let s = projected("strategy-pnl-found", &h);
+    assert_eq!(strategy_pnl(&s, "a")[0], Some(6.0));
+}
+
+/// The count, notional and age series of one group of open orders.
+fn open_orders(s: &Stores, strategy: &str, side: &str, state: &str) -> [Option<f64>; 3] {
+    ["count", "notional_usdt", "age_s"].map(|m| {
+        let l = [
+            ("strategy", strategy),
+            ("symbol", "X"),
+            ("side", side),
+            ("state", state),
+        ];
+        last_value(s, &format!("oms_open_order_{m}"), &l)
+    })
+}
+
+#[test]
+fn open_orders_are_grouped_by_strategy_symbol_side_and_state() {
+    let root = tmp("open-orders");
+    let mut h = H::ready();
+    let first = h.accept("a", "k1", Side::Buy, "2", "100");
+    let first_at = h.order(first).accepted_at;
+    h.placed_open(first, "v1");
+    h.fill(first, "t1", "0.5", "100");
+    let second = h.accept("a", "k2", Side::Buy, "1", "99");
+    h.placed_open(second, "v2");
+    h.accept("a", "k3", Side::Sell, "1", "120");
+    let cancelled = h.accept("b", "k4", Side::Sell, "1", "130");
+    h.placed_open(cancelled, "v4");
+    h.cancel("b", cancelled);
+    let closing = h.accept("b", "k6", Side::Buy, "1", "80");
+    h.placed_open(closing, "v6");
+    h.status(closing, VenueStatus::Filled, Some("1"));
+    let lost = h.accept("b", "k5", Side::Buy, "1", "90");
+    h.venue(VenueInput::SendResult {
+        order_id: lost,
+        outcome: SendOutcome::Unknown {
+            reason: "timeout".into(),
+        },
+        timing: Default::default(),
+    });
+
+    let mut w = journal(&root.join("data"), &h, 1 << 20);
+    let mut last = h.log.len() as u64;
+    let (f, s) = (Fakes::default(), stores());
+    f.alive(last);
+    // The step that pushes the metrics runs 10 s after the first order.
+    let mut now = first_at + 10_000 * MS;
+    let mut p = projector(&root, &f, Some(obs(&s)), now);
+    step_until(&mut p, &mut now, |p| p.cursor() == last);
+    std::thread::sleep(Duration::from_millis(100));
+    // 1.5 of the first order at 100 and 1 of the second at 99.
+    let [count, notional, age] = open_orders(&s, "a", "buy", "working");
+    assert_eq!((count, notional), (Some(2.0), Some(249.0)));
+    let age = age.unwrap();
+    assert!((10.0..60.0).contains(&age), "the oldest order: {age}");
+    let of = |st: &str, side: &str, state: &str| {
+        let [count, notional, _] = open_orders(&s, st, side, state);
+        (count, notional)
+    };
+    assert_eq!(of("a", "sell", "sending"), (Some(1.0), Some(120.0)));
+    assert_eq!(of("b", "sell", "cancelling"), (Some(1.0), Some(130.0)));
+    assert_eq!(of("b", "buy", "unknown"), (Some(1.0), Some(90.0)));
+    assert_eq!(of("b", "buy", "closing"), (Some(1.0), Some(80.0)));
+
+    // A group that has no order any more is pushed as 0.
+    let before = h.log.len();
+    h.fill(closing, "t6", "1", "80");
+    for rec in &h.log[before..] {
+        w.append(rec.seq, &serde_json::to_vec(rec).unwrap())
+            .unwrap();
+        w.sync(rec.at).unwrap();
+    }
+    last = h.log.len() as u64;
+    f.alive(last);
+    step_until(&mut p, &mut now, |p| p.cursor() == last);
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(open_orders(&s, "b", "buy", "closing"), [Some(0.0); 3]);
+}
+
+#[test]
+fn the_account_margin_ratio_is_maintenance_over_balance() {
+    let mut h = H::ready_with(config_with_margin());
+    let report = |h: &mut H, mm: Option<AccountMm>| {
+        h.margin_seq += 1;
+        let (session, seq, queried_at) = (h.session, h.margin_seq, h.now);
+        h.venue(VenueInput::MarginReport(MarginReport {
+            session,
+            seq,
+            queried_at,
+            account_value: amt("1000"),
+            positions: vec![],
+            account_mm: mm,
+        }));
+    };
+    let mm = |maintenance: &str, balance: &str| {
+        Some(AccountMm {
+            maintenance: amt(maintenance),
+            margin_balance: amt(balance),
+        })
+    };
+    report(&mut h, mm("150", "1000"));
+    let s = projected("mm-ratio", &h);
+    assert_eq!(last_value(&s, "oms_account_mm_ratio", &[]), Some(0.15));
+    // No balance to divide by, and a report without the account's margin.
+    report(&mut h, mm("150", "0"));
+    let s = projected("mm-ratio-zero", &h);
+    assert_eq!(last_value(&s, "oms_account_mm_ratio", &[]), None);
+    // A negative balance is no ratio either: it would read as far from 1.
+    report(&mut h, mm("150", "-5"));
+    let s = projected("mm-ratio-negative", &h);
+    assert_eq!(last_value(&s, "oms_account_mm_ratio", &[]), None);
+    report(&mut h, None);
+    let s = projected("mm-ratio-none", &h);
+    assert_eq!(last_value(&s, "oms_account_mm_ratio", &[]), None);
+}
+
 /// The shipped example passes every check.
 #[test]
 fn the_shipped_example_loads() {

@@ -571,3 +571,67 @@ fn a_missing_updated_time_falls_back_to_w4s_last_exec_time() {
     );
     assert_eq!(r.engine.success(Check::W2), Some(T0 + 2000));
 }
+
+#[test]
+fn the_venue_size_of_every_symbol_is_a_gauge() {
+    let mut r = rig("w2-position-gauge");
+    let size = |r: &Rig, symbol: &str| {
+        r.metrics
+            .get("watcher_position_qty", &[("symbol", symbol)])
+    };
+    r.venue.positions = vec![
+        pos("BTCUSDT", "Buy", "0.25", None),
+        pos("ETHUSDT", "Sell", "3", None),
+    ];
+    // The sizes are the venue's: they do not wait for the OMS.
+    r.status_down = Some("connection refused".into());
+    r.at(T0);
+    assert_eq!(size(&r, "BTCUSDT"), Some(0.25));
+    assert_eq!(size(&r, "ETHUSDT"), Some(-3.0));
+    // A position that went flat has no row at the venue: it is 0.
+    r.venue.positions = vec![pos("BTCUSDT", "Buy", "0.5", None)];
+    r.at(T0 + 1000);
+    assert_eq!(size(&r, "BTCUSDT"), Some(0.5));
+    assert_eq!(size(&r, "ETHUSDT"), Some(0.0));
+    // One failed read keeps the last size; 10 s without a complete read
+    // removes it, also while a kill pauses the engine and only the ages are
+    // exported.
+    for k in 0..30 {
+        let no = RestError::NoAnswer("timeout".into());
+        r.venue.pos_script.push_back(Err(no));
+        r.at(T0 + 2000 + k * 1000);
+        let want = (k < 10).then_some(0.5);
+        assert_eq!(size(&r, "BTCUSDT"), want, "read {k}");
+    }
+    assert_eq!(size(&r, "ETHUSDT"), None);
+    r.venue.pos_script.clear();
+    r.at(T0 + 40_000);
+    assert_eq!(size(&r, "BTCUSDT"), Some(0.5));
+    r.engine.export_ages(T0 + 50_000);
+    assert_eq!(size(&r, "BTCUSDT"), Some(0.5));
+    r.engine.export_ages(T0 + 50_001);
+    assert_eq!(size(&r, "BTCUSDT"), None);
+}
+
+#[test]
+fn a_journal_position_the_venue_never_listed_has_a_size_of_0() {
+    let mut r = rig("w2-gauge-journal-only");
+    r.write(T0 - 60_000, &[adj("BTCUSDT", "1")]);
+    let l = [("symbol", "BTCUSDT")];
+    r.at(T0);
+    r.at(T0 + 1000);
+    assert_eq!(r.metrics.get("watcher_position_qty", &l), Some(0.0));
+}
+
+#[test]
+fn a_size_outlives_three_intervals_and_no_step_back_of_the_clock() {
+    let mut r = Rig::new("w2-gauge-age");
+    r.engine.add_check(Box::new(W2::default()), 5000);
+    r.venue.positions = vec![pos("BTCUSDT", "Buy", "1", None)];
+    let l = [("symbol", "BTCUSDT")];
+    r.at(T0);
+    r.engine.export_ages(T0 + 15_000);
+    assert_eq!(r.metrics.get("watcher_position_qty", &l), Some(1.0));
+    r.engine.export_ages(T0 - 60_000);
+    assert_eq!(r.metrics.get("watcher_position_qty", &l), None);
+}

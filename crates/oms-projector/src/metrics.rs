@@ -1,7 +1,7 @@
 //! The `oms_*` and `projector_*` series (ADR-026, design §5.4.5).
 //!
 //! Every series has the label `venue`; per-instrument series add `symbol`;
-//! `oms_limit` and `oms_limit_distance` add `kind` (and `symbol` for the
+//! per-strategy series add `strategy`; `oms_limit` and `oms_limit_distance` add `kind` (and `symbol` for the
 //! per-instrument kinds). No order id is ever a label. Values are taken from
 //! the projector's replayed state, so they show the durable journal only.
 //!
@@ -15,7 +15,10 @@
 //! | `oms_open_orders`, `oms_in_doubt_orders`, `oms_parked_fills` | counts |
 //! | `oms_position_qty{symbol}` | account book position |
 //! | `oms_realized_pnl{symbol}`, `oms_upnl{symbol}` | average-cost method ([`crate::pnl`]); `oms_upnl` at the reference price, absent without one |
+//! | `oms_strategy_pnl_usdt{strategy,kind}` | the result since the journal began ([`crate::strategy_pnl`]): `kind` is `price`, `funding` or `fee`; every configured strategy and `unattributed` |
+//! | `oms_open_order_count`, `oms_open_order_notional_usdt`, `oms_open_order_age_s` `{strategy,symbol,side,state}` | open orders ([`open_order_groups`]): how many, their unfilled quantity × limit price, the age of the oldest; a group that emptied is pushed as 0 once |
 //! | `oms_account_value` | of the last margin report |
+//! | `oms_account_mm_ratio` | maintenance margin ÷ margin balance of the last margin report (the venue liquidates at 1); absent without a cross-margin account or a balance |
 //! | `oms_margin_ratio{symbol}` | margin used ÷ position value of the last margin report |
 //! | `oms_limit`, `oms_limit_distance` | see [`limits`] |
 //! | `projector_lag_records` | durable sequence − last applied record |
@@ -31,15 +34,19 @@
 //! `oms_rate_tokens` is not here: the OMS has no venue rate budget yet (U17).
 
 use crate::pnl::Pnl;
+use crate::strategy_pnl::{StrategyPnl, UNATTRIBUTED};
 use obs_push::Sample;
 use oms_core::num::SCALE;
-use oms_core::{Core, LeverageType};
+use oms_core::{Core, LeverageType, Order, Phase, Side};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Everything a metrics pass reads.
 pub struct View<'a> {
     pub core: &'a Core,
     pub pnl: &'a BTreeMap<String, Pnl>,
+    pub strategy_pnl: &'a StrategyPnl,
+    /// The groups of the last pass (one that emptied is pushed as 0).
+    pub order_groups_seen: &'a BTreeSet<OrderGroup>,
     pub venue: &'a str,
     pub now_us: u64,
     pub up: bool,
@@ -106,6 +113,62 @@ pub fn holds_now(core: &Core) -> BTreeSet<String> {
         .filter_map(|h| serde_json::to_value(h).ok())
         .map(|v| hold_name(&v))
         .collect()
+}
+
+/// Strategy, symbol, side and state of open orders.
+pub type OrderGroup = (String, String, &'static str, &'static str);
+
+/// The open orders of one group.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct OpenOrders {
+    pub count: u32,
+    /// Unfilled quantity × limit price.
+    pub notional: f64,
+    /// Since the oldest one was accepted.
+    pub age_s: f64,
+}
+
+/// The state of an open order, the first that holds:
+///
+/// | state | the order |
+/// |---|---|
+/// | `unknown` | is in doubt: its result at the venue is not known |
+/// | `closing` | ended at the venue, some fills are not booked yet |
+/// | `cancelling` | has a cancel requested |
+/// | `sending` | has no evidence of the venue yet |
+/// | `working` | rests at the venue |
+fn order_state(o: &Order) -> &'static str {
+    match o.phase {
+        _ if o.doubt.is_some() => "unknown",
+        Phase::Closing | Phase::Closed => "closing",
+        _ if o.cancel.is_some() => "cancelling",
+        Phase::PendingSend => "sending",
+        Phase::Working => "working",
+    }
+}
+
+/// The open orders by strategy, symbol, side and state.
+pub fn open_order_groups(core: &Core, now_us: u64) -> BTreeMap<OrderGroup, OpenOrders> {
+    let mut out: BTreeMap<OrderGroup, OpenOrders> = BTreeMap::new();
+    for o in core.open.iter().filter_map(|id| core.order(*id)) {
+        let side = match o.side {
+            Side::Buy => "buy",
+            Side::Sell => "sell",
+        };
+        let key = (
+            o.strategy.to_string(),
+            o.instrument.to_string(),
+            side,
+            order_state(o),
+        );
+        let g = out.entry(key).or_default();
+        g.count += 1;
+        g.notional += dec(o.reserved.0) * dec(o.px.0);
+        g.age_s = g
+            .age_s
+            .max(now_us.saturating_sub(o.accepted_at) as f64 / 1e6);
+    }
+    out
 }
 
 pub fn samples(v: &View<'_>) -> Vec<Sample> {
@@ -183,8 +246,46 @@ pub fn samples(v: &View<'_>) -> Vec<Sample> {
             o.push("oms_upnl", &[("symbol", sym)], u);
         }
     }
+    let mut results = v.strategy_pnl.totals(|sym| {
+        core.ref_px
+            .iter()
+            .find(|(i, _)| i.as_str() == sym)
+            .map(|(_, r)| dec(r.px.0))
+    });
+    results.entry(UNATTRIBUTED.to_string()).or_default();
+    for s in core.config.strategies.keys() {
+        results.entry(s.to_string()).or_default();
+    }
+    for (strategy, r) in &results {
+        for (kind, value) in [("price", r.price), ("funding", r.funding), ("fee", r.fee)] {
+            let l = [("strategy", strategy.as_str()), ("kind", kind)];
+            o.push("oms_strategy_pnl_usdt", &l, value);
+        }
+    }
+    let mut groups = open_order_groups(core, v.now_us);
+    for seen in v.order_groups_seen {
+        groups.entry(seen.clone()).or_default();
+    }
+    for ((strategy, symbol, side, state), g) in &groups {
+        let l = [
+            ("strategy", strategy.as_str()),
+            ("symbol", symbol.as_str()),
+            ("side", *side),
+            ("state", *state),
+        ];
+        o.push("oms_open_order_count", &l, f64::from(g.count));
+        o.push("oms_open_order_notional_usdt", &l, g.notional);
+        o.push("oms_open_order_age_s", &l, g.age_s);
+    }
     if let Some(report) = &core.margin.report {
         o.push("oms_account_value", &[], dec(report.account_value.0));
+        if let Some(mm) = report.account_mm.as_ref().filter(|m| m.margin_balance.0 > 0) {
+            o.push(
+                "oms_account_mm_ratio",
+                &[],
+                dec(mm.maintenance.0) / dec(mm.margin_balance.0),
+            );
+        }
         for p in &report.positions {
             if p.position_value.0 > 0 {
                 let sym = p.instrument.to_string();

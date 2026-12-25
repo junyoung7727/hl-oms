@@ -4,12 +4,13 @@
 
 use crate::cursor;
 use crate::lines::{self, Ctx, OrderInfo};
-use crate::metrics::{self, View};
+use crate::metrics::{self, OrderGroup, View};
 use crate::pnl::Pnl;
 use crate::probe::{FreeSpace, LockProbe, StatusSource};
+use crate::strategy_pnl::{StrategyPnl, UNATTRIBUTED};
 use obs_push::{LogLine, ObsHandle, Sample};
 use oms_core::record::READABLE_RECORD_SCHEMAS;
-use oms_core::{Core, Event, OrderId, Record, Side, WireIdForm};
+use oms_core::{Core, Event, Ledger, OrderId, Record, Side, WireIdForm};
 use oms_journal::{Tail, TailRecord};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::PathBuf;
@@ -60,6 +61,9 @@ pub struct Projector {
     instance_id: u64,
     core: Core,
     pnl: BTreeMap<String, Pnl>,
+    strategy_pnl: StrategyPnl,
+    /// The groups of open orders in the last metrics pass.
+    order_groups: BTreeSet<OrderGroup>,
     tail: Tail,
     status: Box<dyn StatusSource>,
     locks: Box<dyn LockProbe>,
@@ -129,6 +133,8 @@ impl Projector {
             instance_id,
             core: Core::new(instance_id),
             pnl: BTreeMap::new(),
+            strategy_pnl: StrategyPnl::default(),
+            order_groups: BTreeSet::new(),
             tail,
             status,
             locks,
@@ -401,29 +407,82 @@ impl Projector {
         };
         for (i, ev) in rec.events.iter().enumerate() {
             match ev {
-                Event::FillBooked { qty, px, fee, .. } => {
+                Event::FillBooked {
+                    qty,
+                    px,
+                    fee,
+                    venue_ts,
+                    ..
+                } => {
                     if let Some(info) = infos.get(i).and_then(Option::as_ref) {
+                        self.strategy_pnl.trade(
+                            &info.strategy,
+                            &info.instrument,
+                            signed(info.side, qty.0),
+                            f(px.0),
+                            f(fee.0),
+                            *venue_ts,
+                        );
                         let p = self.pnl.entry(info.instrument.clone()).or_default();
                         p.trade(signed(info.side, qty.0), f(px.0), f(fee.0));
                     }
                 }
                 Event::ExternalFillBooked { fill, .. } => {
+                    self.strategy_pnl.trade(
+                        UNATTRIBUTED,
+                        fill.instrument.as_str(),
+                        signed(fill.side, fill.qty.0),
+                        f(fill.px.0),
+                        f(fill.fee.0),
+                        fill.venue_ts,
+                    );
                     let p = self.pnl.entry(fill.instrument.to_string()).or_default();
                     p.trade(signed(fill.side, fill.qty.0), f(fill.px.0), f(fill.fee.0));
                 }
                 Event::VenuePositionChanged { change } => {
+                    self.strategy_pnl.trade(
+                        UNATTRIBUTED,
+                        change.instrument.as_str(),
+                        i128::from(change.qty.0),
+                        f(change.px.0),
+                        0.0,
+                        change.venue_ts,
+                    );
                     let p = self.pnl.entry(change.instrument.to_string()).or_default();
                     p.trade(i128::from(change.qty.0), f(change.px.0), 0.0);
                 }
                 Event::PositionAdjusted {
-                    instrument, delta, ..
+                    instrument,
+                    ledger,
+                    delta,
+                    ..
                 } => {
+                    let owner = match ledger {
+                        Ledger::Strategy(s) => s.as_str(),
+                        Ledger::Unattributed => UNATTRIBUTED,
+                    };
+                    let mark = self.core.ref_px.get(instrument).map(|r| f(r.px.0));
+                    self.strategy_pnl.adjust(
+                        owner,
+                        instrument.as_str(),
+                        i128::from(delta.0),
+                        mark,
+                        rec.at,
+                    );
                     self.pnl
                         .entry(instrument.to_string())
                         .or_default()
                         .shift(i128::from(delta.0));
                 }
+                Event::RefPriceUpdated { instrument, px, .. } => {
+                    self.strategy_pnl.mark(instrument.as_str(), f(px.0));
+                }
                 Event::FundingBooked { funding } => {
+                    self.strategy_pnl.funding(
+                        funding.instrument.as_str(),
+                        f(funding.amount.0),
+                        funding.venue_ts,
+                    );
                     self.pnl
                         .entry(funding.instrument.to_string())
                         .or_default()
@@ -621,6 +680,8 @@ impl Projector {
         let mut out = metrics::samples(&View {
             core: &self.core,
             pnl: &self.pnl,
+            strategy_pnl: &self.strategy_pnl,
+            order_groups_seen: &self.order_groups,
             venue: &self.s.venue,
             now_us,
             up: self.up,
@@ -636,6 +697,11 @@ impl Projector {
             rejected_lines: self.seen_rejected,
         });
         self.holds_seen.extend(holds);
+        if self.caught_up {
+            self.order_groups = metrics::open_order_groups(&self.core, now_us)
+                .into_keys()
+                .collect();
+        }
         if self
             .last_disk_us
             .is_none_or(|t| now_us.saturating_sub(t) >= self.s.disk_every_us)

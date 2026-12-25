@@ -24,6 +24,7 @@ pub mod cursor;
 pub mod lines;
 pub mod metrics;
 pub mod pnl;
+pub mod strategy_pnl;
 pub mod probe;
 pub mod projector;
 
