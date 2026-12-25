@@ -16,8 +16,10 @@
 //!   the adjustment just before it on the instrument, at most 10 minutes
 //!   earlier, is the opposite one of another book, the two are a transfer:
 //!   the second gets the price of the first and the total does not change.
-//!   The journal does not link the two, so a transfer in unequal parts is
-//!   not recognised.
+//!   The journal does not link the two: a transfer in unequal parts, or with
+//!   another adjustment between its halves, is not recognised, and a lone
+//!   correction can be taken for a half. The total is then off by the
+//!   quantity × the price move between the two.
 //! - Without a reference price the last trade gives the price. With neither,
 //!   an adjusted quantity counts from the first price seen.
 //! - Funding with no position left to share by belongs to [`UNATTRIBUTED`].
