@@ -7,11 +7,12 @@
 //! memory peak and cap, CPU) to the loopback VictoriaMetrics for the crypto
 //! dashboard.
 //!
-//! Only five jobs are accepted: `md-lake-seal@<venue>.service`,
+//! Only six jobs are accepted: `md-lake-seal@<venue>.service`,
 //! `md-archiver@<venue>.service`, `crypto-lake-audit@<venue>.service` with a
-//! venue of `[a-z0-9_-]+`, `oms-export.service` and `macro.service` (its
-//! unit file is in another repository). Anything else is refused before
-//! the unit state is read or anything is posted.
+//! venue of `[a-z0-9_-]+`, `oms-export.service`, `macro.service` and
+//! `kr.service` (the unit files of the last two are in another repository).
+//! Anything else is refused before the unit state is read or anything is
+//! posted.
 //!
 //! Time: `startsAt`, `endsAt`, the gauges' timestamp and
 //! `daily_job_last_end_ts` come from the wall clock given to [`run`]
@@ -36,13 +37,14 @@ pub const METRICS_PATH: &str = "/api/v1/import/prometheus";
 /// than one daily period, so a daily job that keeps failing stays firing
 /// (판단(모델 아님)).
 pub const FIRING_FOR: Duration = Duration::from_secs(26 * 3600);
-/// The same for `macro.service`, which runs from Tuesday to Saturday: longer
-/// than Saturday's start to the end of Tuesday's run (72 h and its 30 min
-/// limit).
-pub const MACRO_FIRING_FOR: Duration = Duration::from_secs(74 * 3600);
+/// The same for `macro.service` and `kr.service`, which do not run on two
+/// days of the week: longer than the last start before them to the end of
+/// the next run (72 h and a limit of 30 or 60 min).
+pub const FIVE_DAY_FIRING_FOR: Duration = Duration::from_secs(74 * 3600);
 /// The jobs without a venue.
 pub const EXPORT_UNIT: &str = "oms-export.service";
 pub const MACRO_UNIT: &str = "macro.service";
+pub const KR_UNIT: &str = "kr.service";
 
 const USAGE: &str = "usage: daily-job-alert --alertmanager 127.0.0.1:<port> --vm 127.0.0.1:<port> fire|resolve <unit>";
 
@@ -95,6 +97,7 @@ enum Kind {
     Audit,
     Export,
     Macro,
+    Kr,
 }
 
 const VENUE_TEMPLATES: &[Kind] = &[Kind::Seal, Kind::Archiver, Kind::Audit];
@@ -108,12 +111,13 @@ impl Kind {
             Kind::Audit => "crypto-lake-audit",
             Kind::Export => "oms-export",
             Kind::Macro => "macro",
+            Kind::Kr => "kr",
         }
     }
 
     fn firing_for(self) -> Duration {
         match self {
-            Kind::Macro => MACRO_FIRING_FOR,
+            Kind::Macro | Kind::Kr => FIVE_DAY_FIRING_FOR,
             Kind::Seal | Kind::Archiver | Kind::Audit | Kind::Export => FIRING_FOR,
         }
     }
@@ -127,7 +131,11 @@ struct Job<'a> {
 
 /// The job of a unit name, or why it is refused.
 fn job(unit: &str) -> Result<Job<'_>, String> {
-    for (name, kind) in [(EXPORT_UNIT, Kind::Export), (MACRO_UNIT, Kind::Macro)] {
+    for (name, kind) in [
+        (EXPORT_UNIT, Kind::Export),
+        (MACRO_UNIT, Kind::Macro),
+        (KR_UNIT, Kind::Kr),
+    ] {
         if unit == name {
             return Ok(Job {
                 unit,
@@ -136,7 +144,7 @@ fn job(unit: &str) -> Result<Job<'_>, String> {
             });
         }
     }
-    let refused = || format!("unit {unit:?} is not one of the five daily jobs");
+    let refused = || format!("unit {unit:?} is not one of the six daily jobs");
     let (template, venue) = unit
         .strip_suffix(".service")
         .and_then(|r| r.split_once('@'))
@@ -199,6 +207,7 @@ fn summary(job: &Job, mode: Mode, outcome: Option<&(String, u32)>) -> String {
         Kind::Audit => "레이크 감사(verify와 qdp 감사기)",
         Kind::Export => "저널 내보내기",
         Kind::Macro => "거시지표 수집",
+        Kind::Kr => "한국 데이터 수집",
     };
     let unit = job.unit;
     if mode == Mode::Resolve {
@@ -225,7 +234,7 @@ fn summary(job: &Job, mode: Mode, outcome: Option<&(String, u32)>) -> String {
         }
         Kind::Audit => " 종료 코드의 뜻은 docs/runbook.md 11.4.",
         Kind::Export => " 종료 코드의 뜻은 docs/runbook.md 11.5.",
-        Kind::Macro => {
+        Kind::Macro | Kind::Kr => {
             " 종료 코드: 1 예상하지 못한 오류, 2 설정 오류, 3 다른 실행이 도는 중, 4 지표나 로그 전송 실패."
         }
     };

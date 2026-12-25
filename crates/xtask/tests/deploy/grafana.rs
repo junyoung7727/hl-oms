@@ -129,7 +129,7 @@ const SYSTEM_UID: &str = "system";
 const FAILED_JOBS_TITLE: &str = "매일 도는 작업이 실패했을 때";
 const FAILED_JOBS_ALERT: &str = "[MON P2] DailyJobFailed";
 const FAILED_JOBS_COMMAND: &str =
-    "systemctl list-units --failed 'md-*' 'crypto-lake-audit*' 'oms-export*' 'macro.service'";
+    "systemctl list-units --failed 'md-*' 'crypto-lake-audit*' 'oms-export*' 'macro.service' 'kr.service'";
 /// G8: the dashboards (uid, title). The macro board is quant-data-platform's.
 const BOARDS: &[(&str, &str)] = &[
     ("quality", "데이터 품질"),

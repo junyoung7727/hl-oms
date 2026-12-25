@@ -998,7 +998,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "매일(또는 매시) 자동으로 도는 작업 넷(파일 마감 `md-lake-seal@`, 정리본 만들기 `md-archiver@`, 데이터 감사 `crypto-lake-audit@`, 주문 기록 내보내기 `oms-export`)의 결과는 **코인** 화면에서 봐요: 마지막 성공·실패, 걸린 시간, 메모리 최대치와 상한, CPU. 거시지표 수집(`macro.service`)의 결과는 **거시** 화면에 있어요.\n\n하나가 실패하면 텔레그램에 `[MON P2] DailyJobFailed`가 와요(소리 없음). 같은 작업이 다음에 성공하면 '해소' 문자가 와요.\n\n알림 발송기(Alertmanager)나 텔레그램 중계(`tg-relay`)가 죽어 있으면 문자가 안 와요. 작업 처리기가 지표 저장소에 결과를 못 보냈으면 그 화면에도 안 나와요. 그럴 때는 이 PC 터미널에서 직접 확인해요:\n\n```\nsystemctl list-units --failed 'md-*' 'crypto-lake-audit*' 'oms-export*' 'macro.service'\n```\n\n아무것도 안 나오면 실패한 작업이 없어요. 자세한 절차: docs/runbook.md 11장."
+        "content": "매일(또는 매시) 자동으로 도는 작업 넷(파일 마감 `md-lake-seal@`, 정리본 만들기 `md-archiver@`, 데이터 감사 `crypto-lake-audit@`, 주문 기록 내보내기 `oms-export`)의 결과는 **코인** 화면에서 봐요: 마지막 성공·실패, 걸린 시간, 메모리 최대치와 상한, CPU. 거시지표 수집(`macro.service`)의 결과는 **거시** 화면에 있어요.\n\n하나가 실패하면 텔레그램에 `[MON P2] DailyJobFailed`가 와요(소리 없음). 같은 작업이 다음에 성공하면 '해소' 문자가 와요.\n\n알림 발송기(Alertmanager)나 텔레그램 중계(`tg-relay`)가 죽어 있으면 문자가 안 와요. 작업 처리기가 지표 저장소에 결과를 못 보냈으면 그 화면에도 안 나와요. 그럴 때는 이 PC 터미널에서 직접 확인해요:\n\n```\nsystemctl list-units --failed 'md-*' 'crypto-lake-audit*' 'oms-export*' 'macro.service' 'kr.service'\n```\n\n아무것도 안 나오면 실패한 작업이 없어요. 자세한 절차: docs/runbook.md 11장."
       }
     }
   ],
