@@ -658,10 +658,10 @@ mainnet은 `[kill]` 없이 시작하지 않는다. testnet과 가상 거래소�
 |---|---|---|
 | 1 | 매시 봉인이 끝난 뒤(10분 이후) 봉인·아카이버·감사 타이머 셋을 멈춘다 | `systemctl list-timers`에 셋이 없음 |
 | 2 | `/opt/qdp-crypto`를 계약 3의 qdp main으로 올린다 | `uv run --no-sync python -c "from quant_data.crypto import CONTRACT_VER; print(CONTRACT_VER)"` = 3 |
-| 3 | 사용자 `hllake`를 만들고 `/etc/md-collector/telegram.json`을 둔다(2.2, 2.4) | `sudo -u hllake test -r` 성공 |
+| 3 | 사용자 `hllake`를 만들고 `/etc/md-collector/telegram.json`을 둔다(2.2, 2.4). 설치된 `/etc/md-collector/bybit.toml`의 `[alert] telegram`도 이 경로로 고친다. 옛 경로 `/etc/hl-oms/telegram.json`은 `hllake`가 읽지 못해 수집기가 종료 코드 2로 멈추고 다시 뜨지 않는다 | `sudo -u hllake test -r /etc/md-collector/telegram.json` 성공 |
 | 4 | `md-collector`, `md-lake`, `md-archiver`를 깨끗한 main에서 빌드해 넣고 단위 넷과 감사 스크립트를 넣는다. `daemon-reload` | `md-archiver version`의 첫 숫자가 0이 아님 |
-| 5 | 수집기를 멈추고 `crypto/l0`, `crypto/l1`, `crypto/audit`의 소유자를 `hllake`로 바꾼 뒤 수집기를 켠다. 그동안의 시세는 `gap`에 남는다 | `journalctl -u md-collector@bybit`에 오류 없음, 하트비트가 다시 옴 |
-| 6 | 잠금 아래서 `hllake`로 `md-archiver run --lake <레이크> --venue bybit --rebuild 2026-11-29..<어제> --threads 1`을 돌린다(`--vm` 없이, U-25). `--threads 2`는 연습에서 4 GiB를 넘어 강제 종료됐다 | 날짜마다 `gap` 파일의 `builder_ver`가 4의 숫자 |
+| 5 | `sudo -u hllake md-collector check --config /etc/md-collector/bybit.toml`이 0인지 본다. root로 돌리면 못 읽는 파일도 통과한다. 수집기를 멈추고 `crypto/l0`, `crypto/l1`, `crypto/audit`의 소유자를 `hllake`로 바꾼 뒤 수집기를 켠다. 그동안의 시세는 `gap`에 남는다 | `journalctl -u md-collector@bybit`에 오류 없음, 하트비트가 다시 옴 |
+| 6 | `sudo touch /run/lock/hl-oms-daily.lock`(파일의 주인이 root여야 `oms-export`가 연다). 잠금 아래서 `hllake`로 `md-archiver run --lake <레이크> --venue bybit --rebuild 2026-11-29..<어제> --threads 1`을 돌린다(`--vm` 없이, U-25). `--threads 2`는 연습에서 4 GiB를 넘어 강제 종료됐다 | 날짜마다 `gap` 파일의 `builder_ver`가 4의 숫자 |
 | 7 | 감사를 한 번 돌리고 타이머 셋을 켠다 | 날짜가 모두 `clean`, `2026-12-22`는 `no_data` |
 
 되돌리기: 옛 실행 파일과 단위, 옛 qdp로 바꾸고 소유자를 root로 돌린 뒤, 새로 만든 날짜를 옛 아카이버로 `--rebuild`한다. `raw_data`(`crypto/l0`)는 바뀌지 않는다.
@@ -749,12 +749,14 @@ mainnet은 `mainnet_confirmed = true`가 있어야 열린다(U-09). 증거금 �
 | `Result=oom-kill` | `MemoryMax=4G`를 넘었다. 뒤 날짜도 모두 막힌다. 아래처럼 더 높은 상한으로 한 번 돌린다 |
 
 ```sh
+# 둘 다 hllake로 돌린다: root가 만든 날짜 폴더에는 매일 도는 작업이 쓰지 못한다
 # 메모리 상한에 걸린 날짜를 손으로 만든다(8G는 예. free -g로 여유를 먼저 본다)
-sudo systemd-run --wait -p MemoryMax=8G /usr/bin/flock /run/lock/hl-oms-daily.lock \
+sudo touch /run/lock/hl-oms-daily.lock
+sudo systemd-run --wait -p User=hllake -p Group=hllake -p MemoryMax=8G /usr/bin/flock /run/lock/hl-oms-daily.lock \
   /usr/local/bin/md-archiver run --venue bybit --lake /mnt/nvme/lake --threads 1 --vm 127.0.0.1:8428
 
 # 파서를 고친 뒤 날짜를 다시 만든다. --vm을 주면 그 날짜의 지표가 한 번 더 남으므로 뺀다
-sudo flock /run/lock/hl-oms-daily.lock md-archiver run --venue bybit --lake /mnt/nvme/lake --threads 1 --rebuild 2026-12-01..2026-12-03
+sudo -u hllake flock /run/lock/hl-oms-daily.lock md-archiver run --venue bybit --lake /mnt/nvme/lake --threads 1 --rebuild 2026-12-01..2026-12-03
 ```
 
 `--retain-l1-days`(오래된 L1 지우기)는 꺼 둔다. 켜려면 바로 앞에 qdp 감사기의 `--full` 실행이 있어야 한다. 감사 결과가 `clean`인 날짜의 `book_msg`·`trade`·`ticker`만 지우고 L0는 건드리지 않는다.
@@ -773,12 +775,12 @@ sudo flock /run/lock/hl-oms-daily.lock md-archiver run --venue bybit --lake /mnt
 | 5 | 감사는 됐지만 어느 날짜의 verify가 돌지 못했다 | 아래 |
 | 6 | 감사와 verify는 됐지만 값 대조가 차이를 찾았거나 돌지 못했거나, 3일이 넘은 날짜의 Bybit 파일이 없다 | `journalctl -u crypto-lake-audit@bybit`의 `"status": "fail"` 줄에서 날짜와 종류를 본다. 대조한 날짜는 다시 대조하지 않으므로 다음 날 알림이 풀려도 차이는 남아 있다 |
 
-값 대조(ADR-054)는 Bybit의 체결 파일을 `/var/lib/qdp-crypto-audit/venue-files/`에 받아 `lake_house`의 체결·호가와 비교하고 받은 파일을 지운다. 한 번에 오래된 것부터 7일치이고 날짜마다 약 250 MB와 1분이다. 결과는 `/var/lib/qdp-crypto-audit/values-bybit.json`에 남고, 칸의 뜻은 qdp의 `quant_data/crypto/values.py`에 있다.
+값 대조(ADR-054)는 Bybit의 체결 파일을 `/var/lib/qdp-crypto-audit/venue-files/`에 받아 `lake_house`의 체결·호가와 비교하고 받은 파일을 지운다. 한 번에 최근 날짜부터 7일치이고 날짜마다 약 250 MB와 1분이다. 결과는 `/var/lib/qdp-crypto-audit/values-bybit.json`에 남고, 칸의 뜻은 qdp의 `quant_data/crypto/values.py`에 있다.
 
 스크립트는 9일보다 오래된 날짜를 다시 verify하지 않는다. 코드 5가 이어지면 그 전에 원인을 고친다. 밀린 봉인이 한꺼번에 풀렸거나, `md-lake seal-days`를 돌렸거나, 02:30 무렵 시계가 뒤로 갔으면(12.3) 해당 날짜를 손으로 verify한다:
 
 ```sh
-sudo md-lake verify --venue bybit --lake /mnt/nvme/lake --date <YYYY-MM-DD> --json
+sudo -u hllake md-lake verify --venue bybit --lake /mnt/nvme/lake --date <YYYY-MM-DD> --json
 ```
 
 ### 11.5 내보내기 (`oms-export`)

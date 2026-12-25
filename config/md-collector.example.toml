@@ -42,5 +42,5 @@ slow_ms = 10000               # 설치 값 20000 이하(생존 알림이 이 주
 queue_lines = 100000
 
 [alert]                       # 직접 알림 [MD P1]
-telegram = "/etc/hl-oms/telegram.json"   # git 저장소 밖, 0600
+telegram = "/etc/md-collector/telegram.json"   # hllake가 읽는다. git 저장소 밖, 0600
 # state_file: 기본값은 $RUNTIME_DIRECTORY/alert-state.json

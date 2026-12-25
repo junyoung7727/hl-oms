@@ -1,6 +1,7 @@
 # Not installed or enabled by this repository: docs/runbook.md 2.
 # Instance = venue. Runs md-lake verify on the changed dates of the last 9
-# days, then the qdp auditor (bin/crypto-lake-audit.sh; exit statuses in §4).
+# days, then the qdp auditor (bin/crypto-lake-audit.sh; exit statuses in
+# docs/runbook.md 11.4).
 [Unit]
 Description=Lake verify and qdp audit for %i
 # After downtime all daily timers fire at boot: the archiver goes first.
@@ -29,7 +30,7 @@ StateDirectory=qdp-crypto-audit
 CacheDirectory=qdp-crypto-audit
 # verify writes only crypto/l0/_verify, the auditor only crypto/audit; the
 # more specific path wins. A path here that does not exist makes the unit
-# fail at set-up: create all four before the first run (§8).
+# fail at set-up: create all four before the first run (docs/runbook.md 2.2).
 ReadOnlyPaths=/mnt/nvme/lake/crypto/l0 /mnt/nvme/lake/crypto/l1
 ReadWritePaths=/mnt/nvme/lake/crypto/l0/_verify /mnt/nvme/lake/crypto/audit
 # The daily-job cap, under the daily-job lock below (ADR-035).

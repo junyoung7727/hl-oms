@@ -139,7 +139,7 @@
         "venue": "bybit"
        },
        "exp_annotations": {
-        "summary": "bybit OMS가 30초 넘게 상태 API에 답하지 않는다. 계획된 정지(런북 3.3)나 재부팅 뒤(3.2)가 아니면 systemctl status oms-node와 journalctl -u oms-node로 종료 원인을 보고 사람이 다시 띄운다(§13.6)."
+        "summary": "bybit OMS가 30초 넘게 상태 API에 답하지 않는다. 계획된 정지(런북 3.3)나 재부팅 뒤(3.2)가 아니면 systemctl status oms-node와 journalctl -u oms-node로 종료 원인을 보고 사람이 다시 띄운다(런북 1)."
        }
       }
      ]
