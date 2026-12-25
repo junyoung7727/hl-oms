@@ -634,14 +634,13 @@ fn history() -> Value {
 }
 
 fn board() -> Value {
-    let mut board: Value = serde_json::from_str(COMMITTED).unwrap_or_default();
+    let mut board: Value = serde_json::from_str(COMMITTED).expect("crypto.json is JSON");
     for made in [canvas(), history()] {
-        let old = board["panels"]
+        // Without the panel the DAG would leave the board unnoticed.
+        *board["panels"]
             .as_array_mut()
-            .and_then(|all| all.iter_mut().find(|p| p["id"] == made["id"]));
-        if let Some(old) = old {
-            *old = made;
-        }
+            .and_then(|all| all.iter_mut().find(|p| p["id"] == made["id"]))
+            .expect("crypto.json has the panels 1 and 2") = made.clone();
     }
     board
 }

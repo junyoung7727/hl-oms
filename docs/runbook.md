@@ -894,7 +894,7 @@ WHERE kind = 'clock_step';
    ```
 
 3. `summary`를 고치면 `vmalert/tests/*.test.json`의 `exp_annotations`도 같은 글로 고친다.
-4. 2.3의 설치 명령으로 넣고 그 단위를 다시 시작한다. Grafana 화면은 파일만 바꾸면 다시 읽는다. `grafana.ini`를 넣었으면 `http_addr`를 다시 바꾼다.
+4. 2.3의 설치 명령으로 넣고 그 단위를 다시 시작한다. 설치 명령은 파일을 지우지 않으므로, `install.toml`에서 뺀 화면은 `/etc/hl-oms-obs/grafana/dashboards/`에서 손으로 지운다(`macro.json`은 quant-data-platform의 것이다). Grafana 화면은 파일만 바꾸면 다시 읽는다. `grafana.ini`를 넣었으면 `http_addr`를 다시 바꾼다.
 
 관리자 암호 파일을 첫 시작 뒤에 바꾸면 이렇게 맞춘다(시험하지 않았다):
 

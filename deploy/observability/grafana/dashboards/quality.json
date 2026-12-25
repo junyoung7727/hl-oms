@@ -43,7 +43,7 @@
       "id": 1,
       "type": "stat",
       "title": "코인 · SLOs met",
-      "description": "SLIs whose 28-day mean reaches the target. Click the title to open the pipeline's board.",
+      "description": "SLIs whose 28-day mean reaches the target; one without new values does not count. Click the title to open the pipeline's board.",
       "gridPos": {
         "x": 0,
         "y": 0,
@@ -61,7 +61,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "min(sum by (venue) (avg_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"completeness\"}[28d]) >= bool 0.99 or avg_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"uniqueness\"}[28d]) >= bool 1 or avg_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"validity\"}[28d]) >= bool 0.999 or avg_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"accuracy\"}[28d]) >= bool 1 or avg_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"timeliness\"}[28d]) >= bool 0.99))",
+          "expr": "min(sum by (venue) (((avg_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"completeness\"}[28d]) and last_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"completeness\"}[4d])) >= bool 0.99) or ((avg_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"uniqueness\"}[28d]) and last_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"uniqueness\"}[4d])) >= bool 1) or ((avg_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"validity\"}[28d]) and last_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"validity\"}[4d])) >= bool 0.999) or ((avg_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"accuracy\"}[28d]) and last_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"accuracy\"}[4d])) >= bool 1) or ((avg_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"timeliness\"}[28d]) and last_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"timeliness\"}[4d])) >= bool 0.99)))",
           "legendFormat": "met",
           "instant": true,
           "range": false,
@@ -121,7 +121,7 @@
       "id": 2,
       "type": "stat",
       "title": "Completeness ≥ 99%",
-      "description": "Large: 28-day mean, which the SLO compares with the target. Small: latest value.",
+      "description": "28-day mean: the SLO compares it with the target. It is empty when no new value came for 4 days. latest: the newest value.",
       "gridPos": {
         "x": 4,
         "y": 0,
@@ -139,7 +139,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "min(avg_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"completeness\"}[28d]))",
+          "expr": "min(avg_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"completeness\"}[28d]) and last_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"completeness\"}[4d]))",
           "legendFormat": "28-day mean",
           "instant": true,
           "range": false,
@@ -151,7 +151,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "min(last_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"completeness\"}[3d]))",
+          "expr": "min(last_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"completeness\"}[4d]))",
           "legendFormat": "latest",
           "instant": true,
           "range": false,
@@ -221,7 +221,7 @@
       "id": 3,
       "type": "stat",
       "title": "Uniqueness ≥ 100%",
-      "description": "Large: 28-day mean, which the SLO compares with the target. Small: latest value.",
+      "description": "28-day mean: the SLO compares it with the target. It is empty when no new value came for 4 days. latest: the newest value.",
       "gridPos": {
         "x": 8,
         "y": 0,
@@ -239,7 +239,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "min(avg_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"uniqueness\"}[28d]))",
+          "expr": "min(avg_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"uniqueness\"}[28d]) and last_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"uniqueness\"}[4d]))",
           "legendFormat": "28-day mean",
           "instant": true,
           "range": false,
@@ -251,7 +251,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "min(last_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"uniqueness\"}[3d]))",
+          "expr": "min(last_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"uniqueness\"}[4d]))",
           "legendFormat": "latest",
           "instant": true,
           "range": false,
@@ -262,7 +262,7 @@
         "defaults": {
           "noValue": "NO DATA",
           "unit": "percentunit",
-          "decimals": 2,
+          "decimals": 4,
           "color": {
             "mode": "thresholds"
           },
@@ -321,7 +321,7 @@
       "id": 4,
       "type": "stat",
       "title": "Validity ≥ 99.9%",
-      "description": "Large: 28-day mean, which the SLO compares with the target. Small: latest value.",
+      "description": "28-day mean: the SLO compares it with the target. It is empty when no new value came for 4 days. latest: the newest value.",
       "gridPos": {
         "x": 12,
         "y": 0,
@@ -339,7 +339,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "min(avg_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"validity\"}[28d]))",
+          "expr": "min(avg_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"validity\"}[28d]) and last_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"validity\"}[4d]))",
           "legendFormat": "28-day mean",
           "instant": true,
           "range": false,
@@ -351,7 +351,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "min(last_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"validity\"}[3d]))",
+          "expr": "min(last_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"validity\"}[4d]))",
           "legendFormat": "latest",
           "instant": true,
           "range": false,
@@ -421,7 +421,7 @@
       "id": 5,
       "type": "stat",
       "title": "Accuracy ≥ 100%",
-      "description": "Large: 28-day mean, which the SLO compares with the target. Small: latest value.",
+      "description": "28-day mean: the SLO compares it with the target. It is empty when no new value came for 4 days. latest: the newest value.",
       "gridPos": {
         "x": 16,
         "y": 0,
@@ -439,7 +439,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "min(avg_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"accuracy\"}[28d]))",
+          "expr": "min(avg_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"accuracy\"}[28d]) and last_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"accuracy\"}[4d]))",
           "legendFormat": "28-day mean",
           "instant": true,
           "range": false,
@@ -451,7 +451,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "min(last_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"accuracy\"}[3d]))",
+          "expr": "min(last_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"accuracy\"}[4d]))",
           "legendFormat": "latest",
           "instant": true,
           "range": false,
@@ -462,7 +462,7 @@
         "defaults": {
           "noValue": "NO DATA",
           "unit": "percentunit",
-          "decimals": 2,
+          "decimals": 4,
           "color": {
             "mode": "thresholds"
           },
@@ -521,7 +521,7 @@
       "id": 6,
       "type": "stat",
       "title": "Timeliness ≥ 99%",
-      "description": "Large: 28-day mean, which the SLO compares with the target. Small: latest value.",
+      "description": "28-day mean: the SLO compares it with the target. It is empty when no new value came for 4 days. latest: the newest value.",
       "gridPos": {
         "x": 20,
         "y": 0,
@@ -539,7 +539,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "min(avg_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"timeliness\"}[28d]))",
+          "expr": "min(avg_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"timeliness\"}[28d]) and last_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"timeliness\"}[4d]))",
           "legendFormat": "28-day mean",
           "instant": true,
           "range": false,
@@ -551,7 +551,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "min(last_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"timeliness\"}[3d]))",
+          "expr": "min(last_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"timeliness\"}[4d]))",
           "legendFormat": "latest",
           "instant": true,
           "range": false,
@@ -621,7 +621,7 @@
       "id": 7,
       "type": "stat",
       "title": "거시 · SLOs met",
-      "description": "SLIs whose 28-day mean reaches the target. Click the title to open the pipeline's board.",
+      "description": "SLIs whose 28-day mean reaches the target; one without new values does not count. Click the title to open the pipeline's board.",
       "gridPos": {
         "x": 0,
         "y": 5,
@@ -639,7 +639,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "min(sum by (venue) (avg_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"completeness\"}[28d]) >= bool 0.99 or avg_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"uniqueness\"}[28d]) >= bool 1 or avg_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"validity\"}[28d]) >= bool 0.99 or avg_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"accuracy\"}[28d]) >= bool 1 or avg_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"timeliness\"}[28d]) >= bool 0.99))",
+          "expr": "min(sum by (venue) (((avg_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"completeness\"}[28d]) and last_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"completeness\"}[1h])) >= bool 0.99) or ((avg_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"uniqueness\"}[28d]) and last_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"uniqueness\"}[1h])) >= bool 1) or ((avg_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"validity\"}[28d]) and last_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"validity\"}[1h])) >= bool 0.99) or ((avg_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"accuracy\"}[28d]) and last_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"accuracy\"}[1h])) >= bool 1) or ((avg_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"timeliness\"}[28d]) and last_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"timeliness\"}[1h])) >= bool 0.99)))",
           "legendFormat": "met",
           "instant": true,
           "range": false,
@@ -699,7 +699,7 @@
       "id": 8,
       "type": "stat",
       "title": "Completeness ≥ 99%",
-      "description": "Large: 28-day mean, which the SLO compares with the target. Small: latest value.",
+      "description": "28-day mean: the SLO compares it with the target. It is empty when no new value came for 1 hour. latest: the newest value.",
       "gridPos": {
         "x": 4,
         "y": 5,
@@ -717,7 +717,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "min(avg_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"completeness\"}[28d]))",
+          "expr": "min(avg_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"completeness\"}[28d]) and last_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"completeness\"}[1h]))",
           "legendFormat": "28-day mean",
           "instant": true,
           "range": false,
@@ -729,7 +729,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "min(last_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"completeness\"}[3d]))",
+          "expr": "min(last_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"completeness\"}[1h]))",
           "legendFormat": "latest",
           "instant": true,
           "range": false,
@@ -799,7 +799,7 @@
       "id": 9,
       "type": "stat",
       "title": "Uniqueness ≥ 100%",
-      "description": "Large: 28-day mean, which the SLO compares with the target. Small: latest value.",
+      "description": "28-day mean: the SLO compares it with the target. It is empty when no new value came for 1 hour. latest: the newest value.",
       "gridPos": {
         "x": 8,
         "y": 5,
@@ -817,7 +817,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "min(avg_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"uniqueness\"}[28d]))",
+          "expr": "min(avg_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"uniqueness\"}[28d]) and last_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"uniqueness\"}[1h]))",
           "legendFormat": "28-day mean",
           "instant": true,
           "range": false,
@@ -829,7 +829,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "min(last_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"uniqueness\"}[3d]))",
+          "expr": "min(last_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"uniqueness\"}[1h]))",
           "legendFormat": "latest",
           "instant": true,
           "range": false,
@@ -840,7 +840,7 @@
         "defaults": {
           "noValue": "NO DATA",
           "unit": "percentunit",
-          "decimals": 2,
+          "decimals": 4,
           "color": {
             "mode": "thresholds"
           },
@@ -899,7 +899,7 @@
       "id": 10,
       "type": "stat",
       "title": "Validity ≥ 99%",
-      "description": "Large: 28-day mean, which the SLO compares with the target. Small: latest value.",
+      "description": "28-day mean: the SLO compares it with the target. It is empty when no new value came for 1 hour. latest: the newest value.",
       "gridPos": {
         "x": 12,
         "y": 5,
@@ -917,7 +917,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "min(avg_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"validity\"}[28d]))",
+          "expr": "min(avg_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"validity\"}[28d]) and last_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"validity\"}[1h]))",
           "legendFormat": "28-day mean",
           "instant": true,
           "range": false,
@@ -929,7 +929,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "min(last_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"validity\"}[3d]))",
+          "expr": "min(last_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"validity\"}[1h]))",
           "legendFormat": "latest",
           "instant": true,
           "range": false,
@@ -999,7 +999,7 @@
       "id": 11,
       "type": "stat",
       "title": "Accuracy ≥ 100%",
-      "description": "Large: 28-day mean, which the SLO compares with the target. Small: latest value.",
+      "description": "28-day mean: the SLO compares it with the target. It is empty when no new value came for 1 hour. latest: the newest value.",
       "gridPos": {
         "x": 16,
         "y": 5,
@@ -1017,7 +1017,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "min(avg_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"accuracy\"}[28d]))",
+          "expr": "min(avg_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"accuracy\"}[28d]) and last_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"accuracy\"}[1h]))",
           "legendFormat": "28-day mean",
           "instant": true,
           "range": false,
@@ -1029,7 +1029,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "min(last_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"accuracy\"}[3d]))",
+          "expr": "min(last_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"accuracy\"}[1h]))",
           "legendFormat": "latest",
           "instant": true,
           "range": false,
@@ -1040,7 +1040,7 @@
         "defaults": {
           "noValue": "NO DATA",
           "unit": "percentunit",
-          "decimals": 2,
+          "decimals": 4,
           "color": {
             "mode": "thresholds"
           },
@@ -1099,7 +1099,7 @@
       "id": 12,
       "type": "stat",
       "title": "Timeliness ≥ 99%",
-      "description": "Large: 28-day mean, which the SLO compares with the target. Small: latest value.",
+      "description": "28-day mean: the SLO compares it with the target. It is empty when no new value came for 1 hour. latest: the newest value.",
       "gridPos": {
         "x": 20,
         "y": 5,
@@ -1117,7 +1117,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "min(avg_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"timeliness\"}[28d]))",
+          "expr": "min(avg_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"timeliness\"}[28d]) and last_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"timeliness\"}[1h]))",
           "legendFormat": "28-day mean",
           "instant": true,
           "range": false,
@@ -1129,7 +1129,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "min(last_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"timeliness\"}[3d]))",
+          "expr": "min(last_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"timeliness\"}[1h]))",
           "legendFormat": "latest",
           "instant": true,
           "range": false,
@@ -1216,7 +1216,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "max(avg_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"completeness\"}[28d] offset -1d) < bool 0.99)",
+          "expr": "max((avg_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"completeness\"}[28d] offset -1d) and last_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"completeness\"}[4d] offset -1d)) < bool 0.99)",
           "legendFormat": "코인 · Completeness",
           "instant": false,
           "range": true,
@@ -1228,7 +1228,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "max(avg_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"uniqueness\"}[28d] offset -1d) < bool 1)",
+          "expr": "max((avg_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"uniqueness\"}[28d] offset -1d) and last_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"uniqueness\"}[4d] offset -1d)) < bool 1)",
           "legendFormat": "코인 · Uniqueness",
           "instant": false,
           "range": true,
@@ -1240,7 +1240,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "max(avg_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"validity\"}[28d] offset -1d) < bool 0.999)",
+          "expr": "max((avg_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"validity\"}[28d] offset -1d) and last_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"validity\"}[4d] offset -1d)) < bool 0.999)",
           "legendFormat": "코인 · Validity",
           "instant": false,
           "range": true,
@@ -1252,7 +1252,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "max(avg_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"accuracy\"}[28d] offset -1d) < bool 1)",
+          "expr": "max((avg_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"accuracy\"}[28d] offset -1d) and last_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"accuracy\"}[4d] offset -1d)) < bool 1)",
           "legendFormat": "코인 · Accuracy",
           "instant": false,
           "range": true,
@@ -1264,7 +1264,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "max(avg_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"timeliness\"}[28d] offset -1d) < bool 0.99)",
+          "expr": "max((avg_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"timeliness\"}[28d] offset -1d) and last_over_time(data_sli_ratio{pipeline=\"crypto\",sli=\"timeliness\"}[4d] offset -1d)) < bool 0.99)",
           "legendFormat": "코인 · Timeliness",
           "instant": false,
           "range": true,
@@ -1276,7 +1276,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "max(avg_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"completeness\"}[28d] offset -1d) < bool 0.99)",
+          "expr": "max((avg_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"completeness\"}[28d] offset -1d) and last_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"completeness\"}[1d] offset -1d)) < bool 0.99)",
           "legendFormat": "거시 · Completeness",
           "instant": false,
           "range": true,
@@ -1288,7 +1288,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "max(avg_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"uniqueness\"}[28d] offset -1d) < bool 1)",
+          "expr": "max((avg_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"uniqueness\"}[28d] offset -1d) and last_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"uniqueness\"}[1d] offset -1d)) < bool 1)",
           "legendFormat": "거시 · Uniqueness",
           "instant": false,
           "range": true,
@@ -1300,7 +1300,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "max(avg_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"validity\"}[28d] offset -1d) < bool 0.99)",
+          "expr": "max((avg_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"validity\"}[28d] offset -1d) and last_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"validity\"}[1d] offset -1d)) < bool 0.99)",
           "legendFormat": "거시 · Validity",
           "instant": false,
           "range": true,
@@ -1312,7 +1312,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "max(avg_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"accuracy\"}[28d] offset -1d) < bool 1)",
+          "expr": "max((avg_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"accuracy\"}[28d] offset -1d) and last_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"accuracy\"}[1d] offset -1d)) < bool 1)",
           "legendFormat": "거시 · Accuracy",
           "instant": false,
           "range": true,
@@ -1324,7 +1324,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "max(avg_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"timeliness\"}[28d] offset -1d) < bool 0.99)",
+          "expr": "max((avg_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"timeliness\"}[28d] offset -1d) and last_over_time(data_sli_ratio{pipeline=\"macro\",sli=\"timeliness\"}[1d] offset -1d)) < bool 0.99)",
           "legendFormat": "거시 · Timeliness",
           "instant": false,
           "range": true,

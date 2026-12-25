@@ -1701,6 +1701,91 @@ fn the_boards_exist_and_show_what_the_alerts_read() {
 const STALEST: &str = "호가가 가장 오래 안 들어온 종목 20개";
 const LAG_TOP: &str = "가장 늦게 도착하는 종목 20개";
 
+/// The targets of quant-data-platform's design documents, in percent.
+const SLO: &[(&str, &[(&str, &str)])] = &[
+    (
+        "crypto",
+        &[
+            ("completeness", "99"),
+            ("uniqueness", "100"),
+            ("validity", "99.9"),
+            ("accuracy", "100"),
+            ("timeliness", "99"),
+        ],
+    ),
+    (
+        "macro",
+        &[
+            ("completeness", "99"),
+            ("uniqueness", "100"),
+            ("validity", "99"),
+            ("accuracy", "100"),
+            ("timeliness", "99"),
+        ],
+    ),
+];
+
+#[test]
+fn the_quality_board_uses_one_target_everywhere_and_is_the_first_screen() {
+    let t = Tree::real();
+    let board: Value = serde_json::from_str(&t.files[QUALITY]).unwrap();
+    let all = panels(&board);
+    let exprs = |p: &Value| -> Vec<String> {
+        targets(p)
+            .iter()
+            .map(|t| t["expr"].as_str().unwrap().to_string())
+            .collect()
+    };
+    for (pipeline, slis) in SLO {
+        for (sli, percent) in *slis {
+            // Rounded: 99.9 / 100 is not 0.999 in binary.
+            let ratio = (percent.parse::<f64>().unwrap() * 10.0).round() / 1000.0;
+            let series = format!("data_sli_ratio{{pipeline=\"{pipeline}\",sli=\"{sli}\"}}");
+            let tile = all
+                .iter()
+                .find(|p| {
+                    panel_type(p) == "stat"
+                        && targets(p).len() == 2
+                        && exprs(p)[0].contains(&series)
+                })
+                .unwrap_or_else(|| panic!("no tile for {series}"));
+            let title = tile["title"].as_str().unwrap();
+            assert!(title.ends_with(&format!(" ≥ {percent}%")), "{series}: {title}");
+            let step = &tile["fieldConfig"]["defaults"]["thresholds"]["steps"][1]["value"];
+            assert_eq!(step.as_f64(), Some(ratio), "{series}");
+            // The count and the history compare the same series with the same target.
+            for op in [">=", "<"] {
+                let n = all
+                    .iter()
+                    .flat_map(|p| exprs(p))
+                    .flat_map(|e| e.split(" or ").map(str::to_string).collect::<Vec<_>>())
+                    .filter(|e| {
+                        e.contains(&series)
+                            && e.split_once(&format!(" {op} bool "))
+                                .is_some_and(|(_, v)| v.trim_end_matches(')') == ratio.to_string())
+                    })
+                    .count();
+                assert_eq!(n, 1, "{series} {op} {ratio}");
+            }
+        }
+    }
+    // Every mean needs a new value: old samples alone stay healthy for 28 days.
+    for e in all.iter().flat_map(|p| exprs(p)) {
+        for part in e.split(" or ").filter(|x| x.contains("avg_over_time")) {
+            assert!(part.contains(" and last_over_time("), "{part}");
+        }
+    }
+    // The first screen is the installed file.
+    let home = t.files[INI]
+        .lines()
+        .find_map(|l| l.strip_prefix("default_home_dashboard_path = "))
+        .unwrap();
+    let map = &t.files["deploy/observability/install.toml"];
+    assert!(map.contains(&format!(
+        "src = \"grafana/dashboards/quality.json\"\ndst = \"{home}\""
+    )));
+}
+
 #[test]
 fn the_crypto_board_does_not_grow_with_the_symbols() {
     let set = |title: &'static str, e: &'static str| -> Edit {

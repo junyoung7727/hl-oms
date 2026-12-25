@@ -4511,7 +4511,7 @@
         "type": "prometheus",
         "uid": "vm"
       },
-      "description": "**무엇**: 수집기(1단계)가 마지막으로 살아 있다고 알린 뒤 지난 시간이에요.\n\n**정상**: 몇 초예요.\n\n**이상할 때**: 1분을 넘으면 수집이 멈춘 거예요. 원본 시세를 잃는 중이니 가장 급해요(시스템 화면의 '수집기 마지막 신호').\n\n(알림 이름: MdCollectorDown)",
+      "description": "**무엇**: 수집기가 마지막으로 살아 있다고 알린 뒤 지난 시간이에요.\n\n**정상**: 몇 초예요.\n\n**이상할 때**: 1분을 넘으면 수집이 멈춘 거예요. 원본 시세를 잃는 중이니 가장 급해요(시스템 화면의 '수집기 마지막 신호').\n\n(알림 이름: MdCollectorDown)",
       "fieldConfig": {
         "defaults": {
           "decimals": 0,
@@ -4583,7 +4583,7 @@
         "type": "prometheus",
         "uid": "vm"
       },
-      "description": "**무엇**: 끝난 시간의 파일이 아직 닫히지(봉인되지) 않은 시간 수예요(2·3단계).\n\n**정상**: 1시간 안쪽이에요(매시 5분에 앞 시간을 닫아요).\n\n**이상할 때**: 2시간을 넘으면 봉인이 멈췄어요. 날짜 봉인도 밀려서 L1을 만들 수 없어요.\n\n(알림 이름: LakeSealLag)",
+      "description": "**무엇**: 끝난 시간의 파일이 아직 닫히지(봉인되지) 않은 시간 수예요.\n\n**정상**: 1시간 안쪽이에요(매시 5분에 앞 시간을 닫아요).\n\n**이상할 때**: 2시간을 넘으면 봉인이 멈췄어요. 날짜 봉인도 밀려서 L1을 만들 수 없어요.\n\n(알림 이름: LakeSealLag)",
       "fieldConfig": {
         "defaults": {
           "decimals": 1,
@@ -4655,7 +4655,7 @@
         "type": "prometheus",
         "uid": "vm"
       },
-      "description": "**무엇**: 정리본(L1)이 있는 가장 최근 UTC 날짜예요(4단계). 아카이버가 실행이 끝날 때마다 보내요(최근 3일 안의 마지막 값).\n\n**정상**: 오늘 10:10 KST 뒤에는 어제 날짜예요. 그 전에는 그제예요.\n\n**이상할 때**: 어제보다 오래됐으면 아카이버가 실패했거나 날짜 봉인을 기다리고 있어요(아래 '일일 작업마다 마지막 결과' 표, journalctl -u md-archiver@<거래소>). 12:00 KST까지 어제가 안 되면 알림이 와요.\n\n(알림 이름: LakeDailyIncomplete)",
+      "description": "**무엇**: 정리본(L1)이 있는 가장 최근 UTC 날짜예요. 아카이버가 실행이 끝날 때마다 보내요(최근 3일 안의 마지막 값).\n\n**정상**: 오늘 10:10 KST 뒤에는 어제 날짜예요. 그 전에는 그제예요.\n\n**이상할 때**: 어제보다 오래됐으면 아카이버가 실패했거나 날짜 봉인을 기다리고 있어요(아래 '일일 작업마다 마지막 결과' 표, journalctl -u md-archiver@<거래소>). 12:00 KST까지 어제가 안 되면 알림이 와요.\n\n(알림 이름: LakeDailyIncomplete)",
       "fieldConfig": {
         "defaults": {
           "unit": "time:YYYY-MM-DD"
@@ -4713,7 +4713,7 @@
         "type": "prometheus",
         "uid": "vm"
       },
-      "description": "**무엇**: 레이크 감사(5단계)가 마지막으로 끝난 뒤 지난 시간이에요(최근 3일 안의 마지막 값).\n\n**정상**: 매일 11:30 KST에 돌아서 하루(24시간) 안쪽이에요.\n\n**이상할 때**: 36시간을 넘으면 감사가 돌지 않았거나 결과를 못 보냈어요.\n\n(알림 이름: LakeAuditStale)",
+      "description": "**무엇**: 레이크 감사가 마지막으로 끝난 뒤 지난 시간이에요(최근 3일 안의 마지막 값).\n\n**정상**: 매일 11:30 KST에 돌아서 하루(24시간) 안쪽이에요.\n\n**이상할 때**: 36시간을 넘으면 감사가 돌지 않았거나 결과를 못 보냈어요.\n\n(알림 이름: LakeAuditStale)",
       "fieldConfig": {
         "defaults": {
           "thresholds": {
@@ -4788,7 +4788,7 @@
         "type": "prometheus",
         "uid": "vm"
       },
-      "description": "Minutes received / minutes passed, summed over symbols and channels. One point per UTC date. The SLO compares the 28-day mean with the target.",
+      "description": "Seconds received / seconds passed, summed over symbols and channels. One point per UTC date. The SLO compares the 28-day mean with the target.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -4923,7 +4923,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "max by (venue) (avg_over_time(data_sli_ratio{pipeline=\"crypto\",venue=~\"$venue\",sli=\"completeness\"}[28d] offset -1d))",
+          "expr": "max by (venue) (avg_over_time(data_sli_ratio{pipeline=\"crypto\",venue=~\"$venue\",sli=\"completeness\"}[28d] offset -1d) and last_over_time(data_sli_ratio{pipeline=\"crypto\",venue=~\"$venue\",sli=\"completeness\"}[4d] offset -1d))",
           "format": "time_series",
           "instant": false,
           "interval": "1d",
@@ -5089,7 +5089,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "max by (venue) (avg_over_time(data_sli_ratio{pipeline=\"crypto\",venue=~\"$venue\",sli=\"uniqueness\"}[28d] offset -1d))",
+          "expr": "max by (venue) (avg_over_time(data_sli_ratio{pipeline=\"crypto\",venue=~\"$venue\",sli=\"uniqueness\"}[28d] offset -1d) and last_over_time(data_sli_ratio{pipeline=\"crypto\",venue=~\"$venue\",sli=\"uniqueness\"}[4d] offset -1d))",
           "format": "time_series",
           "instant": false,
           "interval": "1d",
@@ -5255,7 +5255,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "max by (venue) (avg_over_time(data_sli_ratio{pipeline=\"crypto\",venue=~\"$venue\",sli=\"validity\"}[28d] offset -1d))",
+          "expr": "max by (venue) (avg_over_time(data_sli_ratio{pipeline=\"crypto\",venue=~\"$venue\",sli=\"validity\"}[28d] offset -1d) and last_over_time(data_sli_ratio{pipeline=\"crypto\",venue=~\"$venue\",sli=\"validity\"}[4d] offset -1d))",
           "format": "time_series",
           "instant": false,
           "interval": "1d",
@@ -5421,7 +5421,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "max by (venue) (avg_over_time(data_sli_ratio{pipeline=\"crypto\",venue=~\"$venue\",sli=\"accuracy\"}[28d] offset -1d))",
+          "expr": "max by (venue) (avg_over_time(data_sli_ratio{pipeline=\"crypto\",venue=~\"$venue\",sli=\"accuracy\"}[28d] offset -1d) and last_over_time(data_sli_ratio{pipeline=\"crypto\",venue=~\"$venue\",sli=\"accuracy\"}[4d] offset -1d))",
           "format": "time_series",
           "instant": false,
           "interval": "1d",
@@ -5587,7 +5587,7 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "max by (venue) (avg_over_time(data_sli_ratio{pipeline=\"crypto\",venue=~\"$venue\",sli=\"timeliness\"}[28d] offset -1d))",
+          "expr": "max by (venue) (avg_over_time(data_sli_ratio{pipeline=\"crypto\",venue=~\"$venue\",sli=\"timeliness\"}[28d] offset -1d) and last_over_time(data_sli_ratio{pipeline=\"crypto\",venue=~\"$venue\",sli=\"timeliness\"}[4d] offset -1d))",
           "format": "time_series",
           "instant": false,
           "interval": "1d",
@@ -7035,7 +7035,7 @@
         "type": "prometheus",
         "uid": "vm"
       },
-      "description": "**무엇**: 아카이버가 날짜마다 읽은 원본(L0) 파일의 디스크 크기(zstd 압축 후)예요. 데이터 종류(채널)별로 쌓았어요: 호가(orderbook), 체결(publicTrade), 시세 요약(tickers), 종목 정보(instruments), 접속 기록(_session).\n\n**정상**: 날마다 비슷해요. 이 패널에는 기준선(7일 중앙값 선)이 없어요: 앞 날들의 막대와 견줘요. '보통의 날'은 판단(모델 아님)이지 규칙이 아니에요.\n\n**이상할 때**: 한 종류만 갑자기 늘거나 줄면 그 채널의 구독이나 형식이 바뀌었어요. 크게 늘면 다음 날 아카이버의 메모리와 시간이 함께 늘어요(아래 '일일 작업의 시간과 메모리').\n\n(알림 없음)",
+      "description": "**무엇**: 아카이버가 날짜마다 읽은 원본(L0) 파일의 디스크 크기(zstd 압축 후)예요. 데이터 종류(채널)별로 쌓았어요: 호가(orderbook), 체결(publicTrade), 시세 요약(tickers), 종목 정보(instruments), 접속 기록(_session).\n\n**정상**: 날마다 비슷해요. 위 '하루치 원본 데이터 양'(압축 전, 수집기가 셈)과 같은 모양이에요. 이 패널에는 기준선(7일 중앙값 선)이 없어요: 앞 날들의 막대와 견줘요. '보통의 날'은 판단(모델 아님)이지 규칙이 아니에요.\n\n**이상할 때**: 한 종류만 갑자기 늘거나 줄면 그 채널의 구독이나 형식이 바뀌었어요. 크게 늘면 다음 날 아카이버의 메모리와 시간이 함께 늘어요(아래 '일일 작업의 시간과 메모리').\n\n(알림 없음)",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -7330,6 +7330,57 @@
         "type": "prometheus",
         "uid": "vm"
       },
+      "description": "**무엇**: 수집기가 하루(UTC 날짜, 한국 시간 9시부터 다음 날 9시) 동안 L0 파일에 쓴 시세 데이터의 양이에요. 막대 하나가 그 날짜 하나이고, 막대는 날짜가 시작하는 시각에 서요. 맨 오른쪽(오늘) 막대는 지금까지의 양이에요. 압축(zstd) 전의 양이라서 디스크에 차지하는 크기보다 몇 배 커요. 수집기가 다시 시작해서 숫자가 0부터 다시 세어져도 그 앞뒤를 이어서 더해요.\n\n**정상**: 날마다 비슷해요. 종목을 더하거나 장이 바쁘면 늘어요.\n\n**이상할 때**: 갑자기 몇 배가 되면 다음 날 정리본 만들기(아카이버)의 메모리와 시간이 함께 늘어요(위 두 패널). 갑자기 줄면 수집이 멈췄던 날이에요(위 '지금 수집'과 시스템 화면).\n\n(알림 없음)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1
+          },
+          "min": 0,
+          "unit": "decbytes"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 119
+      },
+      "id": 34,
+      "interval": "1d",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "vm"
+          },
+          "expr": "max by (venue) (increase(lake_l0_bytes_total{venue=~\"$venue\"}[1d] offset -1d))",
+          "interval": "1d",
+          "legendFormat": "{{venue}}",
+          "refId": "A"
+        }
+      ],
+      "timeFrom": "21d",
+      "title": "하루치 원본 데이터 양 (UTC 날짜별)",
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.*)\\bbybit\\b(.*)$",
+            "renamePattern": "$1Bybit$2"
+          }
+        }
+      ],
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vm"
+      },
       "description": "**무엇**: 아카이버가 호가창을 다시 맞춰 볼 때, 메시지를 적용한 뒤 가장 비싼 매수 가격이 가장 싼 매도 가격 이상이 된(뒤집힌) 횟수예요.\n\n**정상**: 0이거나 아주 적어요. 이 패널에는 기준선(7일 중앙값 선)이 없어요: 앞 날들의 막대와 견줘요. '보통의 날'은 판단(모델 아님)이지 규칙이 아니에요.\n\n**이상할 때**: 늘면 호가 메시지가 빠졌거나 순서가 틀렸어요(위 '빈 구간 기록'의 seq_gap과 함께 봐요). 그 구간의 호가로 계산한 값(스프레드 등)은 믿기 어려워요.\n\n(알림 없음)",
       "fieldConfig": {
         "defaults": {
@@ -7347,9 +7398,9 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 119
+        "y": 127
       },
-      "id": 34,
+      "id": 35,
       "interval": "1d",
       "targets": [
         {
@@ -7381,7 +7432,7 @@
         "type": "prometheus",
         "uid": "vm"
       },
-      "description": "**무엇**: 가장 최근에 만든 날짜(UTC)의 체결 가격 폭이에요: (가장 높은 체결가 − 가장 낮은 체결가) ÷ 중간 체결가, 단위 bp(1 bp = 0.01%). 모든 종목 중 큰 20개만 보여요. '7일 중앙값의 몇 배'는 그 종목의 앞 7일 가격 폭 중앙값과 견준 값이에요(100%가 보통). 체결 수가 적은 종목은 폭이 들쭉날쭉해요.\n\n**정상**: 몇백 bp 안쪽이에요. 7일 중앙값의 몇 배는 100% 근처예요. 7일 중앙값은 '보통의 날'을 가늠하는 판단(모델 아님)의 기준이지 규칙이 아니에요.\n\n**이상할 때**: 평소보다 몇 배 크면 그날 그 종목이 크게 움직였거나, 잘못된 가격(단위·소수점 오류)이 들어왔어요. 체결 수가 많은데 폭이 수천 bp면\n\n(알림 없음)",
+      "description": "**무엇**: 가장 최근에 만든 날짜(UTC)의 체결 가격 폭이에요: (가장 높은 체결가 − 가장 낮은 체결가) ÷ 중간 체결가, 단위 bp(1 bp = 0.01%). 모든 종목 중 큰 20개만 보여요. '7일 중앙값의 몇 배'는 그 종목의 앞 7일 가격 폭 중앙값과 견준 값이에요(100%가 보통). 체결 수가 적은 종목은 폭이 들쭉날쭉해요.\n\n**정상**: 몇백 bp 안쪽이에요. 7일 중앙값의 몇 배는 100% 근처예요. 7일 중앙값은 '보통의 날'을 가늠하는 판단(모델 아님)의 기준이지 규칙이 아니에요.\n\n**이상할 때**: 평소보다 몇 배 크면 그날 그 종목이 크게 움직였거나, 잘못된 가격(단위·소수점 오류)이 들어왔어요. 체결 수가 많은데 폭이 수천 bp면 L1의 trade 표에서 그 종목의 가격을 봐요.\n\n(알림 없음)",
       "fieldConfig": {
         "defaults": {
           "mappings": [
@@ -7428,9 +7479,9 @@
         "h": 8,
         "w": 16,
         "x": 8,
-        "y": 119
+        "y": 127
       },
-      "id": 35,
+      "id": 36,
       "targets": [
         {
           "datasource": {
@@ -7520,9 +7571,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 127
+        "y": 135
       },
-      "id": 36,
+      "id": 37,
       "panels": [],
       "title": "일일 작업의 시간과 메모리",
       "type": "row"
@@ -7728,9 +7779,9 @@
         "h": 9,
         "w": 24,
         "x": 0,
-        "y": 128
+        "y": 136
       },
-      "id": 37,
+      "id": 38,
       "targets": [
         {
           "datasource": {
@@ -7854,7 +7905,7 @@
         "type": "prometheus",
         "uid": "vm"
       },
-      "description": "**무엇**: 작업이 시작해서 끝날 때까지 걸린 시간이에요(실행마다 한 점, 26시간 안에서 다음 실행까지 이어 그림). 정리본 만들기·감사·내보내기는 한 번에 하나만 돌아서 앞 작업을 기다린 시간도 들어가요.\n\n**정상**: 날마다 비슷해요. 하루 데이터가 늘면 같이 늘어요.\n\n**이상할 때**: 갑자기 몇 배로 늘면 그날 데이터 양(아래)이나 디스크를 봐요. 6시간이 되면 시스템이 작업을 끝내요(시작 제한 6시간).\n\n(알림 없음. 시간 제한에 걸려 끝나면 DailyJobFailed)",
+      "description": "**무엇**: 작업이 시작해서 끝날 때까지 걸린 시간이에요(실행마다 한 점, 26시간 안에서 다음 실행까지 이어 그림). 정리본 만들기·감사·내보내기는 한 번에 하나만 돌아서 앞 작업을 기다린 시간도 들어가요.\n\n**정상**: 날마다 비슷해요. 하루 데이터가 늘면 같이 늘어요.\n\n**이상할 때**: 갑자기 몇 배로 늘면 그날 데이터 양(위)이나 디스크를 봐요. 6시간이 되면 시스템이 작업을 끝내요(시작 제한 6시간).\n\n(알림 없음. 시간 제한에 걸려 끝나면 DailyJobFailed)",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -7869,9 +7920,9 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 137
+        "y": 145
       },
-      "id": 38,
+      "id": 39,
       "targets": [
         {
           "datasource": {
@@ -7929,7 +7980,7 @@
         "type": "prometheus",
         "uid": "vm"
       },
-      "description": "**무엇**: 작업이 실행 중 가장 많이 쓴 메모리를 그 작업의 상한(MemoryMax)으로 나눈 값이에요. 100%가 되면 시스템이 작업을 강제로 끝내요(2026-12-04 아카이버가 4 GiB 상한에 걸려 끝났어요). 점 하나가 실행 하나이고, 다음 실행까지 같은 값으로 이어 그려요(26시간 안).\n\n**정상**: 80%(점선, 판단(모델 아님)) 아래예요.\n\n**이상할 때**: 80%를 넘는 날이 이어지면 그 작업의 상한이나 하루 데이터 양(위 '날짜마다 L0 크기')을 봐요. 아카이버면 docs/runbook.md 11.3의 손 실행(더 높은 상한)을 준비해요.\n\n(알림 없음. 상한에 걸려 끝나면 DailyJobFailed)",
+      "description": "**무엇**: 작업이 실행 중 가장 많이 쓴 메모리를 그 작업의 상한(MemoryMax)으로 나눈 값이에요. 100%가 되면 시스템이 작업을 강제로 끝내요(2026-12-04 아카이버가 4 GiB 상한에 걸려 끝났어요). 점 하나가 실행 하나이고, 다음 실행까지 같은 값으로 이어 그려요(26시간 안).\n\n**정상**: 80%(점선, 판단(모델 아님)) 아래예요.\n\n**이상할 때**: 80%를 넘는 날이 이어지면 그 작업의 상한이나 하루 데이터 양(위 '하루치 원본 데이터 양')을 봐요. 아카이버면 docs/runbook.md 11.3의 손 실행(더 높은 상한)을 준비해요.\n\n(알림 없음. 상한에 걸려 끝나면 DailyJobFailed)",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -7961,9 +8012,9 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 137
+        "y": 145
       },
-      "id": 39,
+      "id": 40,
       "targets": [
         {
           "datasource": {
@@ -8022,9 +8073,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 145
+        "y": 153
       },
-      "id": 40,
+      "id": 41,
       "panels": [],
       "title": "오류",
       "type": "row"
@@ -8065,9 +8116,9 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 146
+        "y": 154
       },
-      "id": 41,
+      "id": 42,
       "targets": [
         {
           "datasource": {
@@ -8097,7 +8148,7 @@
         "type": "prometheus",
         "uid": "vm"
       },
-      "description": "**무엇**: 수집기가 L0 파일에 쓰다가 실패한 횟수예요. '누적'은 수집기가 시작한 뒤의 합, '최근 10분'은 그 사이 늘어난 수예요. 첫 오류에서 쓰기가 멈춰요.\n\n**정상**: 둘 다 0이에요.\n\n**이상할 때**: 0보다 크면 텔레그램 알림(소리 있음)이 와요. 원본 시세를 잃는 중이에요. journalctl -u md-collector@<거래소>에서 오류를 보고 디스크를 확인한 뒤 수집기를 다시 띄워요.\n\n(알림 이름: LakeL0WriteError)",
+      "description": "**무엇**: 수집기가 L0 파일에 쓰다가 실패한 횟수예요. '누적'은 수집기가 시작한 뒤의 합, '최근 1시간'은 그 사이 늘어난 수예요. 첫 오류에서 쓰기가 멈춰요.\n\n**정상**: 둘 다 0이에요.\n\n**이상할 때**: 0보다 크면 텔레그램 알림(소리 있음)이 와요. 원본 시세를 잃는 중이에요. journalctl -u md-collector@<거래소>에서 오류를 보고 디스크를 확인한 뒤 수집기를 다시 띄워요.\n\n(알림 이름: LakeL0WriteError)",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -8128,9 +8179,9 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 146
+        "y": 154
       },
-      "id": 42,
+      "id": 43,
       "targets": [
         {
           "datasource": {
@@ -8146,12 +8197,12 @@
             "type": "prometheus",
             "uid": "vm"
           },
-          "expr": "max by (venue) (increase(lake_l0_write_errors_total{venue=~\"$venue\"}[10m]))",
-          "legendFormat": "{{venue}} 최근 10분",
+          "expr": "max by (venue) (increase(lake_l0_write_errors_total{venue=~\"$venue\"}[1h]))",
+          "legendFormat": "{{venue}} 최근 1시간",
           "refId": "B"
         }
       ],
-      "timeFrom": "21d",
+      "timeFrom": "7d",
       "title": "L0 쓰기 오류",
       "transformations": [
         {
@@ -8178,9 +8229,9 @@
         "h": 10,
         "w": 24,
         "x": 0,
-        "y": 154
+        "y": 162
       },
-      "id": 43,
+      "id": 44,
       "options": {
         "enableLogDetails": true,
         "showTime": true,
@@ -8193,7 +8244,7 @@
             "type": "victoriametrics-logs-datasource",
             "uid": "vl"
           },
-          "expr": "_stream:{service=\"md-collector\"} level:in(\"warn\",\"error\")",
+          "expr": "_stream:{service=\"md-collector\"} venue:~\"${venue:regex}\" level:in(\"warn\",\"error\")",
           "maxLines": 100,
           "queryType": "instant",
           "refId": "A"
