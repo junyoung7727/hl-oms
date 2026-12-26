@@ -81,14 +81,6 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
-      # The lake's rules and DAG dashboard come from crates/lake-dag.
-      - name: The lake's generated rules and dashboard are in step
-        run: |
-          cargo run --locked -q -p xtask -- dag
-          generated=(deploy/observability/vmalert/metrics/lake-dag.rules.json
-            deploy/observability/grafana/dashboards/crypto.json)
-          git diff --exit-code -- "${generated[@]}"
-
       - name: Format of added Rust files
         if: github.event_name == 'pull_request'
         run: tools/ci/rustfmt_added.sh "${{ github.event.pull_request.base.sha }}"

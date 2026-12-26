@@ -1,13 +1,16 @@
 //! `xtask layers`: the crate layering table (`tools/ci/layers.toml`,
 //! ADR-033 part 2) checked against the workspace.
 //!
-//! Four kinds of rule:
+//! Five kinds of rule:
 //! - `only`: a crate in `from` may depend (any kind) on no workspace crate
 //!   outside `to`;
 //! - `deny`: a crate in `from` (minus `except`) may not depend (any kind) on
 //!   a workspace crate in `to`;
 //! - `external`: a crate in `crates` may have no normal or build dependency
 //!   from outside the workspace except those in `allow`;
+//! - `outside`: a crate in `from` may have no dependency (any kind) from
+//!   outside the workspace that matches `names` or whose source contains a
+//!   string in `sources`. These need not match a workspace crate;
 //! - `text`: a tracked `.rs` file outside `paths` may not contain any string
 //!   in `strings` (a match in a comment counts).
 //!
@@ -37,6 +40,8 @@ pub struct Table {
     deny: Vec<Deny>,
     #[serde(default)]
     external: Vec<External>,
+    #[serde(default)]
+    outside: Vec<Outside>,
     #[serde(default)]
     text: Vec<Text>,
 }
@@ -69,6 +74,15 @@ struct External {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct Outside {
+    why: String,
+    from: Vec<String>,
+    names: Vec<String>,
+    sources: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Text {
     why: String,
     strings: Vec<String>,
@@ -83,6 +97,8 @@ pub struct Dep {
     pub kind: String,
     /// A path dependency on a workspace member.
     pub workspace: bool,
+    /// The registry or git address; none for a path dependency.
+    pub source: Option<String>,
 }
 
 fn matches(pattern: &str, name: &str) -> bool {
@@ -127,6 +143,7 @@ pub fn parse_metadata(meta: &Value) -> Result<(Vec<String>, Vec<Dep>), String> {
                 to,
                 kind,
                 workspace,
+                source: d["source"].as_str().map(String::from),
             });
         }
     }
@@ -173,6 +190,20 @@ pub fn check_deps(table: &Table, crates: &[String], deps: &[Dep]) -> Vec<String>
         }) {
             out.push(format!(
                 "external: {} -> {} ({}): {}",
+                d.from, d.to, d.kind, r.why
+            ));
+        }
+    }
+    for r in &table.outside {
+        names.extend(r.from.iter().map(|n| (r.why.as_str(), n)));
+        for d in deps.iter().filter(|d| {
+            let from_there = |s: &String| r.sources.iter().any(|x| s.contains(x.as_str()));
+            !d.workspace
+                && any(&r.from, &d.from)
+                && (any(&r.names, &d.to) || d.source.as_ref().is_some_and(from_there))
+        }) {
+            out.push(format!(
+                "outside: {} -> {} ({}): {}",
                 d.from, d.to, d.kind, r.why
             ));
         }
@@ -308,6 +339,12 @@ mod tests {
         crates = ["oms-core"]
         allow = ["serde"]
 
+        [[outside]]
+        why = "market data comes from another repository"
+        from = ["oms-*"]
+        names = ["md-*"]
+        sources = ["quant-data-platform"]
+
         [[text]]
         why = "only the gateway creates orders"
         strings = ["/x9/ord/create"]
@@ -339,7 +376,37 @@ mod tests {
             to: to.into(),
             kind: kind.into(),
             workspace,
+            source: None,
         }
+    }
+
+    /// A dependency from outside the workspace is refused by its name or by
+    /// the repository it comes from, whatever its kind.
+    #[test]
+    fn an_outside_dependency_is_refused_by_name_and_by_source() {
+        let outside = |to: &str, kind: &str, source: &str| Dep {
+            from: "oms-node".into(),
+            to: to.into(),
+            kind: kind.into(),
+            workspace: false,
+            source: Some(source.into()),
+        };
+        let deps = [
+            outside("md-wire", "dev", "registry+https://example.invalid"),
+            outside(
+                "tidy",
+                "normal",
+                "git+https://example.invalid/quant-data-platform?rev=1",
+            ),
+            outside("serde", "normal", "registry+https://example.invalid"),
+        ];
+        assert_eq!(
+            check_deps(&table(), &crates(), &deps),
+            [
+                "outside: oms-node -> md-wire (dev): market data comes from another repository",
+                "outside: oms-node -> tidy (normal): market data comes from another repository",
+            ]
+        );
     }
 
     /// The shape that passes: the planted cases below add one edge each.

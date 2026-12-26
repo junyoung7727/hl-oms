@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/oms-core", "crates/oms-journal", "crates/oms-sim", "crates/oms-api", "crates/oms-node", "crates/xtask", "crates/md-core", "crates/md-bybit", "crates/md-lake", "crates/md-feed", "crates/md-collector", "crates/http-fake", "crates/alert-direct", "crates/obs-push", "crates/md-archiver", "crates/oms-projector", "crates/oms-export", "crates/watcher", "crates/watcher-conformance", "crates/tg-relay", "crates/daily-job-alert", "crates/lake-dag", "crates/build-ver", "crates/oms-testkit"]
+members = ["crates/oms-core", "crates/oms-journal", "crates/oms-sim", "crates/oms-api", "crates/oms-node", "crates/xtask", "crates/http-fake", "crates/alert-direct", "crates/obs-push", "crates/oms-projector", "crates/watcher", "crates/watcher-conformance", "crates/tg-relay", "crates/daily-job-alert", "crates/oms-testkit"]
 
 [workspace.package]
 version = "0.1.0"
@@ -28,8 +28,8 @@ unwrap_used = "warn"
 # Nested `if let` + `if` reads more clearly than a let-chain in the decision code.
 collapsible_if = "allow"
 # The clock and I/O calls listed in clippy.toml. Shell crates make them; a
-# pure crate (oms-core, md-core: time and data arrive as inputs, ADR-002)
-# turns this lint to deny in its lib.rs (ADR-033 part 3).
+# pure crate (oms-core: time and data arrive as inputs, ADR-002) turns this
+# lint to deny in its lib.rs (ADR-033 part 3).
 disallowed_methods = "allow"
 
 # A panic anywhere ends the process. A thread that died while the others keep
@@ -44,8 +44,3 @@ panic = "abort"
 [profile.dev]
 debug = "line-tables-only"
 panic = "abort"
-
-# libzstd is C; unoptimised it compresses the memory tests' hundreds of MB
-# too slowly for the default test run. Only this C build changes.
-[profile.dev.package.zstd-sys]
-opt-level = 3

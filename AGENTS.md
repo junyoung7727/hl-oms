@@ -5,12 +5,11 @@
 | 경로 | 내용 |
 |---|---|
 | `README.md` | 무엇인가, 빌드·실행, 수용 시험 |
-| `quant-data-platform`의 `docs/crypto/design.md` | 데이터 파이프라인 디자인 문서(다른 저장소). `docs/generated/lake-*`가 바뀌면 그쪽에서 `python -m tests.crypto.copy_design_figures <이 저장소>`로 복사한다 |
+| `quant-data-platform`의 `docs/crypto/design.md` | 데이터 파이프라인 디자인 문서(다른 저장소). 시세 수집, 레이크, 거래 표(`oms-export`)의 코드와 배치 파일도 그 저장소에 있다 |
 | `docs/explanation.md` | 상황별 동작 설명(응답이 안 오는 주문, 프로세스가 죽음, …)과 시험 ID |
 | `docs/runbook.md` | 설치, 시작·정지, 장애별 절차. 설정 값의 뜻은 `config/*.example.toml` |
 | `docs/verification.md` | 무엇을 어떻게 시험했고 무엇을 확인하지 않았나, 성능 측정 |
 | `docs/generated/requirements.md` | 요구 R01~R15별 확인 현황(로직 / 실제 Bybit), 생성됨 |
-| `docs/generated/lake-*` | 레이크 DAG와 표의 ERD, 생성됨 |
 | `docs/research/hyperliquid-protocol.md` | Hyperliquid 규약 조사 |
 | `GLOSSARY.md` | 용어. 코드·티켓은 영어 용어, 한국어 문서는 한국어 용어를 적힌 대로 쓴다 |
 | `registry/requirements.toml` | 요구 R01~R15와 연결된 주장, 시험 없는 규칙. 정본 |
@@ -21,15 +20,14 @@
 | `registry/contracts.toml` | 저널 이벤트 → 계약 → 결정 → 코드 → 주장 색인 |
 | `registry/considerations-*.toml`, `coverage.toml`, `sources.toml` | 검토 항목과 출처 |
 | `contracts/journal/events.toml` | 저널 이벤트의 필드와 저널을 밖에서 읽는 규칙(C-TAIL) |
-| `contracts/lake/` | quant-data-platform에서 반입한 레이크 표의 모양 |
 | `crates/oms-core` | 결정적 코어(I/O·시계·스레드 없음) |
 | `crates/oms-node` | 실행 계층과 게이트웨이(가상, Hyperliquid, Bybit), `omsctl`, `simvenue` |
 | `crates/oms-sim` | 결정적 시뮬레이션(장애 주입) |
 | `crates/oms-testkit` | 코어 시험 도구를 다른 저장소의 시험에 내준다(`quant-data-platform`의 `oms-export`) |
 | `crates/http-fake` | loopback 가짜 HTTP/WS 서버(시험용) |
 | `crates/watcher` | 독립 워처(OMS 코드에 의존하지 않음) |
-| `crates/xtask` | 수용 시험, 변이 점검, 성능, 문서 생성기(레이크 DAG와 ERD 포함), 배치 파일 검사(`tests/deploy/`) |
-| `deploy/observability/` | systemd 단위, 알림 규칙, Grafana 화면, 설치 지도(`install.toml`) |
+| `crates/xtask` | 수용 시험, 변이 점검, 성능, 문서 생성기, 배치 파일 검사(`tests/deploy/`) |
+| `deploy/observability/` | OMS·워처·관측 스택의 systemd 단위, 알림 규칙, Grafana 화면, 설치 지도(`install.toml`). 시세와 일일 작업의 것은 `quant-data-platform`에 있다 |
 | `tools/ci/` | CI 검사 스크립트와 그 자체 시험(`selftest.sh`). 소유자 확인이 필요한 경로: `owner_review_paths.txt`, 층 규칙: `layers.toml` |
 
 ## 저장소
@@ -39,7 +37,7 @@
 - 테스트넷 묶음은 계좌의 모든 주문을 취소하므로 먼저 계좌 잠금을 잡는다(`flock /mnt/nvme/gitproject/.gh-runner/locks/bybit-testnet.lock`, CI 작업과 같은 잠금). CI에서는 소유자 PC의 실행기가 main의 코드만 돌린다(`.github/workflows/bybit-testnet.yml`).
 - 트리는 rustfmt로 정리돼 있지 않다. 기존 파일에 `cargo fmt`를 돌리지 않는다. 변경이 **추가한** 파일만 `rustfmt --check`를 통과해야 한다(`tools/ci/rustfmt_added.sh`).
 - 검사를 바꾸는 변경(`tools/ci/owner_review_paths.txt`의 경로, 린트 설정, 시험 삭제)은 소유자 확인을 받은 뒤에만 머지한다(`tools/ci/owner_review.sh`, ADR-033).
-- `crates/`나 `registry/`를 고치면 `cargo run -p xtask -- docs`를 돌리고 `docs/generated/`를 함께 커밋한다. CI는 이 문서를 보지 않고, `registry/`가 가리키는 시험·이벤트·항목이 있는지만 본다(`cargo run -p xtask -- registry`). CI가 보는 생성물은 레이크의 규칙과 코인 화면의 DAG 패널뿐이다(`cargo run -p xtask -- dag`).
+- `crates/`나 `registry/`를 고치면 `cargo run -p xtask -- docs`를 돌리고 `docs/generated/`를 함께 커밋한다. CI는 이 문서를 보지 않고, `registry/`가 가리키는 시험·이벤트·항목이 있는지만 본다(`cargo run -p xtask -- registry`).
 
 ## 정본은 registry다
 

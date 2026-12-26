@@ -2,14 +2,14 @@
 //! config. R1 every metric name is in the catalogue, R3 every label is
 //! known, R4 every function is allowed (all three and R9's job names also in
 //! the `query` calls of the annotation templates, ADR-049), R5 every alert has a severity and a
-//! summary and one Watchdog exists, R6 the liveness, lake-gauge,
-//! audit-age and daily-goal rules of every configured venue and the OMS, projector,
+//! summary and one Watchdog exists, R6 the OMS, projector,
 //! journal-gauge and watcher rules of every trading venue, R7 the design's
-//! lake, disk and journal rules, every watcher rule but `WatcherDown`, the host memory and swap alerts, the missed-evaluation alert, and the intervals of the groups
+//! journal rules, every watcher rule but `WatcherDown`, the host memory and swap alerts, the missed-evaluation alert, and the intervals of the groups
 //! that hold the pinned rules, R8 log groups are `vlogs` and metric groups are not, R9 the scrape
 //! jobs, the job names the rules use and the memory alert's caps, R12 the
 //! hold alert classes, R13 the trading venues are the watcher's; U8 also
-//! covers scrape targets.
+//! covers scrape targets. The lake and market-data rules are files of
+//! quant-data-platform and checked there.
 
 use std::collections::BTreeSet;
 
@@ -30,45 +30,26 @@ const WATCHDOG: &str = "Watchdog";
 /// R5: the Watchdog's file and group (R7 pins the group's interval).
 const WATCHDOG_AT: (&str, &str) = ("system.rules.json", "watchdog");
 
-/// R6: per configured venue, one alert of each name, with this severity,
-/// in this file and group, no `for`, and this expression with `<V>`
-/// replaced by the venue.
-const PER_VENUE: &[PerVenue] = &[
-    (
-        "MdCollectorDown",
-        "P1",
-        "market-data.rules.json",
-        "market-data",
-        "time() - max by (venue) (md_collector_heartbeat_ts{venue=\"<V>\"}) > 60 or absent_over_time(md_collector_heartbeat_ts{venue=\"<V>\"}[2m])",
-    ),
-    (
-        "MdLakeGaugesMissing",
-        "P2",
-        "market-data.rules.json",
-        "market-data",
-        "absent_over_time(lake_disk_free_bytes{venue=\"<V>\"}[10m]) or absent_over_time(lake_seal_lag_hours{venue=\"<V>\"}[10m])",
-    ),
-    (
-        "LakeAuditStale",
-        "P2",
-        "lake.rules.json",
-        "lake-audit",
-        "time() - last_over_time(lake_audit_last_run_ts{venue=\"<V>\"}[3d]) > 129600 or absent_over_time(lake_audit_last_run_ts{venue=\"<V>\"}[36h])",
-    ),
-    // The daily goal (ADR-046): yesterday's UTC date is in L1 by 03:00 UTC
-    // (12:00 KST), i.e. built through more than 27 h ago, or no value in
-    // 3 days.
-    (
-        "LakeDailyIncomplete",
-        "P2",
-        "lake.rules.json",
-        "lake-audit",
-        "time() - max by (venue) (last_over_time(lake_l1_built_through_ts{venue=\"<V>\"}[3d])) > 97200 or absent_over_time(lake_l1_built_through_ts{venue=\"<V>\"}[3d])",
-    ),
+/// R5: the rule groups of quant-data-platform. vmalert loads both
+/// repositories' files together, and one group name stands for one group.
+const QDP_GROUPS: &[&str] = &[
+    "kr",
+    "lake",
+    "lake-audit",
+    "lake-dag",
+    "lake-dag-stream",
+    "lake-recording",
+    "macro",
+    "macro-recording",
+    "market-data",
+    "market-data-baseline",
+    "md-logs",
+    "md-logs-recording",
 ];
 
-/// R6: the same, per trading venue (`trading` in `venues.toml`): the OMS's
-/// liveness (design §8.3 B3), the projector that is its only witness, the
+/// R6: per trading venue (`trading` in `venues.toml`), one alert of each
+/// name, with this severity, in this file and group, no `for`, and this
+/// expression with `<V>` replaced by the venue: the OMS's liveness (design §8.3 B3), the projector that is its only witness, the
 /// journal gauge the days-left rules read (design R4 SHOULD 2), and the
 /// watcher (design §8.3 P1 "모니터링 상실": a dead watcher neither kills a
 /// silent OMS nor reconciles).
@@ -106,7 +87,7 @@ const TRADING_PER_VENUE: &[PerVenue] = &[
 /// series; a trading venue the watcher does not label has no watcher.
 const WATCHER_METRICS: &str = "crates/watcher/src/metrics.rs";
 
-/// R7: the design's lake, disk, journal and watcher rules, the host memory
+/// R7: the design's journal and watcher rules, the host memory
 /// and swap alerts (ADR-047) and the one alert of a missed evaluation
 /// (ADR-049): (file, group, alert or record, expr, for, severity).
 type DesignRule = (
@@ -118,55 +99,7 @@ type DesignRule = (
     Option<&'static str>,
 );
 const DESIGN: &[DesignRule] = &[
-    (
-        "lake.rules.json",
-        "lake-recording",
-        "lake_disk_days_left",
-        "lake_disk_free_bytes / clamp_min(-deriv(lake_disk_free_bytes[24h]) * 86400, 1)",
-        None,
-        None,
-    ),
-    (
-        "lake.rules.json",
-        "lake",
-        "LakeDiskDaysLeftLow",
-        "lake_disk_days_left < 7 and on(venue) (time() - tfirst_over_time(lake_disk_free_bytes[24h])) > 43200",
-        Some("10m"),
-        Some("P2"),
-    ),
-    (
-        "lake.rules.json",
-        "lake",
-        "LakeDiskDaysLeftCritical",
-        "lake_disk_days_left < 2 and on(venue) (time() - tfirst_over_time(lake_disk_free_bytes[24h])) > 43200",
-        Some("10m"),
-        Some("P1"),
-    ),
-    (
-        "lake.rules.json",
-        "lake",
-        "LakeL0WriteError",
-        "max by (venue) (lake_l0_write_errors_total) > 0 or max by (venue) (increase(lake_l0_write_errors_total[10m])) > 0",
-        None,
-        Some("P1"),
-    ),
-    (
-        "lake.rules.json",
-        "lake",
-        "LakeSealLag",
-        "max by (venue) (lake_seal_lag_hours) > 2",
-        None,
-        Some("P2"),
-    ),
-    (
-        "lake.rules.json",
-        "lake-audit",
-        "LakeAuditFailed",
-        "max by (venue) (last_over_time(lake_audit_fail_total[26h]) - (last_over_time(lake_audit_fail_total[30d] offset 26h) or last_over_time(lake_audit_fail_total[26h]) * 0)) > 0",
-        None,
-        Some("P2"),
-    ),
-    // The journal file system (design R4 SHOULD 2): the lake rules' shape.
+    // The journal file system (design R4 SHOULD 2).
     (
         "oms.rules.json",
         "journal-recording",
@@ -325,10 +258,6 @@ const DESIGN: &[DesignRule] = &[
 /// R7: the groups that hold an R6, R7 or Watchdog rule, and their
 /// interval. `None`: no interval, or the default it stands for.
 const GROUP_INTERVALS: &[(&str, &str, Option<&str>)] = &[
-    ("market-data.rules.json", "market-data", Some("10s")),
-    ("lake.rules.json", "lake-recording", Some("1m")),
-    ("lake.rules.json", "lake", None),
-    ("lake.rules.json", "lake-audit", Some("1m")),
     ("system.rules.json", "watchdog", None),
     ("system.rules.json", "system", None),
     ("oms.rules.json", "journal-recording", Some("1m")),
@@ -436,17 +365,6 @@ impl<'a> Rule<'a> {
     }
     /// The scan of the expression and of each `query` of the annotation
     /// templates, which vmalert runs against the same storage.
-    /// Every selector of the expression and of the annotations' queries.
-    fn selectors(&self) -> Vec<(String, Vec<expr::Matcher>)> {
-        let mut out = expr::selectors(self.expr().unwrap_or(""));
-        let texts = self.v.get("annotations").and_then(Value::as_object);
-        for a in texts.into_iter().flat_map(|m| m.values()) {
-            let (queries, _) = expr::template_queries(a.as_str().unwrap_or(""));
-            out.extend(queries.iter().flat_map(|q| expr::selectors(q)));
-        }
-        out
-    }
-
     fn scans(&self) -> Vec<expr::Scan> {
         let mut out = vec![expr::scan(self.expr().unwrap_or(""))];
         for a in self
@@ -499,7 +417,7 @@ pub fn norm(e: &str) -> String {
 /// their shape.
 pub fn collect(p: &Parsed) -> (Vec<Rule<'_>>, Vec<Finding>) {
     let (mut rules, mut out) = (Vec::new(), Vec::new());
-    let mut names = BTreeSet::new();
+    let mut names: BTreeSet<&str> = QDP_GROUPS.iter().copied().collect();
     for (path, doc) in &p.json {
         let Some(logs) = rule_file(path) else {
             continue;
@@ -521,7 +439,12 @@ pub fn collect(p: &Parsed) -> (Vec<Rule<'_>>, Vec<Finding>) {
                 continue;
             }
             if !names.insert(name) {
-                finding(&mut out, path, "R5", format!("group {name} is given twice"));
+                finding(
+                    &mut out,
+                    path,
+                    "R5",
+                    format!("group {name} is given twice (quant-data-platform has {QDP_GROUPS:?})"),
+                );
             }
             let kind = g.get("type");
             let vlogs = logs || kind.and_then(Value::as_str) == Some("vlogs");
@@ -573,13 +496,8 @@ pub fn check(t: &Tree, p: &Parsed, cat: &Catalogue, out: &mut Vec<Finding>) {
     out.extend(shape);
     names_labels_functions(&rules, cat, out);
     r5_alerts(&rules, out);
-    // A missing, empty or malformed venue list is U13's finding, a trading
-    // list R13's.
-    if let Some(v) = venues(p, "venues").filter(|v| !v.is_empty()) {
-        r6_per_venue(PER_VENUE, v, &rules, out);
-    }
     if let Some(v) = r13_trading(t, p, out) {
-        r6_per_venue(TRADING_PER_VENUE, v, &rules, out);
+        r6_per_venue(v, &rules, out);
     }
     r7_design(p, &rules, out);
     r12_holds(t, &rules, out);
@@ -682,10 +600,10 @@ fn r5_alerts(rules: &[Rule], out: &mut Vec<Finding>) {
     }
 }
 
-fn venues(p: &Parsed, key: &str) -> Option<Vec<String>> {
+fn trading_venues(p: &Parsed) -> Option<Vec<String>> {
     p.toml
         .get(VENUES)?
-        .get(key)?
+        .get("trading")?
         .as_array()?
         .iter()
         .map(|v| v.as_str().map(str::to_string))
@@ -694,7 +612,7 @@ fn venues(p: &Parsed, key: &str) -> Option<Vec<String>> {
 
 /// The trading venues, when each is the watcher's venue label.
 fn r13_trading(t: &Tree, p: &Parsed, out: &mut Vec<Finding>) -> Option<Vec<String>> {
-    let Some(venues) = venues(p, "trading").filter(|v| !v.is_empty()) else {
+    let Some(venues) = trading_venues(p).filter(|v| !v.is_empty()) else {
         finding(
             out,
             VENUES,
@@ -721,8 +639,8 @@ fn r13_trading(t: &Tree, p: &Parsed, out: &mut Vec<Finding>) -> Option<Vec<Strin
 
 type PerVenue = (&'static str, &'static str, &'static str, &'static str, &'static str);
 
-fn r6_per_venue(table: &[PerVenue], venues: Vec<String>, rules: &[Rule], out: &mut Vec<Finding>) {
-    for &(name, severity, file, group, template) in table {
+fn r6_per_venue(venues: Vec<String>, rules: &[Rule], out: &mut Vec<Finding>) {
+    for &(name, severity, file, group, template) in TRADING_PER_VENUE {
         let path = format!("{METRICS_DIR}{file}");
         let found: Vec<&Rule> = rules
             .iter()
@@ -1026,7 +944,7 @@ fn r9_scrape(p: &Parsed, rules: &[Rule], out: &mut Vec<Finding>) {
                 continue;
             }
             for j in value.split('|') {
-                if !SCRAPE_JOBS.contains(&j) && !only_batch(r, j) {
+                if !SCRAPE_JOBS.contains(&j) {
                     finding(
                         out,
                         r.file,
@@ -1095,10 +1013,32 @@ fn r9_scrape(p: &Parsed, rules: &[Rule], out: &mut Vec<Finding>) {
 
 use crate::assert_rules;
 
-const MD: &str = "deploy/observability/vmalert/metrics/market-data.rules.json";
-const LAKE: &str = "deploy/observability/vmalert/metrics/lake.rules.json";
 const SYSTEM: &str = "deploy/observability/vmalert/metrics/system.rules.json";
-const LOGS: &str = "deploy/observability/vmalert/logs/market-data-logs.rules.json";
+/// The log rule file `with_log_rules` plants: no file of this repository
+/// is under `LOGS_DIR` (quant-data-platform installs the one there is).
+pub const LOGS: &str = "deploy/observability/vmalert/logs/planted.rules.json";
+
+/// The real tree with a log rule file: an alert, and a record of the
+/// error lines per venue.
+pub fn with_log_rules() -> Tree {
+    let mut t = Tree::real();
+    t.set(
+        LOGS,
+        r#"{"groups": [{"name": "planted-logs", "type": "vlogs", "interval": "30s", "rules": [
+  {"alert": "PlantedErrorLogs",
+   "expr": "_time:5m service:=\"oms-projector\" level:=error | stats by (venue) count() as errors | filter errors:>0",
+   "labels": {"severity": "P2"},
+   "annotations": {"summary": "An error line."}},
+  {"record": "planted_error_lines_5m",
+   "expr": "_time:5m service:=\"oms-projector\" level:=error | stats by (venue) count() as errors"}
+]}]}"#,
+    );
+    let install = "deploy/observability/install.toml";
+    let row = "[[file]]\nsrc = \"vmalert/logs/planted.rules.json\"\ndst = \"/etc/hl-oms-obs/vmalert/logs/planted.rules.json\"\nmode = \"0644\"\n";
+    let text = format!("{}\n{row}", t.files[install]);
+    t.set(install, &text);
+    t
+}
 
 /// The real tree with one rule file changed through its JSON value.
 fn edit(t: &mut Tree, file: &str, f: impl FnOnce(&mut Value)) {
@@ -1119,7 +1059,21 @@ fn rule_mut<'a>(v: &'a mut Value, name: &str) -> &'a mut Value {
 }
 
 fn plant_rule(file: &str, name: &str, f: impl FnOnce(&mut Value), rules: &[&str]) -> Vec<Finding> {
-    let mut t = Tree::real();
+    plant_in(Tree::real(), file, name, f, rules)
+}
+
+/// `plant_rule` in the planted log rule file.
+fn plant_log_rule(f: impl FnOnce(&mut Value), rules: &[&str]) -> Vec<Finding> {
+    plant_in(with_log_rules(), LOGS, "PlantedErrorLogs", f, rules)
+}
+
+fn plant_in(
+    mut t: Tree,
+    file: &str,
+    name: &str,
+    f: impl FnOnce(&mut Value),
+    rules: &[&str],
+) -> Vec<Finding> {
     edit(&mut t, file, |v| f(rule_mut(v, name)));
     let found = crate::check(&t);
     assert_rules(&found, rules);
@@ -1131,39 +1085,36 @@ fn set_expr(file: &str, name: &str, e: &str, rules: &[&str]) -> Vec<Finding> {
     plant_rule(file, name, move |r| r["expr"] = Value::String(e), rules)
 }
 
-const GAPS: &str = "sum by (venue, market) (increase(md_gaps_total[10m])) > 20";
-/// The alert the expression cases below are put in: one that neither R7
-/// nor G8 pins (G8 pins `MdGapsHigh` to its panel), so each case is its
-/// own rule's finding only.
-const UNPINNED: &str = "MdRecvLagHigh";
+const DROPS: &str = "sum by (venue, endpoint) (increase(obs_push_dropped_total[10m])) > 20";
+/// The alert the expression cases below are put in: one that no rule pins,
+/// so each case is its own rule's finding only.
+const UNPINNED: &str = "OmsParkedFills";
 
 #[test]
 fn a_rule_with_an_unknown_metric_fails() {
     for e in [
-        "sum by (venue, market) (increase(md_gap_total[10m])) > 20",
-        &format!("{GAPS} or md_no_such_metric > 0"),
-        &format!("{GAPS} and on(venue) md_no_such_metric > 0"),
-        &format!("{GAPS} unless md_no_such_metric"),
-        &format!("md_no_such_metric{{venue=\"bybit\"}} > 0 or {GAPS}"),
-        &format!("{GAPS} or absent_over_time(md_no_such_metric[5m])"),
+        "sum by (venue, endpoint) (increase(obs_push_drop_total[10m])) > 20",
+        &format!("{DROPS} or oms_no_such_metric > 0"),
+        &format!("{DROPS} and on(venue) oms_no_such_metric > 0"),
+        &format!("{DROPS} unless oms_no_such_metric"),
+        &format!("oms_no_such_metric{{venue=\"bybit\"}} > 0 or {DROPS}"),
+        &format!("{DROPS} or absent_over_time(oms_no_such_metric[5m])"),
     ] {
-        let f = set_expr(MD, UNPINNED, e, &["R1"]);
+        let f = set_expr(OMS, UNPINNED, e, &["R1"]);
         assert_eq!(f.len(), 1, "{e}: {f:?}");
     }
     // In a pinned design rule the same name is R1 and R7.
     set_expr(
-        LAKE,
-        "LakeSealLag",
-        "max by (venue) (lake_seal_lag_hour) > 2",
+        WATCHER,
+        "WatcherAuthRejected",
+        "max by (venue) (watcher_auth_reject) > 0",
         &["R1", "R7"],
     );
     // LogsQL is not scanned: field names are not metric names.
-    let mut t = Tree::real();
-    edit(&mut t, LOGS, |v| {
-        rule_mut(v, "MdErrorLogs")["expr"] =
-            Value::String("_time:5m no_such_field:=1 | stats count() as n".to_string());
-    });
-    assert_rules(&crate::check(&t), &[]);
+    plant_log_rule(
+        |r| r["expr"] = Value::String("_time:5m no_such_field:=1 | stats count() as n".into()),
+        &[],
+    );
 }
 
 const OMS: &str = "deploy/observability/vmalert/metrics/oms.rules.json";
@@ -1204,34 +1155,34 @@ fn a_rule_with_an_unknown_oms_metric_fails() {
 fn an_unknown_label_or_function_fails() {
     for (e, rule) in [
         (
-            "sum by (venu, market) (increase(md_gaps_total[10m])) > 20",
+            "sum by (venu, endpoint) (increase(obs_push_dropped_total[10m])) > 20",
             "R3",
         ),
         (
-            "sum by (venue, market) (increase(md_gaps_total{chanel=\"x\"}[10m])) > 20",
+            "sum by (venue, endpoint) (increase(obs_push_dropped_total{servce=\"x\"}[10m])) > 20",
             "R3",
         ),
         (
-            "sum by (venue, market) (increase_pure(md_gaps_total[10m])) > 20",
+            "sum by (venue, endpoint) (increase_pure(obs_push_dropped_total[10m])) > 20",
             "R4",
         ),
         (
-            "sum by (venue, market) (md_gaps_total) > 20 or histogram_quantile(0.9, md_gaps_total)",
+            "sum by (venue, endpoint) (obs_push_dropped_total) > 20 or histogram_quantile(0.9, obs_push_dropped_total)",
             "R4",
         ),
-        ("md_gaps_total by (venue) > 20", "R4"),
+        ("obs_push_dropped_total by (venue) > 20", "R4"),
         (
-            "sum by (venue, market) (increase(md_gaps_total{venue=bybit}[10m])) > 20",
+            "sum by (venue, endpoint) (increase(obs_push_dropped_total{venue=bybit}[10m])) > 20",
             "R4",
         ),
     ] {
-        set_expr(MD, UNPINNED, e, &[rule]);
+        set_expr(OMS, UNPINNED, e, &[rule]);
     }
     // job and instance are known without a catalogue row naming them.
     set_expr(
-        MD,
+        OMS,
         UNPINNED,
-        "sum by (venue, market, instance) (increase(md_gaps_total[10m])) > 20",
+        "sum by (venue, endpoint, instance) (increase(obs_push_dropped_total[10m])) > 20",
         &[],
     );
 }
@@ -1240,7 +1191,7 @@ fn an_unknown_label_or_function_fails() {
 fn add_to_summary(text: &str, rules: &[&str]) -> Vec<Finding> {
     let text = text.to_string();
     plant_rule(
-        MD,
+        OMS,
         UNPINNED,
         move |r| {
             let s = format!("{} {text}", r["annotations"]["summary"].as_str().unwrap());
@@ -1271,15 +1222,13 @@ fn an_annotation_query_passes_the_checks_of_an_expr() {
     }
     // Every annotation, not only the summary.
     plant_rule(
-        MD,
+        OMS,
         UNPINNED,
         |r| r["annotations"]["description"] = Value::String("{{ query `host_no_such_metric` }}".into()),
         &["R1"],
     );
     // A log rule's query is LogsQL: not scanned.
-    plant_rule(
-        LOGS,
-        "MdErrorLogs",
+    plant_log_rule(
         |r| r["annotations"]["summary"] = Value::String("{{ query `no_such_field:=1` }}".into()),
         &[],
     );
@@ -1303,23 +1252,35 @@ fn an_alert_without_a_severity_or_summary_fails() {
         Box::new(|r| {
             r.as_object_mut().unwrap().remove("annotations");
         }),
-        Box::new(|r| r["record"] = Value::String("md_gaps_high".into())),
+        Box::new(|r| r["record"] = Value::String("parked_fills_high".into())),
         Box::new(|r| {
             r.as_object_mut().unwrap().remove("expr");
         }),
     ];
     for f in cases {
-        plant_rule(MD, "MdGapsHigh", f, &["R5"]);
+        plant_rule(OMS, UNPINNED, f, &["R5"]);
     }
     // A log alert is held to the same rule.
-    plant_rule(
-        LOGS,
-        "MdErrorLogs",
+    plant_log_rule(
         |r| {
             r["labels"].as_object_mut().unwrap().remove("severity");
         },
         &["R5"],
     );
+}
+
+#[test]
+fn a_group_name_of_quant_data_platform_is_refused() {
+    let mut t = Tree::real();
+    edit(&mut t, OMS, |v| {
+        let mut extra = v["groups"][0].clone();
+        extra["name"] = serde_json::json!("lake");
+        extra["rules"] = serde_json::json!([]);
+        v["groups"].as_array_mut().unwrap().push(extra);
+    });
+    let f = crate::check(&t);
+    assert_rules(&f, &["R5"]);
+    assert!(f[0].text.contains("quant-data-platform"), "{f:?}");
 }
 
 #[test]
@@ -1338,7 +1299,7 @@ fn exactly_one_watchdog_exists() {
         WATCHDOG,
     )
     .clone();
-    edit(&mut t, MD, |v| {
+    edit(&mut t, WATCHER, |v| {
         v["groups"][0]["rules"]
             .as_array_mut()
             .unwrap()
@@ -1364,7 +1325,8 @@ fn exactly_one_watchdog_exists() {
 
 #[test]
 fn log_rules_are_vlogs_and_metric_rules_are_not() {
-    let mut t = Tree::real();
+    assert_rules(&crate::check(&with_log_rules()), &[]);
+    let mut t = with_log_rules();
     edit(&mut t, LOGS, |v| {
         v["groups"][0].as_object_mut().unwrap().remove("type");
     });
@@ -1383,31 +1345,10 @@ fn log_rules_are_vlogs_and_metric_rules_are_not() {
     assert!(crate::check(&t).iter().all(|x| x.rule != "R5"));
 }
 
-/// The real tree with a second venue added to `venues.toml` and to both
-/// registries (so U13 passes).
-fn with_okx() -> Tree {
-    let mut t = Tree::real();
-    t.replace(
-        VENUES,
-        "venues = [\"bybit\"]",
-        "venues = [\"bybit\", \"okx\"]",
-    );
-    for registry in [
-        "crates/md-collector/src/registry.rs",
-        "crates/md-archiver/src/registry.rs",
-    ] {
-        let text = format!("{}\n// \"okx\" => Some(&Okx),\n", t.files[registry]);
-        t.set(registry, &text);
-    }
-    t
-}
-
 /// Copies the bybit rule `name` as a rule for venue `v`, into the group
 /// that holds it.
 fn copy_for(t: &mut Tree, name: &str, v: &str) {
     let file = match name {
-        n if n.starts_with("Lake") => LAKE,
-        n if n.starts_with("Md") => MD,
         n if n.starts_with("Watcher") => WATCHER,
         _ => OMS,
     };
@@ -1428,196 +1369,6 @@ fn copy_for(t: &mut Tree, name: &str, v: &str) {
         r["labels"]["venue"] = Value::String(v.into());
         rules.push(r);
     });
-}
-
-#[test]
-fn every_configured_venue_has_a_collector_liveness_rule() {
-    // A venue without its rules.
-    let f = crate::check(&with_okx());
-    assert_rules(&f, &["R6"]);
-    assert!(
-        f.iter().any(|x| x
-            .text
-            .contains("venue okx needs exactly one MdCollectorDown")),
-        "{f:?}"
-    );
-    // With its three rules the venue passes.
-    let mut t = with_okx();
-    copy_for(&mut t, "MdCollectorDown", "okx");
-    copy_for(&mut t, "MdLakeGaugesMissing", "okx");
-    copy_for(&mut t, "LakeAuditStale", "okx");
-    copy_for(&mut t, "LakeDailyIncomplete", "okx");
-    assert_rules(&crate::check(&t), &[]);
-    // The absent branch dropped (the dead collector that pushes nothing).
-    set_expr(
-        MD,
-        "MdCollectorDown",
-        "time() - max by (venue) (md_collector_heartbeat_ts{venue=\"bybit\"}) > 60",
-        &["R6"],
-    );
-    // The age branch dropped, the threshold raised, a for, P2.
-    set_expr(
-        MD,
-        "MdCollectorDown",
-        "absent_over_time(md_collector_heartbeat_ts{venue=\"bybit\"}[2m])",
-        &["R6"],
-    );
-    set_expr(
-        MD,
-        "MdCollectorDown",
-        "time() - max by (venue) (md_collector_heartbeat_ts{venue=\"bybit\"}) > 600 or absent_over_time(md_collector_heartbeat_ts{venue=\"bybit\"}[2m])",
-        &["R6"],
-    );
-    plant_rule(
-        MD,
-        "MdCollectorDown",
-        |r| r["for"] = Value::String("1m".into()),
-        &["R6"],
-    );
-    plant_rule(
-        MD,
-        "MdCollectorDown",
-        |r| r["labels"]["severity"] = Value::String("P2".into()),
-        &["R6"],
-    );
-    // A rule for a venue that venues.toml does not list.
-    let mut t = Tree::real();
-    copy_for(&mut t, "MdCollectorDown", "okx");
-    let f = crate::check(&t);
-    assert_rules(&f, &["R6"]);
-    assert!(f[0].text.contains("does not list"), "{f:?}");
-    // Two rules for one venue.
-    let mut t = Tree::real();
-    copy_for(&mut t, "MdCollectorDown", "bybit");
-    assert_rules(&crate::check(&t), &["R6"]);
-}
-
-#[test]
-fn every_configured_venue_has_a_lake_gauges_missing_rule() {
-    let mut t = with_okx();
-    copy_for(&mut t, "MdCollectorDown", "okx");
-    copy_for(&mut t, "LakeAuditStale", "okx");
-    copy_for(&mut t, "LakeDailyIncomplete", "okx");
-    let f = crate::check(&t);
-    assert_rules(&f, &["R6"]);
-    assert!(
-        f.len() == 1
-            && f[0]
-                .text
-                .contains("venue okx needs exactly one MdLakeGaugesMissing"),
-        "{f:?}"
-    );
-    for e in [
-        "absent_over_time(lake_disk_free_bytes{venue=\"bybit\"}[10m])",
-        "absent_over_time(lake_seal_lag_hours{venue=\"bybit\"}[10m])",
-        "absent_over_time(lake_disk_free_bytes{venue=\"bybit\"}[1h]) or absent_over_time(lake_seal_lag_hours{venue=\"bybit\"}[10m])",
-    ] {
-        set_expr(MD, "MdLakeGaugesMissing", e, &["R6"]);
-    }
-    plant_rule(
-        MD,
-        "MdLakeGaugesMissing",
-        |r| r["labels"]["severity"] = Value::String("P3".into()),
-        &["R6"],
-    );
-}
-
-#[test]
-fn every_configured_venue_has_an_audit_stale_rule() {
-    let mut t = with_okx();
-    copy_for(&mut t, "MdCollectorDown", "okx");
-    copy_for(&mut t, "MdLakeGaugesMissing", "okx");
-    copy_for(&mut t, "LakeDailyIncomplete", "okx");
-    let f = crate::check(&t);
-    assert_rules(&f, &["R6"]);
-    assert!(
-        f.len() == 1
-            && f[0]
-                .text
-                .contains("venue okx needs exactly one LakeAuditStale"),
-        "{f:?}"
-    );
-    plant_rule(
-        LAKE,
-        "LakeAuditStale",
-        |r| r["alert"] = Value::String("LakeAuditStaleX".into()),
-        &["R6"],
-    );
-    for e in [
-        "time() - last_over_time(lake_audit_last_run_ts{venue=\"bybit\"}[3d]) > 129600",
-        "time() - last_over_time(lake_audit_last_run_ts{venue=\"bybit\"}[3d]) > 1296000 or absent_over_time(lake_audit_last_run_ts{venue=\"bybit\"}[36h])",
-    ] {
-        set_expr(LAKE, "LakeAuditStale", e, &["R6"]);
-    }
-    plant_rule(
-        LAKE,
-        "LakeAuditStale",
-        |r| r["for"] = Value::String("1h".into()),
-        &["R6"],
-    );
-    plant_rule(
-        LAKE,
-        "LakeAuditStale",
-        |r| r["labels"]["severity"] = Value::String("P3".into()),
-        &["R6"],
-    );
-    // Moved to the lake group.
-    let mut t = Tree::real();
-    edit(&mut t, LAKE, |v| {
-        let rules = v["groups"][2]["rules"].as_array_mut().unwrap();
-        let i = rules
-            .iter()
-            .position(|r| r["alert"] == "LakeAuditStale")
-            .unwrap();
-        let r = rules.remove(i);
-        v["groups"][1]["rules"].as_array_mut().unwrap().push(r);
-    });
-    assert_rules(&crate::check(&t), &["R6"]);
-}
-
-#[test]
-fn every_configured_venue_has_a_daily_incomplete_rule() {
-    let mut t = with_okx();
-    copy_for(&mut t, "MdCollectorDown", "okx");
-    copy_for(&mut t, "MdLakeGaugesMissing", "okx");
-    copy_for(&mut t, "LakeAuditStale", "okx");
-    let f = crate::check(&t);
-    assert_rules(&f, &["R6"]);
-    assert!(
-        f.len() == 1
-            && f[0]
-                .text
-                .contains("venue okx needs exactly one LakeDailyIncomplete"),
-        "{f:?}"
-    );
-    for e in [
-        // The absent branch dropped (an archiver that never pushes), the
-        // age branch dropped, a day later (51 h).
-        "time() - max by (venue) (last_over_time(lake_l1_built_through_ts{venue=\"bybit\"}[3d])) > 97200",
-        "absent_over_time(lake_l1_built_through_ts{venue=\"bybit\"}[3d])",
-        "time() - max by (venue) (last_over_time(lake_l1_built_through_ts{venue=\"bybit\"}[3d])) > 183600 or absent_over_time(lake_l1_built_through_ts{venue=\"bybit\"}[3d])",
-    ] {
-        set_expr(LAKE, "LakeDailyIncomplete", e, &["R6"]);
-    }
-    // The raw gauge: the crypto board's goal no longer reads what the alert reads (G8).
-    set_expr(
-        LAKE,
-        "LakeDailyIncomplete",
-        "time() - max by (venue) (lake_l1_built_through_ts{venue=\"bybit\"}) > 97200 or absent_over_time(lake_l1_built_through_ts{venue=\"bybit\"}[3d])",
-        &["R6", "G8"],
-    );
-    plant_rule(
-        LAKE,
-        "LakeDailyIncomplete",
-        |r| r["for"] = Value::String("1h".into()),
-        &["R6"],
-    );
-    plant_rule(
-        LAKE,
-        "LakeDailyIncomplete",
-        |r| r["labels"]["severity"] = Value::String("P3".into()),
-        &["R6"],
-    );
 }
 
 /// The real tree with a second trading venue whose watcher labels it.
@@ -1867,78 +1618,6 @@ fn every_hold_reason_has_an_alert_class() {
 }
 
 #[test]
-fn the_design_lake_and_disk_rules_are_present() {
-    // LakeAuditFailed back to the increase of the first rounds (the D3
-    // panel that shows its value no longer matches it either).
-    set_expr(
-        LAKE,
-        "LakeAuditFailed",
-        "max by (venue) (increase(lake_audit_fail_total[26h])) > 0",
-        &["R7", "G8"],
-    );
-    set_expr(
-        LAKE,
-        "LakeDiskDaysLeftLow",
-        "lake_disk_days_left < 7",
-        &["R7"],
-    );
-    set_expr(
-        LAKE,
-        "LakeL0WriteError",
-        "max by (venue) (increase(lake_l0_write_errors_total[10m])) > 0",
-        &["R7"],
-    );
-    set_expr(
-        LAKE,
-        "lake_disk_days_left",
-        "lake_disk_free_bytes / clamp_min(-deriv(lake_disk_free_bytes[1h]) * 86400, 1)",
-        &["R7"],
-    );
-    for (name, f) in [
-        ("LakeDiskDaysLeftCritical", "for"),
-        ("LakeDiskDaysLeftLow", "severity"),
-        ("LakeSealLag", "for"),
-        ("LakeL0WriteError", "severity"),
-    ] {
-        plant_rule(
-            LAKE,
-            name,
-            |r| {
-                if f == "for" {
-                    if r.get("for").is_some() {
-                        r.as_object_mut().unwrap().remove("for");
-                    } else {
-                        r["for"] = Value::String("5m".into());
-                    }
-                } else {
-                    r["labels"]["severity"] = Value::String("P3".into());
-                }
-            },
-            &["R7"],
-        );
-    }
-    // Removed (the collector's inhibit rule then names a stale alert),
-    // moved to another group, a group's interval changed.
-    let mut t = Tree::real();
-    edit(&mut t, LAKE, |v| {
-        let rules = v["groups"][1]["rules"].as_array_mut().unwrap();
-        rules.retain(|r| r["alert"] != "LakeSealLag");
-    });
-    assert_rules(&crate::check(&t), &["R7", "R10"]);
-    let mut t = Tree::real();
-    edit(&mut t, LAKE, |v| {
-        let r = v["groups"][1]["rules"].as_array_mut().unwrap().remove(0);
-        v["groups"][2]["rules"].as_array_mut().unwrap().push(r);
-    });
-    assert_rules(&crate::check(&t), &["R7"]);
-    let mut t = Tree::real();
-    edit(&mut t, LAKE, |v| {
-        v["groups"][2]["interval"] = Value::String("10s".into());
-    });
-    assert_rules(&crate::check(&t), &["R7"]);
-}
-
-#[test]
 fn the_design_journal_and_key_rules_are_present() {
     set_expr(
         OMS,
@@ -2071,6 +1750,18 @@ fn the_design_journal_and_key_rules_are_present() {
             &["R7"],
         );
     }
+    // Moved to another group.
+    let mut t = Tree::real();
+    edit(&mut t, OMS, |v| {
+        let rules = v["groups"][1]["rules"].as_array_mut().unwrap();
+        let i = rules
+            .iter()
+            .position(|r| r["alert"] == "JournalDiskDaysLeftLow")
+            .unwrap();
+        let r = rules.remove(i);
+        v["groups"][2]["rules"].as_array_mut().unwrap().push(r);
+    });
+    assert_rules(&crate::check(&t), &["R7"]);
     // The recording group evaluated every hour; the OMS group every minute.
     for (file, group, interval) in [
         (OMS, "journal-recording", "1h"),
@@ -2290,12 +1981,12 @@ fn memory_alerts_follow_the_unit_caps() {
 
 #[test]
 fn the_pinned_rules_are_evaluated_at_the_design_interval() {
-    // A group's interval changed: the P1 rules of market-data and lake, the
-    // Watchdog's group.
+    // A group's interval changed: the P1 rules of the OMS and the watcher,
+    // the Watchdog's group.
     for (file, group, interval) in [
-        (MD, "market-data", "1h"),
-        (MD, "market-data", "1m"),
-        (LAKE, "lake", "6h"),
+        (OMS, "oms", "1h"),
+        (OMS, "journal-recording", "10s"),
+        (WATCHER, "watcher", "6h"),
         (SYSTEM, "watchdog", "1h"),
     ] {
         let mut t = Tree::real();
@@ -2312,7 +2003,7 @@ fn the_pinned_rules_are_evaluated_at_the_design_interval() {
     }
     // A group evaluated at the default may also name it.
     let mut t = Tree::real();
-    edit(&mut t, LAKE, |v| {
+    edit(&mut t, OMS, |v| {
         v["groups"][1]["interval"] = Value::String("10s".into());
     });
     assert_rules(&crate::check(&t), &[]);
@@ -2334,42 +2025,14 @@ fn the_pinned_rules_are_evaluated_at_the_design_interval() {
     assert_rules(&crate::check(&t), &["R5"]);
     // A per-venue rule in a group of its own.
     let mut t = Tree::real();
-    edit(&mut t, MD, |v| {
-        let r = v["groups"][0]["rules"].as_array_mut().unwrap().remove(0);
-        assert_eq!(r["alert"], "MdCollectorDown");
+    edit(&mut t, WATCHER, |v| {
+        let rules = v["groups"][0]["rules"].as_array_mut().unwrap();
+        let i = rules.iter().position(|r| r["alert"] == "WatcherDown").unwrap();
+        let r = rules.remove(i);
         v["groups"]
             .as_array_mut()
             .unwrap()
             .push(serde_json::json!({"name": "late", "interval": "1h", "rules": [r]}));
     });
     assert_rules(&crate::check(&t), &["R6"]);
-}
-
-/// Whether `job` is a batch job of the lake and `r` names it only on the
-/// metrics that carry one (`daily_job_*`, `lake_job_status`).
-fn only_batch(r: &Rule, job: &str) -> bool {
-    lake_dag::Job::ALL.iter().any(|b| b.unit() == Some(job))
-        && r.selectors().iter().all(|(metric, matchers)| {
-            metric.starts_with("daily_job_")
-                || metric == "lake_job_status"
-                || !matchers
-                    .iter()
-                    .any(|(l, _, v)| l == "job" && v.split('|').any(|j| j == job))
-        })
-}
-
-#[test]
-fn a_batch_job_on_a_scrape_metric_fails() {
-    const FILE: &str = "deploy/observability/vmalert/metrics/lake-dag.rules.json";
-    let rule = |metric: &str| {
-        let mut t = Tree::real();
-        let text = t.files[FILE].replace(
-            "daily_job_last_end_ts{job=\\\"md-archiver",
-            &format!("{metric}{{job=\\\"md-archiver"),
-        );
-        t.set(FILE, &text);
-        crate::check(&t)
-    };
-    assert!(rule("daily_job_last_end_ts").is_empty());
-    assert!(rule("up").iter().any(|f| f.rule == "R9"));
 }

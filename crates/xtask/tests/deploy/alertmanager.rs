@@ -100,6 +100,14 @@ const INHIBITS: &[(&[&str], &[&str])] = &[
         ],
     ),
 ];
+/// R10: the alerts of quant-data-platform's rule files that the first rule
+/// holds back (`Md.*` by the name of its first alert).
+const QDP_ALERTS: &[&str] = &[
+    "MdCollectorDown",
+    "LakeSealLag",
+    "LakeDiskDaysLeftLow",
+    "LakeDiskDaysLeftCritical",
+];
 const INHIBIT_NAMES: &str = "Md.*|LakeSealLag|LakeDiskDaysLeft.*";
 /// Metrics the collector does not push: an alert on one of them is no
 /// collector alert (`obs_push_*` only with `service="md-collector"`).
@@ -415,8 +423,13 @@ fn r10_inhibit(p: &Parsed, doc: &Value, out: &mut Vec<Finding>) {
         );
     }
     let (rules, _) = crate::rules::collect(p);
-    let alerts: Vec<&str> = rules.iter().filter_map(|r| r.alert()).collect();
-    // Every name of a pinned target pattern is an alert of the rule files.
+    let alerts: Vec<&str> = rules
+        .iter()
+        .filter_map(|r| r.alert())
+        .chain(QDP_ALERTS.iter().copied())
+        .collect();
+    // Every name of a pinned target pattern is an alert of the rule files
+    // here or one of quant-data-platform's that this check knows.
     for (_, target) in INHIBITS {
         for m in target.iter().filter_map(|m| matcher(m)) {
             if m.name != "alertname" {
@@ -1034,17 +1047,8 @@ fn the_inhibit_rule_holds_back_only_collector_alerts() {
     );
     // An alert on a qdp metric whose name the rule matches would be held
     // back during a collector outage.
-    let md = "deploy/observability/vmalert/metrics/market-data.rules.json";
-    let mut t = Tree::real();
-    let mut v: Value = serde_json::from_str(&t.files[md]).unwrap();
-    v["groups"][0]["rules"].as_array_mut().unwrap().push(json!({
-        "alert": "MdAuditLate",
-        "expr": "time() - max by (venue) (lake_audit_last_run_ts) > 129600",
-        "labels": {"severity": "P2"},
-        "annotations": {"summary": "x"}
-    }));
-    t.set(md, &serde_json::to_string_pretty(&v).unwrap());
-    assert_rules(&crate::check(&t), &["R10"]);
+    let late = "time() - max by (venue) (lake_audit_last_run_ts) > 129600";
+    assert_rules(&crate::check(&with_md_alert(late)), &["R10"]);
     // The pinned pattern, read as Alertmanager reads it (anchored).
     let re = "Md.*|LakeSealLag|LakeDiskDaysLeft.*";
     for (name, held) in [
@@ -1066,6 +1070,21 @@ fn edit_rules(t: &mut Tree, file: &str, f: impl FnOnce(&mut Value)) {
     let mut v: Value = serde_json::from_str(&t.files[file]).unwrap();
     f(&mut v);
     t.set(file, &serde_json::to_string_pretty(&v).unwrap());
+}
+
+/// The real tree with an alert `MdPlanted` of this expression: a name the
+/// collector's inhibit rule matches.
+fn with_md_alert(e: &str) -> Tree {
+    let mut t = Tree::real();
+    edit_rules(&mut t, "deploy/observability/vmalert/metrics/system.rules.json", |v| {
+        v["groups"][1]["rules"].as_array_mut().unwrap().push(json!({
+            "alert": "MdPlanted",
+            "expr": e,
+            "labels": {"severity": "P2"},
+            "annotations": {"summary": "x"}
+        }));
+    });
+    t
 }
 
 #[test]
@@ -1168,7 +1187,6 @@ fn the_oms_inhibit_rules_hold_back_only_derived_alerts() {
     );
     // An Md* alert that reads an OMS, projector, journal or watcher series
     // (each prefix of the list), or every service's drops.
-    let md = "deploy/observability/vmalert/metrics/market-data.rules.json";
     for e in [
         "max by (venue) (oms_holds) > 0",
         "max by (venue) (projector_lag_records) > 100",
@@ -1177,17 +1195,14 @@ fn the_oms_inhibit_rules_hold_back_only_derived_alerts() {
         "sum by (venue, endpoint) (increase(obs_push_dropped_total[10m])) > 0",
         "sum by (venue, endpoint) (increase(obs_push_dropped_total{service=\"oms-projector\"}[10m])) > 0",
     ] {
-        let mut t = Tree::real();
-        edit_rules(&mut t, md, |v| {
-            let r = v["groups"][0]["rules"]
-                .as_array_mut()
-                .unwrap()
-                .iter_mut()
-                .find(|r| r["alert"] == "MdObsPushDropping")
-                .unwrap();
-            r["expr"] = json!(e);
-        });
-        assert_rules(&crate::check(&t), &["R10"]);
+        assert_rules(&crate::check(&with_md_alert(e)), &["R10"]);
+    }
+    // The collector's own series, and its own drops, pass.
+    for e in [
+        "max by (venue) (md_collector_heartbeat_ts) < 1",
+        "sum by (venue) (increase(obs_push_dropped_total{service=\"md-collector\"}[10m])) > 0",
+    ] {
+        assert_rules(&crate::check(&with_md_alert(e)), &[]);
     }
 }
 

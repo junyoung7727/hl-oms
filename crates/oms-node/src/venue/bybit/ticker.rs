@@ -29,8 +29,7 @@ use super::stream;
 use crate::venue::VenueInputTx;
 use crate::{info, warn};
 
-/// Topics per subscribe request: the spot limit, used for every market as
-/// in md-bybit.
+/// Topics per subscribe request: the spot limit, used for every market.
 pub const ARGS_PER_SUBSCRIBE: usize = 10;
 
 pub fn topic(symbol: &str) -> String {

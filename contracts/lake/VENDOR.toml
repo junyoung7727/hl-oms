@@ -1,6 +1,0 @@
-# Byte copy of the lake contract. Update by hand: copy the directory from a
-# newer qdp main commit and change source_commit and index_sha256 here.
-source_repo = "junyoung7727/quant-data-platform"
-source_path = "quant_data/crypto/contract"
-source_commit = "5e5c8f00128c087e989cc021eaf40a219289bd5b"
-index_sha256 = "a27df441bcc818724e9eae531c8551aa838b72b2fb3e9d48261b815542921233"

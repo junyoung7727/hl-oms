@@ -31,8 +31,7 @@
       "sources": [{ "path": "crates/oms-projector/src/lib.rs", "line": 1, "end_line": 9, "label": "저널을 잠금 없이 따라 읽음" }] },
     { "id": "metrics", "type": "database", "label": "VictoriaMetrics·Logs", "sublabel": "Grafana가 읽음", "pos": [40, 560], "size": [180, 64],
       "sources": [{ "path": "crates/obs-push/src/lib.rs", "line": 1, "end_line": 4, "label": "막지 않는 전송" }] },
-    { "id": "collector", "type": "backend", "label": "시세 수집 md-collector", "sublabel": "레이크 L0 → Parquet", "pos": [40, 700], "size": [180, 64],
-      "sources": [{ "path": "crates/md-collector/src/lib.rs", "line": 1, "end_line": 3, "label": "거래소당 한 프로세스" }] }
+    { "id": "collector", "type": "backend", "label": "시세 수집 md-collector", "sublabel": "quant-data-platform 저장소", "pos": [40, 700], "size": [180, 64] }
   ],
   "boundaries": [
     { "kind": "region", "label": "OMS 프로세스 oms-node", "wraps": ["sockets", "core", "journal", "gateway"] },
@@ -58,6 +57,6 @@
   "cards": [
     { "dot": "emerald", "title": "주문 경로 (굵은 선)", "items": ["확정(fdatasync 성공) 전에는 응답도 전송도 나가지 않는다", "코어는 I/O·시계·난수가 없어 같은 저널이면 같은 상태가 된다", "응답 없는 주문은 다시 보내지 않고 조회로 닫는다"] },
     { "dot": "rose", "title": "워처", "items": ["차이를 확정하면 watcher_mismatch → OMS가 일반 주문을 보류", "OMS가 10초 무응답이면 watcher_kill, 래치가 안 되면 OMS를 멈추고 자기 키로 일괄 취소", "감시 게이트를 켜면 heartbeat가 끊길 때 OMS가 일반 주문을 막는다"] },
-    { "dot": "slate", "title": "옆길 (읽기 전용)", "items": ["관측·거래 표(oms-export)·시세 수집은 저널이나 시세를 읽기만 한다", "전략도 공개 시세를 md-feed로 Bybit에서 직접 받는다", "수집기도 텔레그램으로 직접 알린다"] }
+    { "dot": "slate", "title": "옆길 (읽기 전용)", "items": ["관측·거래 표(oms-export)·시세 수집은 저널이나 시세를 읽기만 한다", "전략도 공개 시세를 Bybit에서 직접 받는다", "수집기도 텔레그램으로 직접 알린다"] }
   ]
 }

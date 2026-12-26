@@ -1,7 +1,7 @@
 //! The files the check reads, and parse rule P1.
 //!
 //! `Tree::real` is the only place that touches the disk: every file under
-//! `deploy/`, the pinned qdp metric list and the source files whose literals
+//! `deploy/` and the source files whose literals
 //! the check looks for. Everything else works on the map, so a test can plant
 //! a defect by changing one file in memory.
 
@@ -11,17 +11,9 @@ use std::path::Path;
 
 use crate::ini::{self, Dialect, Ini};
 
-/// Files read besides `deploy/`: the registries that name the collector's
-/// and the archiver's venues (rule U13), the pinned qdp metric list, the
-/// files that push the metrics of the catalogue (rule R2), the hold reasons
+/// Files read besides `deploy/`: the files that push the metrics of the catalogue (rule R2), the hold reasons
 /// (rule R12) and the watcher's venue label (rule R13).
 pub const ANCHORS: &[&str] = &[
-    "contracts/lake/xrepo/metrics.json",
-    "crates/md-collector/src/registry.rs",
-    "crates/md-archiver/src/registry.rs",
-    "crates/md-collector/src/obs.rs",
-    "crates/md-collector/src/telemetry.rs",
-    "crates/md-collector/src/host.rs",
     "crates/obs-push/src/lib.rs",
     "crates/oms-projector/src/metrics.rs",
     "crates/oms-projector/src/projector.rs",
@@ -34,8 +26,6 @@ pub const ANCHORS: &[&str] = &[
     "crates/watcher/src/start.rs",
     "crates/watcher/src/runtime.rs",
     "crates/daily-job-alert/src/lib.rs",
-    "crates/md-archiver/src/metrics.rs",
-    "crates/lake-dag/src/lib.rs",
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -128,7 +118,7 @@ impl Tree {
 /// A systemd unit file under `deploy/`.
 pub struct Unit {
     pub path: String,
-    /// The file name, e.g. `md-collector@.service`.
+    /// The file name, e.g. `daily-job-alert@.service`.
     pub name: String,
     pub ini: Ini,
 }
@@ -205,7 +195,7 @@ pub fn parse(t: &Tree, out: &mut Vec<Finding>) -> Parsed {
 #[test]
 fn every_file_parses_by_its_kind() {
     use crate::{assert_rules, check};
-    let unit = "deploy/observability/systemd/md-lake-seal@.timer";
+    let unit = "deploy/observability/systemd/oms-projector.service";
     for (path, text) in [
         ("deploy/observability/x.json", "{\"a\": 1,}"),
         ("deploy/observability/x.yaml", "a: 1\n"),
@@ -230,8 +220,8 @@ fn every_file_parses_by_its_kind() {
     let mut t = Tree::real();
     t.replace(
         unit,
-        "Persistent=true\n",
-        "Persistent=true\nthis is not an entry\n",
+        "RestartSec=10\n",
+        "RestartSec=10\nthis is not an entry\n",
     );
     let f = check(&t);
     assert!(
@@ -239,8 +229,8 @@ fn every_file_parses_by_its_kind() {
             .any(|x| x.file == unit && x.rule == "P1" && x.text.contains("line ")),
         "{f:?}"
     );
-    // The timer drops out of the other rules once it does not parse.
-    assert_rules(&f, &["P1", "U2", "U5"]);
+    // The unit drops out of the other rules once it does not parse.
+    assert_rules(&f, &["P1", "U6", "U22", "U23"]);
     // A JSON document with a .yaml name and a script with the right first
     // line parse.
     let mut t = Tree::real();

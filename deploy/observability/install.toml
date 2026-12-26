@@ -23,21 +23,6 @@ dst = "/etc/hl-oms-obs/alertmanager/alertmanager.json"
 mode = "0644"
 
 [[file]]
-src = "bin/crypto-lake-audit.sh"
-dst = "/usr/local/lib/hl-oms-obs/crypto-lake-audit.sh"
-mode = "0755"
-
-[[file]]
-src = "grafana/dashboards/quality.json"
-dst = "/etc/hl-oms-obs/grafana/dashboards/quality.json"
-mode = "0644"
-
-[[file]]
-src = "grafana/dashboards/crypto.json"
-dst = "/etc/hl-oms-obs/grafana/dashboards/crypto.json"
-mode = "0644"
-
-[[file]]
 src = "grafana/dashboards/system.json"
 dst = "/etc/hl-oms-obs/grafana/dashboards/system.json"
 mode = "0644"
@@ -68,16 +53,6 @@ dst = "/etc/systemd/system/alertmanager.service"
 mode = "0644"
 
 [[file]]
-src = "systemd/crypto-lake-audit@.service"
-dst = "/etc/systemd/system/crypto-lake-audit@.service"
-mode = "0644"
-
-[[file]]
-src = "systemd/crypto-lake-audit@.timer"
-dst = "/etc/systemd/system/crypto-lake-audit@.timer"
-mode = "0644"
-
-[[file]]
 src = "systemd/daily-job-alert@.service"
 dst = "/etc/systemd/system/daily-job-alert@.service"
 mode = "0644"
@@ -90,41 +65,6 @@ mode = "0644"
 [[file]]
 src = "systemd/grafana.service"
 dst = "/etc/systemd/system/grafana.service"
-mode = "0644"
-
-[[file]]
-src = "systemd/md-archiver@.service"
-dst = "/etc/systemd/system/md-archiver@.service"
-mode = "0644"
-
-[[file]]
-src = "systemd/md-archiver@.timer"
-dst = "/etc/systemd/system/md-archiver@.timer"
-mode = "0644"
-
-[[file]]
-src = "systemd/md-collector@.service"
-dst = "/etc/systemd/system/md-collector@.service"
-mode = "0644"
-
-[[file]]
-src = "systemd/md-lake-seal@.service"
-dst = "/etc/systemd/system/md-lake-seal@.service"
-mode = "0644"
-
-[[file]]
-src = "systemd/md-lake-seal@.timer"
-dst = "/etc/systemd/system/md-lake-seal@.timer"
-mode = "0644"
-
-[[file]]
-src = "systemd/oms-export.service"
-dst = "/etc/systemd/system/oms-export.service"
-mode = "0644"
-
-[[file]]
-src = "systemd/oms-export.timer"
-dst = "/etc/systemd/system/oms-export.timer"
 mode = "0644"
 
 [[file]]
@@ -178,28 +118,8 @@ dst = "/etc/hl-oms-obs/victoriametrics/scrape.json"
 mode = "0644"
 
 [[file]]
-src = "vmalert/logs/market-data-logs.rules.json"
-dst = "/etc/hl-oms-obs/vmalert/logs/market-data-logs.rules.json"
-mode = "0644"
-
-[[file]]
-src = "vmalert/metrics/lake-dag.rules.json"
-dst = "/etc/hl-oms-obs/vmalert/metrics/lake-dag.rules.json"
-mode = "0644"
-
-[[file]]
-src = "vmalert/metrics/lake.rules.json"
-dst = "/etc/hl-oms-obs/vmalert/metrics/lake.rules.json"
-mode = "0644"
-
-[[file]]
 src = "vmalert/metrics/oms.rules.json"
 dst = "/etc/hl-oms-obs/vmalert/metrics/oms.rules.json"
-mode = "0644"
-
-[[file]]
-src = "vmalert/metrics/market-data.rules.json"
-dst = "/etc/hl-oms-obs/vmalert/metrics/market-data.rules.json"
 mode = "0644"
 
 [[file]]

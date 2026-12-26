@@ -5,7 +5,7 @@
 # 표마다 이벤트 하나이고, 키는 필드 경로, type은 JSON 값의 종류, note는 뜻이다. "[]"는 목록의 각 항목이다.
 # type이 enum이나 object로 시작하면 그 값을 통째로 읽는다(안의 필드를 따로 적지 않는다).
 # 이벤트나 필드를 더하면 이 파일도 고친다. 빠뜨리면 시험이 실패한다(oms-core event_fields, watcher events,
-# watcher-conformance conformance, oms-export export).
+# watcher-conformance conformance; quant-data-platform에서는 oms-export export).
 #
 # == 읽는 규칙 (구현: crates/oms-journal/src/tail.rs, 워처는 crates/watcher/src/journal.rs. 결정: ADR-025)
 # 1. 데이터 디렉터리의 LOCK을 잡지 않고 파일을 쓰지 않는다. OMS가 돌고 있어도, 꺼져 있어도 읽을 수 있다.

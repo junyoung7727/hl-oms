@@ -32,9 +32,7 @@ source = "FIA24 §§1.3, 3.1"
 boundary = "stale/gap/이상값·변경 주문"
 logic = ["V-NEW-2", "V-MARKET-REF-1", "V-BYBIT-REFPX-1", "V-BYBIT-NODE-1"]
 bybit = []
-untested = [
-  "md-feed는 모든 프레임에 recv_ns를 달고, 공백 뒤에는 재구독·재연결·REST 스냅샷과 재생으로 호가창을 다시 맞추며, 자정에는 겹친 연결로 전환하고, 전략과 레이크는 같은 호가창 코드를 쓴다",
-]
+untested = []
 gap = "참조 가격 없음, 15초 지남, 5 % 가격대만 시험했다. 신선도는 거래소 시각이 아니라 OMS 수신 시각으로 잰다. 0보다 큰 가격은 모두 받는다(이상값·급변 검사 없음). 가격대는 설정하지 않으면 없다. 시세 순번 끊김(gap)은 보지 않는다"
 
 [[requirement]]

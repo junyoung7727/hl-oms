@@ -1,13 +1,14 @@
-//! Unit rules: memory caps, timers, the collector's restart and protection
-//! settings, the trading slice, schedules, the daily-job lock, listeners,
-//! storage paths, store and vmalert flags, venues, the install map, service
-//! identity, the audit's checkout, state and lake writes, the text of command
-//! lines, the stack units' restart and sandbox settings, and the bounds of
-//! the seal, archiver and audit runs (ADR-035); the OMS units: the OMS
-//! started by a person only, the watcher's restart, their identities and the
-//! stop permission, the journal mount and state directories, their sandbox
-//! (ADR-036); the handlers of a daily job's end (ADR-043); the archiver's
-//! content metrics (ADR-046).
+//! Unit rules: memory caps, timers, the protected units, the trading slice,
+//! listeners, storage paths, store and vmalert flags, the install map,
+//! service identity, the text of command lines, the stack units' restart and
+//! sandbox settings (ADR-035); the OMS units: the OMS started by a person
+//! only, the watcher's restart, their identities and the stop permission,
+//! the journal mount and state directories, their sandbox (ADR-036); the
+//! handlers of a daily job's end (ADR-043).
+//!
+//! The market-data units (collector, seal, archiver, audit, export) are
+//! files of quant-data-platform and checked there: rules U5, U7, U13, U16
+//! and U26 went with them, and their numbers are not used again.
 
 use std::collections::BTreeSet;
 
@@ -17,11 +18,11 @@ const OBS: &str = "deploy/observability/";
 
 /// Units that the kernel must keep alive under memory pressure (U3,
 /// protected group).
-pub const PROTECTED: &[&str] = &[
-    "md-collector@.service",
-    "oms-node.service",
-    "watcher.service",
-];
+pub const PROTECTED: &[&str] = &["oms-node.service", "watcher.service"];
+/// U4: the `MemoryMin` of `md-collector@.service`, a unit of
+/// quant-data-platform that runs in the same `trading.slice`: the slice
+/// here must also reserve it.
+const COLLECTOR_MEMORY_MIN: u64 = 512 << 20;
 
 /// The observability stack's own services (U15: they run as `hlobs`) and
 /// the one directory each may write (U18).
@@ -60,24 +61,12 @@ const STACK_SETTINGS: &[(&str, &str, Want)] = &[
 ];
 
 /// Store path flags (U9) and the units that must give theirs once.
-const STORE_FLAGS: &[&str] = &["storageDataPath", "storage.path", "lake"];
+const STORE_FLAGS: &[&str] = &["storageDataPath", "storage.path"];
 const STORES: &[(&str, &str)] = &[
     ("victoriametrics.service", "storageDataPath"),
     ("victorialogs.service", "storageDataPath"),
     ("alertmanager.service", "storage.path"),
-    ("md-lake-seal@.service", "lake"),
-    ("md-archiver@.service", "lake"),
 ];
-
-/// Oneshot runs that hold the daily lock or the next hour's seal while they
-/// run: each ends after at most this time (U19).
-const BOUNDED: &[&str] = &[
-    "md-lake-seal@.service",
-    "md-archiver@.service",
-    "crypto-lake-audit@.service",
-    "oms-export.service",
-];
-const RUN_TIMEOUT: &str = "6h";
 
 /// The `MemoryMax` of each unit (U6, design §8.5).
 pub const MEMORY_MAX: &[(&str, &str)] = &[
@@ -90,102 +79,14 @@ pub const MEMORY_MAX: &[(&str, &str)] = &[
     ("tg-relay.service", "50M"),
     ("daily-job-alert@.service", "32M"),
     ("daily-job-resolve@.service", "32M"),
-    ("md-collector@.service", "1G"),
-    ("md-lake-seal@.service", "1G"),
-    ("md-archiver@.service", "4G"),
-    ("crypto-lake-audit@.service", "4G"),
     ("oms-node.service", "512M"),
     ("watcher.service", "100M"),
     ("oms-projector.service", "100M"),
-    ("oms-export.service", "4G"),
 ];
 
-/// Timers and their `OnCalendar` (U5).
-const TIMERS: &[(&str, &str)] = &[
-    ("md-lake-seal@.timer", "*-*-* *:05:00 UTC"),
-    ("md-archiver@.timer", "*-*-* 01:10:00 UTC"),
-    ("crypto-lake-audit@.timer", "*-*-* 02:30:00 UTC"),
-    ("oms-export.timer", "*-*-* 03:30:00 UTC"),
-];
-
-/// Daily jobs, which run one at a time under one lock (U7).
-const DAILY: &[&str] = &[
-    "md-archiver@.service",
-    "crypto-lake-audit@.service",
-    "oms-export.service",
-];
-/// Makes the lock file as root (`+`) before the job takes it: a file of
-/// `hllake` there would be closed to `oms-export`, which runs as root.
-const LOCK_FILE: &str = "+/usr/bin/touch /run/lock/hl-oms-daily.lock";
-const LOCK: &str = "/usr/bin/flock /run/lock/hl-oms-daily.lock ";
-
-/// The audit unit, its script, and the directories that verify and the
-/// auditor write inside the read-only lake (U12, U16).
-const AUDIT: &str = "crypto-lake-audit@.service";
-const AUDIT_SCRIPT: &str = "crypto-lake-audit.sh";
-const L0: &str = "/mnt/nvme/lake/crypto/l0";
-const VERIFY_DIR: &str = "/mnt/nvme/lake/crypto/l0/_verify";
-const AUDIT_DIR: &str = "/mnt/nvme/lake/crypto/audit";
-/// The KR pipeline's checkouts (with `-official` and any other suffix).
+/// U12: the KR pipeline's checkouts (with `-official` and any other suffix):
+/// no file under `deploy/` names them.
 const KR_CHECKOUT: &str = "/mnt/nvme/gitproject/quant-data-platform";
-/// The auditor's state file in the script: the unit's state directory.
-const AUDIT_STATE: &str = "--state \"$STATE_DIRECTORY/audit-$venue.json\"";
-/// The value check's state file, beside it.
-const VALUES_STATE: &str = "--state \"$STATE_DIRECTORY/values-$venue.json\"";
-/// The state file of the SLIs, beside them.
-const SLI_STATE: &str = "--state \"$STATE_DIRECTORY/sli-$venue.json\"";
-/// The auditor pushes to the local VictoriaMetrics only.
-const AUDIT_VM_URL: &str = "--vm-url http://127.0.0.1:8428";
-/// The script lines that decide which dates are verified again and what the
-/// unit's status says (D4), each once. The script has no test of its own in
-/// CI (D11 runs it by hand), so its text is pinned (U12).
-const AUDIT_SCRIPT_LINES: &[&str] = &[
-    "while [ \"$i\" -le 9 ]; do",
-    "future=$(find \"$stamp\" -newermt \"@$now\" -print) || future=1",
-    "if ! changed=$(sealed \"$d\" -cnewer \"$stamp\"); then",
-    "rm -f \"$stamp.new\"",
-    "exit 5",
-    // The value check: public files over HTTPS only, its result in
-    // the exit status.
-    "if mkdir \"$files\" && wanted=$(values --wanted); then",
-    "curl -fsS --proto =https --retry 3 --max-time 900 -o \"$file.part\" \"$url\" && mv \"$file.part\" \"$file\"",
-    "values --files \"$files\" || values_failed=1",
-    "[ \"$status\" -eq 0 ] || exit \"$status\"",
-    "exit 6",
-    // The SLIs come after the value check, whose result they read.
-    "\"$UV\" run --no-sync python -m quant_data.crypto sli --lake \"$LAKE\" --venue \"$venue\" --state \"$STATE_DIRECTORY/sli-$venue.json\" --values-state \"$STATE_DIRECTORY/values-$venue.json\" --vm-url http://127.0.0.1:8428 || sli_failed=1",
-    "exit 7",
-    // The two DAG tasks' results, to the loopback only.
-    "\"$MD_LAKE\" task --venue \"$venue\" --vm 127.0.0.1:8428 --task \"$1\" --result \"$2\" --value \"$3\" --seconds \"$(($(date -u +%s) - $4))\" ||",
-    "damaged=$([ -z \"$results\" ] || grep -lE '\"framing_errors\":[1-9]|\"error\":\"' $results)",
-    "if [ -n \"$verify_failed\" ] || [ -n \"$damaged\" ]; then",
-    "task verify_raw fail 0 \"$now\"",
-    "task verify_raw ok \"$verified\" \"$now\"",
-    "task audit_tables ok 0 \"$audit_start\"",
-];
-/// The stamp is taken, then a second passes, then verify lists the files,
-/// then the stamp is kept: these lines once each, in this order.
-const AUDIT_STAMP_ORDER: &[&str] = &[
-    "if ! touch \"$stamp.new\"; then",
-    "sleep 1",
-    "if \"$MD_LAKE\" verify --venue \"$venue\" --lake \"$LAKE\" --date \"$d\" --json >/dev/null; then",
-    "if ! mv -f \"$stamp.new\" \"$stamp\"; then",
-];
-/// The lake the audit unit's path lines name; the script works in `$LAKE`.
-const AUDIT_LAKE: &str = "/mnt/nvme/lake";
-/// The audit unit's two path lines, exactly.
-const AUDIT_PATHS: &[(&str, &str, Want)] = &[
-    (
-        "Service",
-        "ReadOnlyPaths",
-        Is("/mnt/nvme/lake/crypto/l0 /mnt/nvme/lake/crypto/l1"),
-    ),
-    (
-        "Service",
-        "ReadWritePaths",
-        Is("/mnt/nvme/lake/crypto/l0/_verify /mnt/nvme/lake/crypto/audit"),
-    ),
-];
 
 /// The OMS unit (U20): started by a person only.
 const OMS: &str = "oms-node.service";
@@ -242,15 +143,7 @@ const WATCHER_NO_GIVE_UP: &[&str] = &[
 
 /// U22: the OMS's user and group; the watcher must have the same ones.
 const OMS_USER: &str = "hloms";
-const LAKE_USER: &str = "hllake";
-const LAKE_WRITERS: [&str; 4] = [
-    "md-collector@.service",
-    "md-lake-seal@.service",
-    ARCHIVER,
-    AUDIT,
-];
 const PROJECTOR: &str = "oms-projector.service";
-const EXPORT: &str = "oms-export.service";
 /// U22: the one polkit rule and its text, compared line by line without the
 /// whitespace inside lines: the watcher's user may stop the OMS unit and
 /// nothing else (ADR-036).
@@ -272,17 +165,15 @@ polkit.addRule(function(action, subject) {
 /// started there would begin a new, empty journal.
 const JOURNAL_FS: &str = "/mnt/nvme/hl-oms-journal";
 const JOURNAL_DATA: &str = "/mnt/nvme/hl-oms-journal/data";
-const JOURNAL_READERS: &[&str] = &[WATCHER, PROJECTOR, EXPORT];
-/// U23: the export writes the trading subtree of the lake and the daily
-/// lock file (flock creates it; `/run` is read-only under
-/// `ProtectSystem=strict`).
+const JOURNAL_READERS: &[&str] = &[WATCHER, PROJECTOR];
+/// U23: `/run` is read-only under `ProtectSystem=strict`, and flock creates
+/// its lock file there.
 const RUN_LOCK: &str = "/run/lock";
-const EXPORT_WRITES: &[&str] = &["/mnt/nvme/lake/crypto/trading", RUN_LOCK];
 /// U23: the kill marker's directory, `/var/lib/hl-oms` (persistent, shared by
 /// the OMS and the watcher).
 const MARKER_DIR: &str = "hl-oms";
 
-/// U24: the sandbox of the four OMS units.
+/// U24: the sandbox of the OMS units.
 const OMS_SANDBOX: &[(&str, &str, Want)] = &[
     ("Service", "NoNewPrivileges", Is("yes")),
     ("Service", "ProtectSystem", Is("strict")),
@@ -294,7 +185,8 @@ const OMS_SANDBOX: &[(&str, &str, Want)] = &[
 /// on (U8). Alertmanager's `api_url` names that address (R11).
 pub const RELAY: &str = "tg-relay.service";
 pub const RELAY_LISTEN: &str = "127.0.0.1:18081";
-/// U25 (ADR-043, ADR-045): the handlers of a daily job's end. Each job's
+/// U25 (ADR-043, ADR-045): the handlers of a daily job's end. The jobs are
+/// units of quant-data-platform (and its KR pipeline): each one's
 /// `OnFailure=` starts the alert handler and its `OnSuccess=` the resolve
 /// handler, with the job unit's full name as instance; the handlers post to
 /// the loopback Alertmanager, push the job metrics to the loopback
@@ -302,12 +194,6 @@ pub const RELAY_LISTEN: &str = "127.0.0.1:18081";
 const JOB_ALERT: &str = "daily-job-alert@.service";
 const JOB_RESOLVE: &str = "daily-job-resolve@.service";
 const HANDLERS: &[&str] = &[JOB_ALERT, JOB_RESOLVE];
-/// The jobs whose end the handlers report: the bounded oneshots (U19).
-const ALERTED_JOBS: &[&str] = BOUNDED;
-const JOB_HOOKS: &[(&str, &str)] = &[
-    ("OnFailure", "daily-job-alert@%n.service"),
-    ("OnSuccess", "daily-job-resolve@%n.service"),
-];
 /// The handler units' names in other units' text (without `.service`, as
 /// systemctl finds a unit by its bare name).
 const HANDLER_NAMES: &[&str] = &["daily-job-alert@", "daily-job-resolve@"];
@@ -345,20 +231,14 @@ const HANDLER_SANDBOX: &[(&str, &str, Want)] = &[
     ("Unit", "PartOf", Absent),
 ];
 
-/// U26 (ADR-046): the archiver pushes its content metrics to the loopback
-/// VictoriaMetrics, and that is its only network.
-const ARCHIVER: &str = "md-archiver@.service";
-const SEAL: &str = "md-lake-seal@.service";
-const ARCHIVER_VM: &str = "127.0.0.1:8428";
-const ARCHIVER_NET: &[(&str, &str, Want)] = &[
-    ("Service", "IPAddressDeny", Is("any")),
-    ("Service", "IPAddressAllow", Is("localhost")),
-];
-
 /// U14: where a binary of this workspace (`[[binary]]` of the install map)
 /// goes, and its mode.
 const BIN_DIR: &str = "/usr/local/bin/";
 const BIN_MODE: &str = "0755";
+
+/// U14: install paths a unit here names whose file quant-data-platform
+/// installs.
+const INSTALLED_BY_QDP: &[&str] = &["/etc/hl-oms-obs/vmalert/logs/market-data-logs.rules.json"];
 
 /// Files under `deploy/observability/` that are not installed (U14).
 const NOT_INSTALLED: &[&str] = &["install.toml", "venues.toml", "metrics.toml"];
@@ -371,25 +251,6 @@ enum Want {
     Absent,
 }
 use Want::{Absent, Is, Set};
-
-/// U3, collector group: restarted at once, forever, unless its
-/// configuration was refused.
-const COLLECTOR: &[(&str, &str, Want)] = &[
-    ("Service", "Type", Is("notify")),
-    ("Service", "Restart", Is("always")),
-    ("Service", "RestartSec", Is("2")),
-    ("Service", "WatchdogSec", Is("30s")),
-    ("Service", "NotifyAccess", Is("main")),
-    ("Service", "RestartPreventExitStatus", Is("2")),
-    ("Unit", "StartLimitIntervalSec", Is("0")),
-    // The older name, and the keys in [Service] (still read there), would
-    // set a limit again.
-    ("Unit", "StartLimitInterval", Absent),
-    ("Service", "StartLimitIntervalSec", Absent),
-    ("Service", "StartLimitInterval", Absent),
-    ("Service", "RestartSteps", Absent),
-    ("Service", "RestartMaxDelaySec", Absent),
-];
 
 /// U3, protected group (plus `MemoryMin` = half of `MemoryMax`).
 const PROTECTION: &[(&str, &str, Want)] = &[
@@ -404,29 +265,24 @@ const PROTECTION: &[(&str, &str, Want)] = &[
 pub fn check(t: &Tree, p: &Parsed, out: &mut Vec<Finding>) {
     u1_memory_max(p, out);
     u2_timers(p, out);
-    u3_collector(p, out);
+    u3_protected(p, out);
     u4_slice(p, out);
-    u5_schedules(p, out);
     u6_design_caps(p, out);
-    u7_daily_lock(p, out);
     u8_listeners(p, out);
     u9_stores(p, out);
     u10_u11_flags(p, out);
-    u12_audit_checkout_and_state(t, p, out);
-    u13_venues(t, p, out);
+    u12_kr_checkout(t, out);
     u14_install_map(t, p, out);
     u15_identity(p, out);
-    u16_lake_writes(p, out);
     u17_exec_text(p, out);
     u18_stack_settings(p, out);
-    u19_bounded_runs(p, out);
+    u19_no_environment_file(p, out);
     u20_oms_started_by_a_person(t, p, out);
     u21_watcher_restart(p, out);
     u22_identities(t, p, out);
     u23_journal_and_state(p, out);
     u24_sandbox(p, out);
     u25_job_handlers(p, out);
-    u26_archiver_metrics(p, out);
 }
 
 /// A systemd size: bytes, or a number with `K`, `M` or `G` (base 1024).
@@ -645,12 +501,7 @@ fn u2_timers(p: &Parsed, out: &mut Vec<Finding>) {
     }
 }
 
-fn u3_collector(p: &Parsed, out: &mut Vec<Finding>) {
-    for u in required(p, "md-collector@.service", "U3", out) {
-        for &row in COLLECTOR {
-            expect(u, "U3", row, out);
-        }
-    }
+fn u3_protected(p: &Parsed, out: &mut Vec<Finding>) {
     for name in PROTECTED {
         for u in required(p, name, "U3", out) {
             for &row in PROTECTION {
@@ -676,7 +527,8 @@ fn u4_slice(p: &Parsed, out: &mut Vec<Finding>) {
                 .and_then(size)
                 .unwrap_or(0)
         })
-        .sum::<u64>();
+        .sum::<u64>()
+        + COLLECTOR_MEMORY_MIN;
     for u in required(p, "trading.slice", "U4", out) {
         expect(u, "U4", ("Slice", "CPUWeight", Is("1000")), out);
         let have = u.ini.one("Slice", "MemoryMin").and_then(size);
@@ -686,18 +538,9 @@ fn u4_slice(p: &Parsed, out: &mut Vec<Finding>) {
                 &u.path,
                 "U4",
                 format!(
-                    "[Slice] MemoryMin must reserve at least the {need} bytes of MemoryMin of its units"
+                    "[Slice] MemoryMin must reserve at least the {need} bytes of MemoryMin of its units and of quant-data-platform's collector"
                 ),
             );
-        }
-    }
-}
-
-fn u5_schedules(p: &Parsed, out: &mut Vec<Finding>) {
-    for &(name, when) in TIMERS {
-        for u in required(p, name, "U5", out) {
-            expect(u, "U5", ("Timer", "OnCalendar", Is(when)), out);
-            expect(u, "U5", ("Timer", "Persistent", Is("true")), out);
         }
     }
 }
@@ -712,29 +555,6 @@ fn u6_design_caps(p: &Parsed, out: &mut Vec<Finding>) {
                     "U6",
                     format!("MemoryMax must be the design cap {cap}"),
                 );
-            }
-        }
-    }
-}
-
-fn u7_daily_lock(p: &Parsed, out: &mut Vec<Finding>) {
-    for name in DAILY {
-        for u in required(p, name, "U7", out) {
-            if u.ini.values("Service", "ExecStart").is_empty() {
-                finding(out, &u.path, "U7", "no ExecStart");
-            }
-            for key in ["ExecStart", "ExecStartPre", "ExecStartPost"] {
-                for v in u.ini.values("Service", key) {
-                    let makes_lock_file = key == "ExecStartPre" && v == LOCK_FILE;
-                    if !v.starts_with(LOCK) && !makes_lock_file {
-                        finding(
-                            out,
-                            &u.path,
-                            "U7",
-                            format!("{key} must begin with {LOCK:?}"),
-                        );
-                    }
-                }
             }
         }
     }
@@ -812,11 +632,6 @@ fn u9_stores(p: &Parsed, out: &mut Vec<Finding>) {
                     .map(|v| (format!("-{flag} "), v)),
             );
         }
-        values.extend(
-            env_values(&env, "LAKE")
-                .into_iter()
-                .map(|v| ("LAKE=".to_string(), v.to_string())),
-        );
         for (what, v) in &values {
             match resolve(&env, v) {
                 Err(name) => finding(
@@ -914,144 +729,15 @@ fn u10_u11_flags(p: &Parsed, out: &mut Vec<Finding>) {
     }
 }
 
-fn u12_audit_checkout_and_state(t: &Tree, p: &Parsed, out: &mut Vec<Finding>) {
+fn u12_kr_checkout(t: &Tree, out: &mut Vec<Finding>) {
     for (path, text) in t.files.iter().filter(|(k, _)| k.starts_with("deploy/")) {
         if text.contains(KR_CHECKOUT) {
             finding(
                 out,
                 path,
                 "U12",
-                format!("names {KR_CHECKOUT}: the audit runs from its own qdp checkout"),
+                format!("names {KR_CHECKOUT}: no unit here runs from the KR pipeline's checkout"),
             );
-        }
-    }
-    let script = format!("{OBS}bin/{AUDIT_SCRIPT}");
-    match t.files.get(&script) {
-        None => finding(out, &script, "U12", "missing"),
-        Some(text) => {
-            let lines: Vec<&str> = text.lines().map(str::trim).collect();
-            if lines.iter().filter(|l| l.starts_with("venue=")).count() != 1
-                || !lines.contains(&"venue=$1")
-            {
-                finding(
-                    out,
-                    &script,
-                    "U12",
-                    "the venue is set once, as venue=$1 (the unit's instance)",
-                );
-            }
-            let states: Vec<&str> = text
-                .match_indices("--state")
-                .map(|(i, _)| &text[i..])
-                .collect();
-            let own = |s: &str| states.iter().filter(|r| r.starts_with(s)).count();
-            if (states.len(), own(AUDIT_STATE), own(VALUES_STATE), own(SLI_STATE)) != (3, 1, 1, 1) {
-                finding(
-                    out,
-                    &script,
-                    "U12",
-                    format!("the --state options must be {AUDIT_STATE}, {VALUES_STATE} and {SLI_STATE}, outside the lake"),
-                );
-            }
-            if text.contains("STATE_DIRECTORY=") {
-                finding(
-                    out,
-                    &script,
-                    "U12",
-                    "STATE_DIRECTORY is set by systemd only",
-                );
-            }
-            let urls: Vec<&str> = text
-                .match_indices("--vm-url")
-                .map(|(i, _)| &text[i..])
-                .collect();
-            if urls.is_empty()
-                || !urls.iter().all(|r| {
-                    r.strip_prefix(AUDIT_VM_URL)
-                        .is_some_and(|rest| rest.chars().next().is_none_or(char::is_whitespace))
-                })
-            {
-                finding(
-                    out,
-                    &script,
-                    "U12",
-                    format!("every --vm-url must be {AUDIT_VM_URL}"),
-                );
-            }
-            let mut at = Vec::new();
-            for &line in AUDIT_SCRIPT_LINES.iter().chain(AUDIT_STAMP_ORDER) {
-                let found: Vec<usize> = (0..lines.len()).filter(|&i| lines[i] == line).collect();
-                if found.len() != 1 {
-                    finding(
-                        out,
-                        &script,
-                        "U12",
-                        format!("must hold the line {line:?} once (found {})", found.len()),
-                    );
-                }
-                if AUDIT_STAMP_ORDER.contains(&line) {
-                    at.push(found.first().copied());
-                }
-            }
-            if !at.windows(2).all(|w| w[0] < w[1]) {
-                finding(
-                    out,
-                    &script,
-                    "U12",
-                    format!("the lines {AUDIT_STAMP_ORDER:?} must come in this order"),
-                );
-            }
-        }
-    }
-    for u in required(p, AUDIT, "U12", out) {
-        expect(
-            u,
-            "U12",
-            ("Service", "StateDirectory", Is("qdp-crypto-audit")),
-            out,
-        );
-        if !env_values(&environment(u), "STATE_DIRECTORY").is_empty() {
-            finding(
-                out,
-                &u.path,
-                "U12",
-                "STATE_DIRECTORY is set by systemd only",
-            );
-        }
-    }
-}
-
-fn u13_venues(t: &Tree, p: &Parsed, out: &mut Vec<Finding>) {
-    let path = format!("{OBS}venues.toml");
-    let venues: Option<Vec<&str>> = p
-        .toml
-        .get(&path)
-        .and_then(|v| v.get("venues"))
-        .and_then(|v| v.as_array())
-        .and_then(|a| a.iter().map(|v| v.as_str()).collect());
-    let Some(venues) = venues.filter(|v| !v.is_empty()) else {
-        finding(
-            out,
-            &path,
-            "U13",
-            "venues must be a non-empty list of venue names",
-        );
-        return;
-    };
-    for v in venues {
-        for registry in [
-            "crates/md-collector/src/registry.rs",
-            "crates/md-archiver/src/registry.rs",
-        ] {
-            let literal = format!("\"{v}\" => Some(");
-            if !t.files.get(registry).is_some_and(|s| s.contains(&literal)) {
-                finding(
-                    out,
-                    &path,
-                    "U13",
-                    format!("{v} is not a registered venue in {registry}"),
-                );
-            }
         }
     }
 }
@@ -1251,7 +937,7 @@ fn u14_install_map(t: &Tree, p: &Parsed, out: &mut Vec<Finding>) {
     }
     for u in &p.units {
         for want in install_paths(u) {
-            if !dsts.iter().any(|d| glob(want, d)) {
+            if !dsts.iter().chain(INSTALLED_BY_QDP).any(|d| glob(want, d)) {
                 finding(
                     out,
                     &u.path,
@@ -1279,19 +965,6 @@ fn u15_identity(p: &Parsed, out: &mut Vec<Finding>) {
             expect(u, "U15", ("Service", "User", Is("hlobs")), out);
         }
     }
-    // The four programs that write the lake: one account, so that each can
-    // replace the others' files, and no rights outside the lake.
-    for name in LAKE_WRITERS {
-        for u in required(p, name, "U15", out) {
-            expect(u, "U15", ("Service", "User", Is(LAKE_USER)), out);
-            expect(u, "U15", ("Service", "Group", Is(LAKE_USER)), out);
-        }
-    }
-    for name in [ARCHIVER, AUDIT] {
-        for u in required(p, name, "U15", out) {
-            expect(u, "U15", ("Service", "ExecStartPre", Is(LOCK_FILE)), out);
-        }
-    }
 }
 
 /// The paths of a `ReadOnlyPaths=`/`ReadWritePaths=` key, without systemd's
@@ -1314,63 +987,6 @@ fn path_list(u: &Unit, key: &str) -> Vec<String> {
 /// `dir` is `path` or one of its parents.
 fn covers(dir: &str, path: &str) -> bool {
     dir == "/" || dir == path || path.starts_with(&format!("{dir}/"))
-}
-
-/// Whether a command line runs `md-lake verify` or the audit script.
-fn runs(u: &Unit) -> (bool, bool) {
-    let (mut verify, mut audit) = (false, false);
-    for line in exec_lines(u) {
-        let w = words(line);
-        for (i, word) in w.iter().enumerate() {
-            let name = file_name(word);
-            verify |= name == "md-lake" && w.get(i + 1).is_some_and(|n| n == "verify");
-            audit |= name == AUDIT_SCRIPT;
-        }
-    }
-    (verify, audit)
-}
-
-fn u16_lake_writes(p: &Parsed, out: &mut Vec<Finding>) {
-    for u in &p.units {
-        let (verify, audit) = runs(u);
-        if !verify && !audit {
-            continue;
-        }
-        let mut read_only = path_list(u, "ReadOnlyPaths");
-        if u.ini.values("Service", "ProtectSystem").contains(&"strict") {
-            read_only.push("/".to_string());
-        }
-        let writes = path_list(u, "ReadWritePaths");
-        if read_only.iter().any(|d| covers(d, L0)) && !writes.iter().any(|w| w == VERIFY_DIR) {
-            finding(
-                out,
-                &u.path,
-                "U16",
-                format!("md-lake verify writes {VERIFY_DIR}: list it in ReadWritePaths="),
-            );
-        }
-        if audit && !writes.iter().any(|w| w == AUDIT_DIR) {
-            finding(
-                out,
-                &u.path,
-                "U16",
-                format!("the auditor writes {AUDIT_DIR}: list it in ReadWritePaths="),
-            );
-        }
-    }
-    for u in named(p, AUDIT) {
-        for &row in AUDIT_PATHS {
-            expect(u, "U16", row, out);
-        }
-        if env_values(&environment(u), "LAKE") != [AUDIT_LAKE] {
-            finding(
-                out,
-                &u.path,
-                "U16",
-                format!("LAKE is set once, as {AUDIT_LAKE}: the lake its path lines name"),
-            );
-        }
-    }
 }
 
 /// The first `%` specifier of `line` that is not `%i`, `%I`, `%n` or `%%`.
@@ -1429,37 +1045,7 @@ fn u18_stack_settings(p: &Parsed, out: &mut Vec<Finding>) {
     }
 }
 
-fn u19_bounded_runs(p: &Parsed, out: &mut Vec<Finding>) {
-    for name in BOUNDED {
-        for u in required(p, name, "U19", out) {
-            expect(
-                u,
-                "U19",
-                ("Service", "TimeoutStartSec", Is(RUN_TIMEOUT)),
-                out,
-            );
-            expect(u, "U19", ("Service", "TimeoutSec", Absent), out);
-        }
-    }
-    for u in named(p, "md-archiver@.service") {
-        // L1 is never deleted; one topic-day in memory per thread.
-        let env = environment(u);
-        if env_values(&env, "RETAIN_ARGS") != [""] {
-            finding(
-                out,
-                &u.path,
-                "U19",
-                "Environment= must set an empty RETAIN_ARGS= once",
-            );
-        }
-        let threads = flag_values(u, "threads");
-        if !matches!(threads.as_slice(), [v] if resolve(&env, v) == Ok("1")) {
-            finding(out, &u.path, "U19", "--threads must be given once as 1");
-        }
-        if !flag_values(u, "retain-l1-days").is_empty() {
-            finding(out, &u.path, "U19", "--retain-l1-days must not be given");
-        }
-    }
+fn u19_no_environment_file(p: &Parsed, out: &mut Vec<Finding>) {
     // Every value the check reads comes from the unit file itself.
     for u in &p.units {
         if !u.ini.any("EnvironmentFile").is_empty() {
@@ -1627,9 +1213,6 @@ fn u22_identities(t: &Tree, p: &Parsed, out: &mut Vec<Finding>) {
             out,
         );
     }
-    for u in required(p, EXPORT, "U22", out) {
-        expect(u, "U22", ("Service", "User", Absent), out);
-    }
     let rules: Vec<(&String, &String)> = t
         .files
         .iter()
@@ -1723,18 +1306,6 @@ fn u23_journal_and_state(p: &Parsed, out: &mut Vec<Finding>) {
             }
         }
     }
-    for u in named(p, EXPORT) {
-        let mut writes = path_list(u, "ReadWritePaths");
-        writes.sort();
-        if u.ini.values("Service", "ReadWritePaths").len() != 1 || writes != EXPORT_WRITES {
-            finding(
-                out,
-                &u.path,
-                "U23",
-                format!("[Service] ReadWritePaths must be exactly {EXPORT_WRITES:?}, on one line"),
-            );
-        }
-    }
     for u in &p.units {
         if locks_under_run_lock(u)
             && u.ini.values("Service", "ProtectSystem").contains(&"strict")
@@ -1803,42 +1374,23 @@ fn u24_sandbox(p: &Parsed, out: &mut Vec<Finding>) {
     for u in named(p, PROJECTOR) {
         expect(u, "U24", ("Service", "Slice", Is("trading.slice")), out);
     }
-    for u in named(p, EXPORT) {
-        if u.ini.values("Service", "Slice").contains(&"trading.slice") {
-            finding(
-                out,
-                &u.path,
-                "U24",
-                "the export is a daily job: not in trading.slice",
-            );
-        }
-    }
 }
 
 fn u25_job_handlers(p: &Parsed, out: &mut Vec<Finding>) {
-    for name in ALERTED_JOBS {
-        for u in required(p, name, "U25", out) {
-            for &(key, want) in JOB_HOOKS {
-                expect(u, "U25", ("Unit", key, Is(want)), out);
-            }
-        }
-    }
-    // The handlers are named by the jobs' two hooks only (and run their
-    // own binary): a handler started any other way posts for a unit that
-    // did not end.
+    // The handlers are named by the hooks of the jobs' units only, none of
+    // which is here (and run their own binary): a handler started any other
+    // way posts for a unit that did not end.
     for u in &p.units {
-        let job = ALERTED_JOBS.contains(&u.name.as_str());
         let handler = HANDLERS.contains(&u.name.as_str());
         for (section, key, value) in &u.ini.entries {
-            let hook = job && section == "Unit" && JOB_HOOKS.iter().any(|(k, _)| k == key);
             let own = handler && section == "Service" && key == "ExecStart";
-            if !hook && !own && HANDLER_NAMES.iter().any(|n| value.contains(n)) {
+            if !own && HANDLER_NAMES.iter().any(|n| value.contains(n)) {
                 finding(
                     out,
                     &u.path,
                     "U25",
                     format!(
-                        "[{section}] {key} names a daily-job handler: only the four jobs' OnFailure= and OnSuccess= may"
+                        "[{section}] {key} names a daily-job handler: no unit of this repository starts one"
                     ),
                 );
             }
@@ -1862,33 +1414,6 @@ fn u25_job_handlers(p: &Parsed, out: &mut Vec<Finding>) {
                     );
                 }
             }
-        }
-    }
-}
-
-fn u26_archiver_metrics(p: &Parsed, out: &mut Vec<Finding>) {
-    // The seal's task results; its own network is Telegram too.
-    for u in required(p, SEAL, "U26", out) {
-        if flag_values(u, "vm") != [ARCHIVER_VM] {
-            finding(
-                out,
-                &u.path,
-                "U26",
-                format!("--vm must be given once as {ARCHIVER_VM}"),
-            );
-        }
-    }
-    for u in required(p, ARCHIVER, "U26", out) {
-        if flag_values(u, "vm") != [ARCHIVER_VM] {
-            finding(
-                out,
-                &u.path,
-                "U26",
-                format!("--vm must be given once as {ARCHIVER_VM}"),
-            );
-        }
-        for &row in ARCHIVER_NET {
-            expect(u, "U26", row, out);
         }
     }
 }
@@ -1926,140 +1451,6 @@ fn add_installed(t: &mut Tree, src: &str, text: &str, dst: &str, mode: &str) {
 }
 
 #[test]
-fn a_collector_unit_without_restart_always_fails() {
-    plant("md-collector@.service", "Restart=always\n", "", &["U3"]);
-    plant(
-        "md-collector@.service",
-        "Restart=always\n",
-        "Restart=on-failure\n",
-        &["U3"],
-    );
-    plant(
-        "md-collector@.service",
-        "Restart=always\n",
-        "Restart=always\nRestart=no\n",
-        &["U3"],
-    );
-    plant(
-        "md-collector@.service",
-        "RestartSec=2\n",
-        "RestartSec=5\n",
-        &["U3"],
-    );
-    plant(
-        "md-collector@.service",
-        "RestartPreventExitStatus=2\n",
-        "",
-        &["U3"],
-    );
-    plant(
-        "md-collector@.service",
-        "Type=notify\n",
-        "Type=simple\n",
-        &["U3"],
-    );
-    plant(
-        "md-collector@.service",
-        "NotifyAccess=main\n",
-        "NotifyAccess=all\n",
-        &["U3"],
-    );
-    // The unit itself gone.
-    let mut t = Tree::real();
-    t.remove(&unit("md-collector@.service"));
-    let f = crate::check(&t);
-    assert!(
-        f.iter().any(|x| x.rule == "U3" && x.text == "missing"),
-        "{f:?}"
-    );
-}
-
-#[test]
-fn a_collector_unit_without_watchdog_sec_fails() {
-    plant("md-collector@.service", "WatchdogSec=30s\n", "", &["U3"]);
-    plant(
-        "md-collector@.service",
-        "WatchdogSec=30s\n",
-        "WatchdogSec=0\n",
-        &["U3"],
-    );
-}
-
-#[test]
-fn a_collector_unit_with_a_start_limit_fails() {
-    plant(
-        "md-collector@.service",
-        "StartLimitIntervalSec=0\n",
-        "",
-        &["U3"],
-    );
-    plant(
-        "md-collector@.service",
-        "StartLimitIntervalSec=0\n",
-        "StartLimitIntervalSec=10s\n",
-        &["U3"],
-    );
-    // In [Service] the key does not lift the limit.
-    plant(
-        "md-collector@.service",
-        "StartLimitIntervalSec=0\n\n[Service]\n",
-        "\n[Service]\nStartLimitIntervalSec=0\n",
-        &["U3"],
-    );
-    // The older name, or the key again in [Service], brings a limit back.
-    for to in [
-        "StartLimitIntervalSec=0\nStartLimitInterval=10s\n",
-        "StartLimitIntervalSec=0\n\n[Service]\nStartLimitIntervalSec=10s\n[Unit]\n",
-        "StartLimitIntervalSec=0\n\n[Service]\nStartLimitInterval=10s\n[Unit]\n",
-    ] {
-        plant(
-            "md-collector@.service",
-            "StartLimitIntervalSec=0\n",
-            to,
-            &["U3"],
-        );
-    }
-}
-
-#[test]
-fn a_collector_unit_with_a_restart_back_off_fails() {
-    plant(
-        "md-collector@.service",
-        "RestartSec=2\n",
-        "RestartSec=2\nRestartSteps=5\n",
-        &["U3"],
-    );
-    plant(
-        "md-collector@.service",
-        "RestartSec=2\n",
-        "RestartSec=2\nRestartMaxDelaySec=60\n",
-        &["U3"],
-    );
-}
-
-#[test]
-fn a_collector_unit_without_oom_score_adjust_fails() {
-    plant(
-        "md-collector@.service",
-        "OOMScoreAdjust=-900\n",
-        "",
-        &["U3"],
-    );
-    plant(
-        "md-collector@.service",
-        "OOMScoreAdjust=-900\n",
-        "OOMScoreAdjust=0\n",
-        &["U3"],
-    );
-    plant(
-        "md-collector@.service",
-        "OOMScoreAdjust=-900\n",
-        "OOMScoreAdjust=-500\n",
-        &["U3"],
-    );
-}
-
-#[test]
 fn an_oms_or_watcher_unit_without_oom_score_adjust_fails() {
     for name in ["oms-node.service", "watcher.service"] {
         plant(name, "OOMScoreAdjust=-900\n", "", &["U3"]);
@@ -2087,6 +1478,28 @@ fn an_oms_or_watcher_unit_without_oom_score_adjust_fails() {
         "IOWeight=1000\nMemoryHigh=256M\n",
         &["U3"],
     );
+    plant("oms-node.service", "IOWeight=1000\n", "IOWeight=100\n", &["U3"]);
+    plant("watcher.service", "MemoryMin=50M\n", "", &["U3"]);
+    // More than the slice reserves.
+    plant(
+        "oms-node.service",
+        "MemoryMin=256M\n",
+        "MemoryMin=512M\n",
+        &["U3", "U4"],
+    );
+    // Half of the cap, in bytes.
+    plant("oms-node.service", "MemoryMax=512M\n", "MemoryMax=524288K\n", &[]);
+    // The unit itself gone.
+    for name in PROTECTED {
+        let mut t = Tree::real();
+        t.remove(&unit(name));
+        let f = crate::check(&t);
+        assert!(
+            f.iter()
+                .any(|x| x.rule == "U3" && x.file == unit(name) && x.text == "missing"),
+            "{f:?}"
+        );
+    }
 }
 
 #[test]
@@ -2095,64 +1508,6 @@ fn an_oms_or_watcher_unit_without_memory_swap_max_zero_fails() {
         plant(name, "MemorySwapMax=0\n", "", &["U3"]);
         plant(name, "MemorySwapMax=0\n", "MemorySwapMax=1G\n", &["U3"]);
     }
-}
-
-#[test]
-fn a_collector_unit_without_memory_swap_max_zero_fails() {
-    plant("md-collector@.service", "MemorySwapMax=0\n", "", &["U3"]);
-    plant(
-        "md-collector@.service",
-        "MemorySwapMax=0\n",
-        "MemorySwapMax=1G\n",
-        &["U3"],
-    );
-}
-
-#[test]
-fn a_collector_unit_with_wrong_memory_min_or_io_weight_fails() {
-    // A smaller reservation still fits the slice: U3 alone.
-    plant(
-        "md-collector@.service",
-        "MemoryMin=512M\n",
-        "MemoryMin=256M\n",
-        &["U3"],
-    );
-    // A larger one is also more than the slice reserves.
-    plant(
-        "md-collector@.service",
-        "MemoryMin=512M\n",
-        "MemoryMin=1G\n",
-        &["U3", "U4"],
-    );
-    plant("md-collector@.service", "MemoryMin=512M\n", "", &["U3"]);
-    plant(
-        "md-collector@.service",
-        "IOWeight=1000\n",
-        "IOWeight=100\n",
-        &["U3"],
-    );
-    plant("md-collector@.service", "IOWeight=1000\n", "", &["U3"]);
-    // A throttle below the cap would stall it before the kernel protects it.
-    plant(
-        "md-collector@.service",
-        "IOWeight=1000\n",
-        "IOWeight=1000\nMemoryHigh=64M\n",
-        &["U3"],
-    );
-    // Outside the slice its reservation is not counted there.
-    plant(
-        "md-collector@.service",
-        "Slice=trading.slice\n",
-        "Slice=system.slice\n",
-        &["U3"],
-    );
-    // Half of the cap, in bytes: 512M of 1024M is the same as 512M of 1G.
-    plant(
-        "md-collector@.service",
-        "MemoryMax=1G\n",
-        "MemoryMax=1024M\n",
-        &[],
-    );
 }
 
 #[test]
@@ -2205,10 +1560,10 @@ fn a_service_without_memory_max_fails() {
         "",
         &["U1", "U6"],
     );
-    plant("md-lake-seal@.service", "MemoryMax=1G\n", "", &["U1", "U6"]);
+    plant("daily-job-alert@.service", "MemoryMax=32M\n", "", &["U1", "U6"]);
     plant(
-        "md-archiver@.service",
-        "MemoryMax=4G\n",
+        "daily-job-resolve@.service",
+        "MemoryMax=32M\n",
         "MemoryMax=infinity\n",
         &["U1", "U6"],
     );
@@ -2246,41 +1601,22 @@ fn memory_max_follows_the_design_table() {
         &["U6"],
     );
     plant(
-        "md-archiver@.service",
-        "MemoryMax=4G\n",
-        "MemoryMax=8G\n",
-        &["U6"],
-    );
-    plant(
-        "md-lake-seal@.service",
+        "victorialogs.service",
         "MemoryMax=1G\n",
         "MemoryMax=2G\n",
         &["U6"],
     );
     plant(
-        "md-archiver@.service",
-        "MemoryMax=4G\n",
-        "MemoryMax=4096M\n",
+        "victorialogs.service",
+        "MemoryMax=1G\n",
+        "MemoryMax=1024M\n",
         &[],
     );
-    plant(
-        "crypto-lake-audit@.service",
-        "MemoryMax=4G\n",
-        "MemoryMax=8G\n",
-        &["U6"],
-    );
-    // The OMS, the watcher and the projector (design §8.5), and the export
-    // under the daily-job cap.
+    // The OMS, the watcher and the projector (design §8.5).
     plant(
         "oms-projector.service",
         "MemoryMax=100M\n",
         "MemoryMax=200M\n",
-        &["U6"],
-    );
-    plant(
-        "oms-export.service",
-        "MemoryMax=4G\n",
-        "MemoryMax=8G\n",
         &["U6"],
     );
     // A protected unit's reservation follows its cap: U3 sees it too.
@@ -2308,6 +1644,25 @@ fn memory_max_follows_the_design_table() {
     }
 }
 
+/// A oneshot service and its timer, neither of them a unit of this
+/// repository: what a daily job here would look like.
+const JOB_SERVICE: &str = "[Unit]\nDescription=x\n\n[Service]\nType=oneshot\nMemoryMax=1G\nExecStart=/bin/true\n";
+const JOB_TIMER: &str = "[Unit]\nDescription=x\n\n[Timer]\nOnCalendar=daily\nPersistent=true\n";
+
+/// Adds `systemd/<name>` with its install entry.
+fn add_unit(t: &mut Tree, name: &str, text: &str) {
+    let dst = format!("/etc/systemd/system/{name}");
+    add_installed(t, &format!("systemd/{name}"), text, &dst, "0644");
+}
+
+/// The real tree with the job `x@.service` and this timer.
+fn with_job(timer: &str) -> Tree {
+    let mut t = Tree::real();
+    add_unit(&mut t, "x@.service", JOB_SERVICE);
+    add_unit(&mut t, "x@.timer", timer);
+    t
+}
+
 #[test]
 fn a_oneshot_without_a_timer_fails() {
     plant(
@@ -2317,8 +1672,9 @@ fn a_oneshot_without_a_timer_fails() {
         &["U2"],
     );
     let mut t = Tree::real();
-    t.remove(&unit("md-archiver@.timer"));
-    assert_rules(&crate::check(&t), &["U2", "U5", "U14"]);
+    add_unit(&mut t, "x@.service", JOB_SERVICE);
+    assert_rules(&crate::check(&t), &["U2"]);
+    assert_rules(&crate::check(&with_job(JOB_TIMER)), &[]);
 }
 
 #[test]
@@ -2333,109 +1689,8 @@ fn a_timer_without_its_service_fails() {
         "0644",
     );
     assert_rules(&crate::check(&t), &["U2"]);
-    plant(
-        "md-lake-seal@.timer",
-        "Persistent=true\n",
-        "Persistent=true\nUnit=md-archiver@%i.service\n",
-        &["U2"],
-    );
-    let mut t = Tree::real();
-    t.remove(&unit("md-lake-seal@.service"));
-    // The seal service gone: its timer is an orphan, and its design row,
-    // its run bound, its handler hooks and its task results are missing.
-    assert_rules(&crate::check(&t), &["U2", "U6", "U14", "U15", "U19", "U25", "U26"]);
-}
-
-#[test]
-fn the_seal_archiver_and_audit_timers_keep_their_schedule() {
-    for &(name, when) in TIMERS {
-        let mut t = Tree::real();
-        t.remove(&unit(name));
-        assert_rules(&crate::check(&t), &["U2", "U5", "U14"]);
-        plant(
-            name,
-            &format!("OnCalendar={when}\n"),
-            "OnCalendar=hourly\n",
-            &["U5"],
-        );
-        plant(
-            name,
-            &format!("OnCalendar={when}\n"),
-            &format!("OnCalendar={when}\nOnCalendar=daily\n"),
-            &["U5"],
-        );
-        plant(name, "Persistent=true\n", "", &["U5"]);
-        plant(name, "Persistent=true\n", "Persistent=false\n", &["U5"]);
-    }
-    plant("md-lake-seal@.timer", "*:05:00", "*:02:00", &["U5"]);
-    // The audit runs after the archiver's 01:10.
-    plant("crypto-lake-audit@.timer", "02:30:00", "01:00:00", &["U5"]);
-    plant("crypto-lake-audit@.timer", "Persistent=true\n", "", &["U5"]);
-    plant("oms-export.timer", "03:30:00", "00:30:00", &["U5"]);
-}
-
-#[test]
-fn a_daily_job_without_the_lock_fails() {
-    plant(
-        "md-archiver@.service",
-        "ExecStart=/usr/bin/flock /run/lock/hl-oms-daily.lock ",
-        "ExecStart=",
-        &["U7"],
-    );
-    plant(
-        "md-archiver@.service",
-        "ExecStart=/usr/bin/flock /run/lock/hl-oms-daily.lock ",
-        "ExecStart=/usr/bin/flock /run/lock/other.lock ",
-        &["U7"],
-    );
-    plant(
-        "md-archiver@.service",
-        "Nice=10\n",
-        "Nice=10\nExecStartPre=/bin/true\n",
-        &["U15", "U7"],
-    );
-    plant(
-        "md-archiver@.service",
-        "Nice=10\n",
-        "Nice=10\nExecStartPost=/bin/true\n",
-        &["U7"],
-    );
-    // The audit takes the same lock, before the script.
-    plant(
-        "crypto-lake-audit@.service",
-        "ExecStart=/usr/bin/flock /run/lock/hl-oms-daily.lock ",
-        "ExecStart=",
-        &["U7"],
-    );
-    plant(
-        "crypto-lake-audit@.service",
-        "Nice=10\n",
-        "Nice=10\nExecStartPre=/usr/local/bin/md-lake verify --venue %i\n",
-        &["U15", "U7"],
-    );
-    // The export takes the same lock.
-    plant(
-        "oms-export.service",
-        "ExecStart=/usr/bin/flock /run/lock/hl-oms-daily.lock ",
-        "ExecStart=",
-        &["U7"],
-    );
-    plant(
-        "oms-export.service",
-        "Nice=10\n",
-        "Nice=10\nExecStartPost=/bin/true\n",
-        &["U7"],
-    );
-    let mut t = Tree::real();
-    let path = unit("md-archiver@.service");
-    let text: String = t.files[&path]
-        .lines()
-        .filter(|l| !l.starts_with("ExecStart="))
-        .map(|l| format!("{l}\n"))
-        .collect();
-    t.set(&path, &text);
-    // With the command go its --lake (U9), --threads (U19) and --vm (U26).
-    assert_rules(&crate::check(&t), &["U7", "U9", "U19", "U26"]);
+    let t = with_job(&format!("{JOB_TIMER}Unit=y@%i.service\n"));
+    assert_rules(&crate::check(&t), &["U2"]);
 }
 
 #[test]
@@ -2554,38 +1809,23 @@ fn a_store_off_the_lake_disk_fails() {
         "--storage.path=/tmp/am",
         &["U9"],
     );
-    // The variable's value is checked: LAKE= and --lake ${LAKE} both.
-    plant(
-        "md-lake-seal@.service",
-        "Environment=LAKE=/mnt/nvme/lake\n",
-        "Environment=LAKE=/home/x\n",
-        &["U9"],
-    );
-    // --lake ${LAKE} with no Environment=LAKE=.
-    plant(
-        "md-archiver@.service",
-        "Environment=LAKE=/mnt/nvme/lake\n",
-        "",
-        &["U9"],
-    );
-    plant(
-        "md-archiver@.service",
-        "--lake ${LAKE}",
-        "--lake /home/x",
-        &["U9"],
-    );
-    plant(
-        "md-archiver@.service",
-        "--lake ${LAKE}",
-        "--lake=$LAKE",
-        &[],
-    );
-    plant(
-        "md-archiver@.service",
-        "--lake ${LAKE}",
-        "--lake $OTHER",
-        &["U9"],
-    );
+    // A path in a variable: the value the unit sets is checked.
+    let vm = "victoriametrics.service";
+    let flag = "-storageDataPath=/mnt/nvme/observability/victoria-metrics";
+    let user = "User=hlobs\n";
+    for (value, dir, rules) in [
+        ("$DIR", "Environment=DIR=/mnt/nvme/observability/victoria-metrics\n", &[][..]),
+        ("${DIR}", "Environment=DIR=/mnt/nvme/observability/victoria-metrics\n", &[][..]),
+        ("${DIR}", "Environment=DIR=/home/x\n", &["U9"][..]),
+        // The variable not set, another one set, cleared by an empty line.
+        ("${DIR}", "", &["U9"][..]),
+        ("$OTHER", "Environment=DIR=/mnt/nvme/x\n", &["U9"][..]),
+        ("${DIR}", "Environment=DIR=/mnt/nvme/x\nEnvironment=\n", &["U9"][..]),
+    ] {
+        let mut t = with(vm, flag, &format!("-storageDataPath={value}"));
+        t.replace(&unit(vm), user, &format!("{user}{dir}"));
+        assert_rules(&crate::check(&t), rules);
+    }
     // Every store names its path once, in any spelling; without it the
     // tool writes to a relative default.
     for (name, from, to) in [
@@ -2619,22 +1859,9 @@ fn a_store_off_the_lake_disk_fails() {
             "--storage.path=/mnt/nvme/observability/alertmanager",
             "--storage.path /var/lib/am",
         ),
-        ("md-lake-seal@.service", " --lake ${LAKE}", ""),
-        // An empty Environment= clears the variables before it.
-        (
-            "md-archiver@.service",
-            "Environment=LAKE=/mnt/nvme/lake\n",
-            "Environment=LAKE=/mnt/nvme/lake\nEnvironment=\n",
-        ),
     ] {
         plant(name, from, to, &["U9"]);
     }
-    let f = crate::check(&with(
-        "md-lake-seal@.service",
-        "Environment=LAKE=/mnt/nvme/lake\n",
-        "Environment=LAKE=/home/x\n",
-    ));
-    assert_eq!(f.len(), 2, "both the variable and the flag: {f:?}");
 }
 
 #[test]
@@ -2730,36 +1957,6 @@ fn the_stores_keep_their_retention_and_memory_flags() {
 }
 
 #[test]
-fn an_unregistered_venue_fails() {
-    let venues = format!("{OBS}venues.toml");
-    // A listed venue also needs its liveness rules (R6).
-    let mut t = Tree::real();
-    t.set(&venues, "venues = [\"bybit\", \"okx\"]\ntrading = [\"bybit\"]\n");
-    assert_rules(&crate::check(&t), &["R6", "U13"]);
-    for text in [
-        "venues = []\n",
-        "venue = [\"bybit\"]\n",
-        "venues = [\"bybit\", 1]\n",
-    ] {
-        let mut t = Tree::real();
-        t.set(&venues, &format!("{text}trading = [\"bybit\"]\n"));
-        assert_rules(&crate::check(&t), &["U13"]);
-    }
-    for registry in [
-        "crates/md-collector/src/registry.rs",
-        "crates/md-archiver/src/registry.rs",
-    ] {
-        let mut t = Tree::real();
-        t.replace(registry, "\"bybit\" => Some(", "\"bybit2\" => Some(");
-        assert_rules(&crate::check(&t), &["U13"]);
-    }
-    // Without the file the trading list is gone too (R13).
-    let mut t = Tree::real();
-    t.remove(&venues);
-    assert_rules(&crate::check(&t), &["R13", "U13"]);
-}
-
-#[test]
 fn the_install_map_covers_every_file_and_path() {
     let entry = "\n[[file]]\nsrc = \"systemd/trading.slice\"\ndst = \"/etc/systemd/system/trading.slice\"\nmode = \"0644\"\n";
     let mut t = Tree::real();
@@ -2772,7 +1969,7 @@ fn the_install_map_covers_every_file_and_path() {
         ),
         (
             "dst = \"/etc/systemd/system/trading.slice\"",
-            "dst = \"/etc/systemd/system/md-archiver@.timer\"",
+            "dst = \"/etc/systemd/system/grafana.service\"",
         ),
         (
             "dst = \"/etc/systemd/system/trading.slice\"",
@@ -2872,9 +2069,9 @@ fn a_unit_path_without_an_install_dst_fails() {
         &["U14"],
     );
     plant(
-        "md-archiver@.service",
-        "Nice=10\n",
-        "Nice=10\nEnvironment=HOOK=/usr/local/lib/hl-oms-obs/hook.sh\n",
+        "oms-projector.service",
+        "RestartSec=10\n",
+        "RestartSec=10\nEnvironment=HOOK=/usr/local/lib/hl-oms-obs/hook.sh\n",
         &["U14"],
     );
     // Grafana would read another file than the one the check reads (G1
@@ -2914,6 +2111,15 @@ fn a_unit_path_without_an_install_dst_fails() {
     );
     let f = crate::check(&t);
     assert!(f.iter().all(|x| x.rule != "U14"), "{f:?}");
+    // The log rules are a file of quant-data-platform: that path only.
+    let logs = "/etc/hl-oms-obs/vmalert/logs/*.json";
+    for to in [
+        "/etc/hl-oms-obs/vmalert/log/*.json",
+        "/etc/hl-oms-obs/vmalert/logs/*.yaml",
+        "/etc/hl-oms-obs/vmalert/logs/other.rules.json",
+    ] {
+        plant("vmalert-logs.service", logs, to, &["U14"]);
+    }
     // A glob does not reach into a subdirectory.
     let mut t = with(
         "vmalert-metrics.service",
@@ -2991,105 +2197,26 @@ fn stack_units_keep_their_restart_and_sandbox_settings() {
 }
 
 #[test]
-fn the_seal_and_archiver_runs_are_bounded() {
-    for (name, from, to) in [
-        // A oneshot has no start timeout by default: a hung run holds the
-        // daily lock, or stops sealing, for good.
-        ("md-archiver@.service", "TimeoutStartSec=6h\n", ""),
-        ("md-lake-seal@.service", "TimeoutStartSec=6h\n", ""),
-        ("crypto-lake-audit@.service", "TimeoutStartSec=6h\n", ""),
-        ("oms-export.service", "TimeoutStartSec=6h\n", ""),
-        (
-            "oms-export.service",
-            "TimeoutStartSec=6h\n",
-            "TimeoutStartSec=6h\nTimeoutSec=infinity\n",
-        ),
-        (
-            "crypto-lake-audit@.service",
-            "TimeoutStartSec=6h\n",
-            "TimeoutStartSec=6h\nTimeoutSec=0\n",
-        ),
-        (
-            "md-lake-seal@.service",
-            "TimeoutStartSec=6h\n",
-            "TimeoutStartSec=6h\nTimeoutSec=infinity\n",
-        ),
-        (
-            "md-archiver@.service",
-            "TimeoutStartSec=6h\n",
-            "TimeoutStartSec=24h\n",
-        ),
-        // One topic-day per thread: four threads pass the 4G cap.
-        (
-            "md-archiver@.service",
-            "Environment=THREADS=1\n",
-            "Environment=THREADS=4\n",
-        ),
-        (
-            "md-archiver@.service",
-            "Environment=THREADS=1\n",
-            "Environment=THREADS=1 THREADS=2\n",
-        ),
-        (
-            "md-archiver@.service",
-            "--threads ${THREADS}",
-            "--threads 4",
-        ),
-        ("md-archiver@.service", " --threads ${THREADS}", ""),
-        // L1 deletion stays off.
-        (
-            "md-archiver@.service",
-            "Environment=RETAIN_ARGS=\n",
-            "Environment=RETAIN_ARGS=--retain-l1-days 14\n",
-        ),
-        (
-            "md-archiver@.service",
-            "Environment=RETAIN_ARGS=\n",
-            "Environment=\"RETAIN_ARGS=--retain-l1-days 14\"\n",
-        ),
-        (
-            "md-archiver@.service",
-            "$RETAIN_ARGS",
-            "--retain-l1-days=14 $RETAIN_ARGS",
-        ),
-        // Values from a file the check cannot read.
-        (
-            "md-archiver@.service",
-            "Nice=10\n",
-            "Nice=10\nEnvironmentFile=-/etc/default/md-archiver\n",
-        ),
-        (
-            "md-collector@.service",
-            "TimeoutStopSec=30\n",
-            "TimeoutStopSec=30\nEnvironmentFile=/etc/default/md-collector\n",
-        ),
+fn a_unit_with_an_environment_file_fails() {
+    // Values from a file the check cannot read.
+    for (name, line) in [
+        ("oms-projector.service", "RestartSec=10\n"),
+        ("watcher.service", "TimeoutStopSec=30\n"),
+        ("oms-node.service", "TimeoutStopSec=60\n"),
     ] {
-        plant(name, from, to, &["U19"]);
+        for file in ["/etc/default/x", "-/etc/default/x"] {
+            plant(name, line, &format!("{line}EnvironmentFile={file}\n"), &["U19"]);
+        }
     }
 }
 
 #[test]
 fn stack_units_run_as_hlobs_and_never_as_root() {
-    plant(
-        "md-collector@.service",
-        "Type=notify\n",
-        "Type=notify\nUser=root\n",
-        &["U15"],
-    );
-    plant(
-        "md-archiver@.service",
-        "Type=oneshot\n",
-        "Type=oneshot\nUser=root\n",
-        &["U15"],
-    );
-    for name in LAKE_WRITERS {
-        plant(name, "User=hllake\n", "", &["U15"]);
-        plant(name, "User=hllake\n", "User=hlobs\n", &["U15"]);
-        plant(name, "Group=hllake\n", "", &["U15"]);
-    }
-    for name in [ARCHIVER, AUDIT] {
-        plant(name, &format!("ExecStartPre={LOCK_FILE}\n"), "", &["U15"]);
-    }
+    // Any unit, also one of no other rule: root is not written out.
+    let mut t = Tree::real();
+    let root = JOB_SERVICE.replace("Type=oneshot\n", "Type=simple\nUser=root\n");
+    add_unit(&mut t, "extra@.service", &root);
+    assert_rules(&crate::check(&t), &["U15"]);
     plant("grafana.service", "User=hlobs\n", "", &["U15"]);
     plant(
         "victoriametrics.service",
@@ -3116,246 +2243,48 @@ fn sizes_and_globs_read_as_systemd_and_vmalert_do() {
 }
 
 #[test]
-fn the_audit_unit_can_write_its_verify_results() {
-    let audit = "crypto-lake-audit@.service";
-    let rw = "ReadWritePaths=/mnt/nvme/lake/crypto/l0/_verify /mnt/nvme/lake/crypto/audit\n";
-    for to in [
-        // verify could not write its result inside the read-only l0.
-        "ReadWritePaths=/mnt/nvme/lake/crypto/audit\n",
-        // The auditor could not write its result.
-        "ReadWritePaths=/mnt/nvme/lake/crypto/l0/_verify\n",
-        "",
-        // Wider than the two directories the runs write.
-        "ReadWritePaths=/mnt/nvme/lake\n",
-        "ReadWritePaths=/mnt/nvme/lake/crypto/l0/_verify /mnt/nvme/lake/crypto/audit\nReadWritePaths=/mnt/nvme/lake/crypto/l1\n",
-    ] {
-        plant(audit, rw, to, &["U16"]);
-    }
-    // The read-only lines are exact too: L1 stays read-only.
-    plant(
-        audit,
-        "ReadOnlyPaths=/mnt/nvme/lake/crypto/l0 /mnt/nvme/lake/crypto/l1\n",
-        "ReadOnlyPaths=/mnt/nvme/lake/crypto/l0\n",
-        &["U16"],
-    );
-    // Any unit that runs md-lake verify under a read-only l0, or a parent of
-    // it, needs the _verify directory (the general rule, not the audit
-    // unit's pinned lines).
-    let verify = |extra: &str| {
-        format!(
-            "[Unit]\nDescription=x\n\n[Service]\nType=simple\nMemoryMax=1G\n{extra}ExecStart=/usr/local/bin/md-lake verify --venue %i --lake /mnt/nvme/lake --date 2026-12-01 --json\n"
-        )
-    };
-    for (extra, rules) in [
-        ("ReadOnlyPaths=/mnt/nvme/lake\n", &["U16"][..]),
-        ("ReadOnlyPaths=-/mnt/nvme/lake/crypto/l0\n", &["U16"][..]),
-        ("ReadOnlyPaths=/mnt\n", &["U16"][..]),
-        // ProtectSystem=strict makes the whole file system read-only.
-        ("ProtectSystem=strict\n", &["U16"][..]),
-        (
-            "ReadOnlyPaths=/mnt/nvme/lake\nReadWritePaths=/mnt/nvme/lake/crypto/l0/_verify\n",
-            &[][..],
-        ),
-        // Nothing read-only: nothing to open up.
-        ("", &[][..]),
-        ("ReadOnlyPaths=/mnt/nvme/lake/crypto/l1\n", &[][..]),
-    ] {
-        let mut t = Tree::real();
-        add_installed(
-            &mut t,
-            "systemd/md-lake-verify@.service",
-            &verify(extra),
-            "/etc/systemd/system/md-lake-verify@.service",
-            "0644",
-        );
-        let f = crate::check(&t);
-        assert_rules(&f, rules);
-    }
-    // Another unit that runs the audit script needs the audit directory
-    // too, not only the audit unit's pinned lines.
-    let script = |rw: &str| {
-        format!(
-            "[Unit]\nDescription=x\n\n[Service]\nType=simple\nMemoryMax=1G\nReadOnlyPaths=/mnt/nvme/lake/crypto/l0\n{rw}ExecStart=/usr/local/lib/hl-oms-obs/crypto-lake-audit.sh %i\n"
-        )
-    };
-    for (rw, rules) in [
-        (
-            "ReadWritePaths=/mnt/nvme/lake/crypto/l0/_verify\n",
-            &["U16"][..],
-        ),
-        (
-            "ReadWritePaths=/mnt/nvme/lake/crypto/l0/_verify /mnt/nvme/lake/crypto/audit\n",
-            &[][..],
-        ),
-    ] {
-        let mut t = Tree::real();
-        add_installed(
-            &mut t,
-            "systemd/lake-audit-copy@.service",
-            &script(rw),
-            "/etc/systemd/system/lake-audit-copy@.service",
-            "0644",
-        );
-        let f = crate::check(&t);
-        assert_rules(&f, rules);
-    }
-    // The script reads and writes $LAKE: the lake the two path lines name.
-    let lake = "Environment=LAKE=/mnt/nvme/lake\n";
-    for to in [
-        "Environment=LAKE=/mnt/nvme/other\n",
-        "Environment=LAKE=/mnt/nvme/lake\nEnvironment=LAKE=/mnt/nvme/other\n",
-    ] {
-        plant(audit, lake, to, &["U16"]);
-    }
-}
-
-#[test]
-fn the_audit_script_keeps_its_verify_rules() {
-    // The lines that decide which dates are verified again and what the
-    // unit's status says (D4); each change below once passed every test.
-    let script = format!("{OBS}bin/crypto-lake-audit.sh");
-    let touch = "\tif ! touch \"$stamp.new\"; then\n\t\techo \"crypto-lake-audit: cannot write $stamp.new\" >&2\n\t\tverify_failed=1\n\t\tcontinue\n\tfi\n";
-    let verify = "\tif \"$MD_LAKE\" verify --venue \"$venue\" --lake \"$LAKE\" --date \"$d\" --json >/dev/null; then\n";
-    for (from, to) in [
-        // mtime instead of ctime: a renamed file is missed.
-        ("-cnewer \"$stamp\"", "-newer \"$stamp\""),
-        // A shorter window than the day seal's look-back.
-        ("\"$i\" -le 9", "\"$i\" -le 2"),
-        // Coarse timestamps: a file sealed in the same second as the stamp.
-        ("\tsleep 1\n", ""),
-        // The stamp taken after verify listed the files (the race).
-        (
-            &format!("{touch}\tsleep 1\n{verify}"),
-            &format!("\tsleep 1\n{verify}{touch}"),
-        ),
-        // A failed verify replaces the stamp.
-        (
-            "\t\trm -f \"$stamp.new\"\n",
-            "\t\tmv -f \"$stamp.new\" \"$stamp\"\n",
-        ),
-        // The new stamp removed before verify: mv then fails every day.
-        ("\tsleep 1\n", "\tsleep 1\n\trm -f \"$stamp.new\"\n"),
-        // A failed verify leaves the unit green.
-        ("\texit 5\n", "\texit 0\n"),
-        // The same for a failed value check, and a check that never runs.
-        ("\texit 6\n", "\texit 0\n"),
-        ("|| values_failed=1\n", "|| true\n"),
-        ("--proto =https", "--proto =http"),
-        (
-            "--state \"$STATE_DIRECTORY/values-$venue.json",
-            "--state \"$STATE_DIRECTORY/../../../mnt/nvme/lake/values.json",
-        ),
-        // The same for the SLIs.
-        ("\texit 7\n", "\texit 0\n"),
-        ("|| sli_failed=1\n", "|| true\n"),
-        ("/sli-$venue.json", "/../../../mnt/nvme/lake/sli.json"),
-        // A stamp from the future hides the files sealed since.
-        ("-newermt \"@$now\"", "-newermt \"@0\""),
-        // Pushes off loopback.
-        (
-            "/audit-$venue.json\" --vm-url http://127.0.0.1:8428",
-            "/audit-$venue.json\" --vm-url http://10.0.0.1:8428",
-        ),
-        (
-            "/audit-$venue.json\" --vm-url http://127.0.0.1:8428",
-            "/audit-$venue.json\" --vm-url http://127.0.0.1:8428 --vm-url http://10.0.0.1:8428",
-        ),
-        (
-            "/audit-$venue.json\" --vm-url http://127.0.0.1:8428",
-            "/audit-$venue.json\" --vm-url http://127.0.0.1:84280",
-        ),
-    ] {
-        let mut t = Tree::real();
-        t.replace(&script, from, to);
-        let f = crate::check(&t);
-        assert_rules(&f, &["U12"]);
-    }
-}
-
-#[test]
-fn the_audit_never_points_at_the_kr_checkouts() {
-    let audit = "crypto-lake-audit@.service";
-    let script = format!("{OBS}bin/crypto-lake-audit.sh");
+fn no_deploy_file_names_the_kr_checkouts() {
+    // The KR pipeline's checkouts, in a unit or any other deploy file. A
+    // comment counts too: the path is not written anywhere under deploy/.
     let kr = "/mnt/nvme/gitproject/quant-data-platform";
-    // The KR pipeline's checkouts, in the unit or any other deploy file.
-    for to in [
+    for text in [
         format!("Environment=QDP_CHECKOUT={kr}\n"),
         format!("Environment=QDP_CHECKOUT={kr}-official\n"),
+        format!("# not {kr}\n"),
     ] {
         plant(
-            audit,
-            "Environment=QDP_CHECKOUT=/opt/qdp-crypto\n",
-            &to,
+            "oms-projector.service",
+            "RestartSec=10\n",
+            &format!("RestartSec=10\n{text}"),
             &["U12"],
         );
     }
     let mut t = Tree::real();
-    t.replace(&script, "venue=$1\n", &format!("venue=$1\ncd {kr}/x\n"));
+    let map = format!("# {kr}/x\n{}", t.files[INSTALL]);
+    t.set(INSTALL, &map);
     assert_rules(&crate::check(&t), &["U12"]);
-    // A comment counts too: the path is not written anywhere under deploy/.
-    plant(
-        "md-archiver@.timer",
-        "Persistent=true\n",
-        &format!("Persistent=true\n# not {kr}\n"),
-        &["U12"],
-    );
-    // The state file stays outside the lake: the unit's state directory, the
-    // instance's venue.
-    let state = "--state \"$STATE_DIRECTORY/audit-$venue.json\"";
-    for (from, to) in [
-        (state, "--state \"$LAKE/crypto/audit-$venue.json\""),
-        (state, "--state \"$STATE_DIRECTORY/audit.json\""),
-        (state, "--state=\"$STATE_DIRECTORY/audit-$venue.json\""),
-        (state, ""),
-        ("venue=$1\n", "venue=${1:-bybit}\n"),
-        ("venue=$1\n", "venue=$1\nvenue=bybit\n"),
-        ("venue=$1\n", "venue=$1\nSTATE_DIRECTORY=/mnt/nvme/lake\n"),
-    ] {
-        let mut t = Tree::real();
-        t.replace(&script, from, to);
-        let f = crate::check(&t);
-        assert_rules(&f, &["U12"]);
-    }
-    plant(audit, "StateDirectory=qdp-crypto-audit\n", "", &["U12"]);
-    plant(
-        audit,
-        "StateDirectory=qdp-crypto-audit\n",
-        "StateDirectory=qdp-crypto-audit\nEnvironment=STATE_DIRECTORY=/mnt/nvme/lake/state\n",
-        &["U12"],
-    );
-    plant(
-        audit,
-        "StateDirectory=qdp-crypto-audit\n",
-        "StateDirectory=other\n",
-        &["U12"],
-    );
-    // The script itself gone: U12 cannot see the state path, U14 its file.
-    let mut t = Tree::real();
-    t.remove(&script);
-    assert_rules(&crate::check(&t), &["U12", "U14"]);
 }
 
 #[test]
 fn an_exec_line_with_shell_substitution_fails() {
-    let audit = "crypto-lake-audit@.service";
-    let script = "/usr/local/lib/hl-oms-obs/crypto-lake-audit.sh %i";
+    let extra = |line: &str| {
+        let mut t = Tree::real();
+        let text = JOB_SERVICE.replace("Type=oneshot\n", "Type=simple\n");
+        add_unit(&mut t, "extra@.service", &text.replace("ExecStart=/bin/true\n", line));
+        crate::check(&t)
+    };
     // systemd runs no shell: $( and backticks reach the program as text.
     for to in [
-        "/usr/local/lib/hl-oms-obs/crypto-lake-audit.sh $(date +%%F)",
-        "/usr/local/lib/hl-oms-obs/crypto-lake-audit.sh `date`",
+        "ExecStart=/bin/echo $(date +%%F)\n",
+        "ExecStart=/bin/echo `date`\n",
         // A specifier other than %i, %I, %n and %% is expanded or refused.
-        "/usr/local/lib/hl-oms-obs/crypto-lake-audit.sh %h",
-        "/usr/local/lib/hl-oms-obs/crypto-lake-audit.sh %i %",
-        "/usr/local/lib/hl-oms-obs/crypto-lake-audit.sh 100%",
+        "ExecStart=/bin/echo %h\n",
+        "ExecStart=/bin/echo %i %\n",
+        "ExecStart=/bin/echo 100%\n",
+        "ExecStart=/bin/true\nExecStopPost=/bin/echo $(id -u)\n",
     ] {
-        plant(audit, script, to, &["U17"]);
+        assert_rules(&extra(to), &["U17"]);
     }
-    plant(
-        "md-archiver@.service",
-        "Nice=10\n",
-        "Nice=10\nExecStopPost=/bin/echo $(id -u)\n",
-        &["U17"],
-    );
     plant(
         "victoriametrics.service",
         "-retentionPeriod=1y",
@@ -3363,50 +2292,9 @@ fn an_exec_line_with_shell_substitution_fails() {
         &["U17"],
     );
     // %%, %i, %I and %n pass.
-    plant(
-        audit,
-        script,
-        "/usr/local/lib/hl-oms-obs/crypto-lake-audit.sh %i %I %n 100%%",
-        &[],
-    );
+    assert_rules(&extra("ExecStart=/bin/echo %i %I %n 100%%\n"), &[]);
     // Outside Exec* lines the rule does not apply.
-    plant(
-        audit,
-        "Description=Lake verify and qdp audit for %i\n",
-        "Description=Lake verify and qdp audit for %i on %H\n",
-        &[],
-    );
-}
-
-#[test]
-fn the_audit_script_is_installed_executable() {
-    let dst = "dst = \"/usr/local/lib/hl-oms-obs/crypto-lake-audit.sh\"";
-    for (from, to) in [
-        (
-            &format!("{dst}\nmode = \"0755\""),
-            &format!("{dst}\nmode = \"0644\"")[..],
-        ),
-        (
-            &dst.to_string(),
-            "dst = \"/etc/hl-oms-obs/bin/crypto-lake-audit.sh\"",
-        ),
-        // The unit's ExecStart path then has no dst either.
-        (
-            &dst.to_string(),
-            "dst = \"/usr/local/lib/hl-oms-obs/audit.sh\"",
-        ),
-    ] {
-        let mut t = Tree::real();
-        t.replace(INSTALL, from, to);
-        assert_rules(&crate::check(&t), &["U14"]);
-    }
-    // Run by sh: the first line says so.
-    let script = format!("{OBS}bin/crypto-lake-audit.sh");
-    for first in ["#!/bin/bash\n", "#!/usr/bin/env sh\n", "\n"] {
-        let mut t = Tree::real();
-        t.replace(&script, "#!/bin/sh\n", first);
-        assert_rules(&crate::check(&t), &["P1"]);
-    }
+    assert_rules(&extra("ExecStart=/bin/true\nSyslogIdentifier=x-%H\n"), &[]);
 }
 
 #[test]
@@ -3528,12 +2416,8 @@ fn no_unit_can_start_the_oms_node() {
         &["U20"],
     );
     // A timer that names it (U2 also refuses Unit= in any timer).
-    plant(
-        "oms-export.timer",
-        "Persistent=true\n",
-        "Persistent=true\nUnit=oms-node.service\n",
-        &["U2", "U20"],
-    );
+    let t = with_job(&format!("{JOB_TIMER}Unit=oms-node.service\n"));
+    assert_rules(&crate::check(&t), &["U2", "U20"]);
     // Ordering is allowed, before as after.
     plant(
         projector,
@@ -3541,8 +2425,8 @@ fn no_unit_can_start_the_oms_node() {
         &format!("{after}Before=oms-node.service\n"),
         &[],
     );
-    // A timer of its own name starts it without naming it: U2 and U5 accept
-    // it, U20 does not.
+    // A timer of its own name starts it without naming it: U2 accepts it,
+    // U20 does not.
     let mut t = Tree::real();
     add_installed(
         &mut t,
@@ -3682,13 +2566,6 @@ fn the_oms_and_watcher_share_one_user() {
         "",
         &["U22"],
     );
-    // The export runs as root: it reads the journal of hloms.
-    plant(
-        "oms-export.service",
-        "Type=oneshot\n",
-        "Type=oneshot\nUser=hloms\n",
-        &["U22"],
-    );
 }
 
 #[test]
@@ -3742,7 +2619,6 @@ const JOURNAL_UNITS: &[&str] = &[
     "oms-node.service",
     "watcher.service",
     "oms-projector.service",
-    "oms-export.service",
 ];
 
 #[test]
@@ -3769,8 +2645,8 @@ fn the_oms_units_refuse_an_unmounted_journal() {
         plant(name, "RequiresMountsFor=/mnt/nvme/hl-oms-journal\n", "", &["U23"]);
     }
     plant(
-        "oms-export.service",
-        "RequiresMountsFor=/mnt/nvme/hl-oms-journal /mnt/nvme/lake\n",
+        "oms-projector.service",
+        "RequiresMountsFor=/mnt/nvme/hl-oms-journal\n",
         "RequiresMountsFor=/mnt/nvme/lake\n",
         &["U23"],
     );
@@ -3784,7 +2660,7 @@ fn the_oms_units_refuse_an_unmounted_journal() {
         &["U23"],
     );
     let ro = "ReadOnlyPaths=/mnt/nvme/hl-oms-journal/data\n";
-    for name in ["watcher.service", "oms-projector.service", "oms-export.service"] {
+    for name in ["watcher.service", "oms-projector.service"] {
         plant(name, ro, "", &["U23"]);
     }
     for extra in [
@@ -3842,27 +2718,8 @@ fn the_projector_can_read_proc_locks() {
 }
 
 #[test]
-fn the_export_can_take_the_daily_lock() {
-    let e = "oms-export.service";
-    let rw = "ReadWritePaths=/mnt/nvme/lake/crypto/trading /run/lock\n";
-    for to in [
-        // flock cannot create the lock file on a read-only /run.
-        "ReadWritePaths=/mnt/nvme/lake/crypto/trading\n",
-        // The export writes the trading subtree of the lake only.
-        "ReadWritePaths=/mnt/nvme/lake /run/lock\n",
-        "ReadWritePaths=/run/lock\n",
-        "ReadWritePaths=/mnt/nvme/lake/crypto/trading\nReadWritePaths=/run/lock\n",
-        "ReadWritePaths=/mnt/nvme/lake/crypto/trading /run/lock /mnt/nvme/lake/crypto/l1\n",
-    ] {
-        plant(e, rw, to, &["U23"]);
-    }
-    plant(
-        e,
-        rw,
-        "ReadWritePaths=/run/lock /mnt/nvme/lake/crypto/trading\n",
-        &[],
-    );
-    // The general rule: any unit that takes a lock under /run/lock with a
+fn a_lock_under_run_lock_needs_its_directory() {
+    // Any unit that takes a lock under /run/lock with a
     // read-only file system.
     let lock = |extra: &str| {
         format!(
@@ -3916,13 +2773,6 @@ fn the_oms_units_are_sandboxed() {
         &["U24"],
     );
     plant("oms-projector.service", "Slice=trading.slice\n", "", &["U24"]);
-    // The export's 4G is the daily-job cap, not a trading reservation.
-    plant(
-        "oms-export.service",
-        "Nice=10\n",
-        "Nice=10\nSlice=trading.slice\n",
-        &["U24"],
-    );
 }
 
 #[test]
@@ -4002,10 +2852,7 @@ fn the_relay_binary_is_in_the_install_map() {
         // An entry that does not read.
         format!("{entry}\n[[binary]]\npackage = 1\ndst = \"/usr/local/bin/x\"\nmode = \"0755\"\n"),
         // A binary that no unit runs.
-        format!(
-            "{entry}\n{}",
-            entry.replace("tg-relay", "oms-export")
-        ),
+        format!("{entry}\n{}", entry.replace("tg-relay", "unused-tool")),
     ] {
         let mut t = Tree::real();
         t.replace(INSTALL, entry, &to);
@@ -4027,66 +2874,9 @@ fn the_relay_binary_is_in_the_install_map() {
 }
 
 #[test]
-fn each_daily_job_names_the_two_handlers_once_with_its_full_name() {
-    let both = "OnFailure=daily-job-alert@%n.service\nOnSuccess=daily-job-resolve@%n.service\n";
-    for job in ALERTED_JOBS {
-        for (from, to) in [
-            // Removed.
-            ("OnFailure=daily-job-alert@%n.service\n", ""),
-            ("OnSuccess=daily-job-resolve@%n.service\n", ""),
-            // Twice: the same handler would post twice.
-            (
-                "OnFailure=daily-job-alert@%n.service\n",
-                "OnFailure=daily-job-alert@%n.service\nOnFailure=daily-job-alert@%n.service\n",
-            ),
-            (
-                "OnSuccess=daily-job-resolve@%n.service\n",
-                "OnSuccess=daily-job-resolve@%n.service other.service\n",
-            ),
-            // Another instance: the handler would refuse it or name the
-            // wrong unit.
-            (
-                "OnFailure=daily-job-alert@%n.service\n",
-                "OnFailure=daily-job-alert@%i.service\n",
-            ),
-            (
-                "OnSuccess=daily-job-resolve@%n.service\n",
-                "OnSuccess=daily-job-resolve@%p.service\n",
-            ),
-            // Swapped: a failure would resolve the alert.
-            (
-                both,
-                "OnFailure=daily-job-resolve@%n.service\nOnSuccess=daily-job-alert@%n.service\n",
-            ),
-        ] {
-            plant(job, from, to, &["U25"]);
-        }
-        // Also in [Service], where systemd does not read it: a handler
-        // named outside the two hooks.
-        let mut t = Tree::real();
-        let text = t.files[&unit(job)].clone();
-        t.set(
-            &unit(job),
-            &text.replace("[Service]\n", &format!("[Service]\n{both}")),
-        );
-        assert_rules(&crate::check(&t), &["U25"]);
-        // Only in [Service].
-        let mut t = Tree::real();
-        t.replace(&unit(job), both, "");
-        let text = t.files[&unit(job)].clone();
-        t.set(
-            &unit(job),
-            &text.replace("[Service]\n", &format!("[Service]\n{both}")),
-        );
-        assert_rules(&crate::check(&t), &["U25"]);
-    }
-}
-
-#[test]
 fn no_other_unit_names_the_handlers() {
-    // A unit outside the four jobs.
     plant(
-        "md-collector@.service",
+        "oms-projector.service",
         "[Unit]\n",
         "[Unit]\nOnFailure=daily-job-alert@%n.service\n",
         &["U25"],
@@ -4097,11 +2887,17 @@ fn no_other_unit_names_the_handlers() {
         "After=network.target\nOnSuccess=daily-job-resolve@%n\n",
         &["U25"],
     );
-    // A job that also starts a handler another way.
+    // Started another way, or in a section systemd does not read it in.
     plant(
-        "md-archiver@.service",
-        "After=md-lake-seal@%i.service\n",
-        "After=md-lake-seal@%i.service\nWants=daily-job-alert@%n.service\n",
+        "victoriametrics.service",
+        "After=network.target\n",
+        "After=network.target\nWants=daily-job-alert@%n.service\n",
+        &["U25"],
+    );
+    plant(
+        "oms-projector.service",
+        "RestartSec=10\n",
+        "RestartSec=10\nOnFailure=daily-job-alert@%n.service\n",
         &["U25"],
     );
     // A handler that starts the other one.
@@ -4251,47 +3047,4 @@ fn the_handler_binary_and_units_are_in_the_install_map() {
         "ExecStart=/usr/local/bin/daily-job-alert-old ",
         &["U14", "U25"],
     );
-}
-
-#[test]
-fn the_seal_and_the_audit_record_their_tasks_on_the_loopback_vm_only() {
-    for to in ["", " --vm 10.0.0.1:8428", " --vm 127.0.0.1:8429"] {
-        plant(SEAL, " --vm 127.0.0.1:8428", to, &["U26"]);
-    }
-    let script = format!("{OBS}bin/{AUDIT_SCRIPT}");
-    for (from, to) in [
-        ("--vm 127.0.0.1:8428", "--vm 10.0.0.1:8428"),
-        ("task verify_raw fail", "task verify_raw ok"),
-        ("task audit_tables ok 0 \"$audit_start\"\n", ""),
-    ] {
-        let mut t = Tree::real();
-        t.replace(&script, from, to);
-        assert_rules(&crate::check(&t), &["U12"]);
-    }
-}
-
-#[test]
-fn the_archiver_pushes_its_metrics_to_the_loopback_vm_only() {
-    let a = "md-archiver@.service";
-    let line = " --vm 127.0.0.1:8428 $RETAIN_ARGS";
-    for to in [
-        // Missing (the run pushes nothing), another host or port, twice,
-        // empty.
-        " $RETAIN_ARGS",
-        " --vm 10.0.0.1:8428 $RETAIN_ARGS",
-        " --vm 127.0.0.1:8429 $RETAIN_ARGS",
-        " --vm 127.0.0.1:8428 --vm 192.0.2.1:8428 $RETAIN_ARGS",
-        " --vm= $RETAIN_ARGS",
-    ] {
-        plant(a, line, to, &["U26"]);
-    }
-    // Its only network is the loopback.
-    for (from, to) in [
-        ("IPAddressDeny=any\n", ""),
-        ("IPAddressDeny=any\n", "IPAddressDeny=10.0.0.0/8\n"),
-        ("IPAddressAllow=localhost\n", ""),
-        ("IPAddressAllow=localhost\n", "IPAddressAllow=any\n"),
-    ] {
-        plant(a, from, to, &["U26"]);
-    }
 }

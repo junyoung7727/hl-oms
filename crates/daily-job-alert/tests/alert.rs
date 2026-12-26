@@ -121,8 +121,9 @@ fn a_failed_venue_job_posts_daily_job_failed_with_its_venue() {
         "Result=exit-code",
         "종료 코드 3",
         "journalctl -u md-archiver@bybit.service",
-        // The archiver's next step: the runbook's manual run (11.3) with a higher cap.
-        "11.3",
+        // The archiver's next step: the runbook's manual run with a higher cap.
+        "quant-data-platform docs/runbook.md",
+        "손 실행",
         "MemoryMax",
     ] {
         assert!(s.contains(want), "{want:?} not in {s:?}");

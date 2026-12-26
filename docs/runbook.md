@@ -1,9 +1,9 @@
 # 런북
 
 주인: 준영
-검토일: 2026-12-25
+검토일: 2026-12-26
 
-이 PC에서 OMS, 워처, 시세 수집기, 일일 작업과 관측 스택을 설치하고 돌리는 사람이 보는 절차다. 알림 문구가 "런북 7.x"처럼 이 문서의 번호를 적으므로 7장의 번호는 바꾸지 않는다.
+이 PC에서 OMS, 워처, 프로젝터와 관측 스택을 설치하고 돌리는 사람이 보는 절차다. 시세 수집기와 일일 작업(봉인, 아카이버, 감사, 내보내기)의 프로그램, 단위, 규칙, 화면, 절차는 quant-data-platform 저장소에 있다. 알림 문구가 "런북 7.x"처럼 이 문서의 번호를 적으므로 7장의 번호는 바꾸지 않는다.
 
 - 알림 하나의 뜻과 첫 조치는 알림 문자에 있다(`deploy/observability/vmalert/metrics/*.rules.json`의 `summary`). 여기에는 그 뒤의 절차만 적는다.
 - 설정 값의 뜻, 기본값, 맞춰야 할 값은 `config/*.example.toml`의 주석에 있다.
@@ -15,16 +15,17 @@
 | 띄운다, 재부팅했다, 일부러 멈춘다 | 3장 |
 | `[OMS P1]`, `[WATCH P1]`, 주문이 거절된다, OMS가 멈췄다 | 7장(문장별 표는 7.11, 7.17) |
 | 보류를 푼다 | 6장의 해제 표 |
-| `[MD P1]`, `DailyJobFailed`, `LakeAudit…` | 11장 |
+| `[MD P1]`, `DailyJobFailed`, `LakeAudit…` | quant-data-platform `docs/runbook.md` |
+| 프로젝터(`projector_*`, `ProjectorDown`) | 11.6 |
 | `VmalertIterationMissed`, `HostMemoryLow`, 알림이 오지 않는다 | 12장 |
 
 **실행해 본 것과 적어만 둔 것**
 
 | 절차 | 상태 |
 |---|---|
-| 빌드, 가상 거래소 연습(4장), 시세 수집·봉인·아카이버 | 이 PC에서 실행했다 |
+| 빌드, 가상 거래소 연습(4장) | 이 PC에서 실행했다 |
 | 정상 종료, 강제 종료 뒤 재시작, 저널 손상, 설정 변경, 운영 명령, 보류와 해제(6장, 7.8~7.18) | 자동 시험으로 확인했다(가상 거래소, loopback 가짜 Bybit와 텔레그램). 실제 거래소에 붙여 이 절차를 한 적은 없다. `omsctl` 실행 파일 자체의 시험은 없다 |
-| OMS·워처·프로젝터·내보내기 단위의 설치(2장, 3장) | 적어만 두었다. 배치 검사(`cargo test --locked -p xtask --test deploy`)와 `systemd-analyze verify`만 통과했다 |
+| OMS·워처·프로젝터 단위의 설치(2장, 3장) | 적어만 두었다. 배치 검사(`cargo test --locked -p xtask --test deploy`)와 `systemd-analyze verify`만 통과했다 |
 | 서버 유실 뒤 복구(7.6), 저널 세그먼트 옮기기(8장), 버전 올리기 전체(9장), Hyperliquid testnet 실주문과 증거금 예행(10장) | 적어만 두었다 |
 
 ## 1. 구성 요소와 종료 코드
@@ -38,8 +39,6 @@
 | `omsctl --socket <path> …` | 전략용·운영용 명령(6장) | |
 | `watcher --config <file>` | 독립 대조(W1~W4), OMS 무응답 감시와 킬(W5) | 0 정상, 2 설정·키·시작 규칙 거부 |
 | `oms-projector --config <file>` | 저널을 VictoriaMetrics·VictoriaLogs로 옮긴다 | |
-| `oms-export --config <file>` | 저널을 레이크 거래 표로 쓴다 | 11.5 |
-| `md-collector`, `md-lake`, `md-archiver` | 시세 수집, 봉인·verify, L1 만들기 | 11장 |
 | `simvenue <socket>` | 연습용 가상 거래소 | |
 
 OMS 데이터 디렉터리의 내용:
@@ -70,7 +69,7 @@ target/install/release/watcher --version         # 정확히 watcher <버전>
 
 ### 2.2 사용자와 디렉터리
 
-1. 로그인 없는 시스템 사용자 `hloms`(OMS, 워처), `hlobs`(관측 스택, 프로젝터), `hllake`(레이크에 쓰는 네 프로그램: 수집기, 봉인, 아카이버, 감사)를 만든다. 워처가 OMS와 같은 사용자인 이유: `admin.sock`과 `monitor.sock`은 노드의 uid만 받는다.
+1. 로그인 없는 시스템 사용자 `hloms`(OMS, 워처), `hlobs`(관측 스택, 프로젝터), `hllake`(레이크에 쓰는 quant-data-platform의 네 프로그램: 수집기, 봉인, 아카이버, 감사)를 만든다. 워처가 OMS와 같은 사용자인 이유: `admin.sock`과 `monitor.sock`은 노드의 uid만 받는다.
 2. 저널은 전용 ext4 파일 시스템에 둔다. 예: 약 64 GB 이미지 파일 `/mnt/nvme/hl-oms-journal.img`를 loop 장치로 `/mnt/nvme/hl-oms-journal`에 붙인다. 레이크가 디스크를 채워도 저널이 쓸 자리가 남는다. `/`(980 500GB)에는 두지 않는다(동기 쓰기 p99 27.2 ms, 기준 20 ms). tmpfs와 네트워크 파일 시스템에도 두지 않는다. 새 장치는 먼저 잰다:
 
    ```sh
@@ -92,8 +91,8 @@ target/install/release/watcher --version         # 정확히 watcher <버전>
 
 ### 2.3 실행 파일과 배치 파일
 
-1. `/usr/local/bin/`에 넣을 것: 이 저장소의 `oms-node omsctl watcher oms-projector oms-export md-collector md-lake md-archiver tg-relay daily-job-alert`, 내려받은 `victoria-metrics-prod victoria-logs-prod vmalert-prod alertmanager uv`. Grafana는 `/opt/grafana`.
-2. 단위, 규칙, 화면, polkit 규칙은 설치 지도 `deploy/observability/install.toml`대로 넣는다. 저장소 맨 위에서 명령을 출력해 읽어 본 뒤 `| sudo sh`로 실행한다:
+1. `/usr/local/bin/`에 넣을 것: 이 저장소의 `oms-node omsctl watcher oms-projector tg-relay daily-job-alert`, quant-data-platform에서 빌드한 `oms-export md-collector md-lake md-archiver`, 내려받은 `victoria-metrics-prod victoria-logs-prod vmalert-prod alertmanager uv`. Grafana는 `/opt/grafana`.
+2. 단위, 규칙, 화면, polkit 규칙은 설치 지도 `deploy/observability/install.toml`대로 넣는다. quant-data-platform에도 자기 파일의 설치 지도가 있다. 수집기, 일일 작업, 시세 규칙과 화면은 그쪽 것으로 넣는다. 이 저장소의 것은 저장소 맨 위에서 명령을 출력해 읽어 본 뒤 `| sudo sh`로 실행한다:
 
    ```sh
    python3 - <<'PY'
@@ -120,15 +119,15 @@ target/install/release/watcher --version         # 정확히 watcher <버전>
 
 ### 2.4 설정과 비밀 파일
 
-`config/*.example.toml`을 복사해 고친다. 주석의 "설치 값"은 단위 파일과 맞아야 하는 값이다.
+`config/*.example.toml`을 복사해 고친다. 표에 저장소 이름이 없는 예제는 이 저장소의 것이다. 주석의 "설치 값"은 단위 파일과 맞아야 하는 값이다.
 
 | 설치 경로 | 예제 | 소유자, 모드 |
 |---|---|---|
 | `/etc/hl-oms/oms-node.toml` | `oms-bybit-testnet.example.toml` | `root:hloms` 0640 |
 | `/etc/hl-oms/watcher.toml` | `watcher.example.toml` | 〃 |
 | `/etc/hl-oms/oms-projector.toml` | `oms-projector.example.toml` | 〃 |
-| `/etc/hl-oms/oms-export.toml` | `oms-export.example.toml` | 〃 |
-| `/etc/md-collector/bybit.toml` | `md-collector.example.toml` | root 0644 |
+| `/etc/hl-oms/oms-export.toml` | quant-data-platform의 `oms-export.example.toml` | 〃 |
+| `/etc/md-collector/bybit.toml` | quant-data-platform의 `md-collector.example.toml` | root 0644 |
 
 | 비밀 파일 | 내용 | 소유자, 모드 |
 |---|---|---|
@@ -238,7 +237,7 @@ $A resume --note "연습 끝"
 ## 5. 매일 보는 것
 
 - **데이터 품질**(Grafana 첫 화면)을 먼저 본다: 목표를 지키지 못한 SLI가 있으면 그 파이프라인의 화면을 연다.
-- **코인** 화면: 어제 데이터 완료, DAG, 작업마다 마지막 결과. 실패나 빈 줄이 있으면 11장.
+- **코인** 화면: 어제 데이터 완료, DAG, 작업마다 마지막 결과. 실패나 빈 줄이 있으면 quant-data-platform `docs/runbook.md`.
 - `$A status`: 차단 사유, 결과 불명, 불일치가 비었는가. 소스 다이제스트가 배포한 것과 같은가.
 - 거래소 화면의 포지션과 장부가 같은가.
 - 증거금 정책이 있으면 `core.margin`: `reducing`이 null인가, `day_base`와 `age_us`, `venue_settings`와 `account_mode`가 정책과 맞는가, `last_rejection`이 없는가.
@@ -651,22 +650,6 @@ mainnet은 `[kill]` 없이 시작하지 않는다. testnet과 가상 거래소�
 한도를 줄이는 변경은 받는다. 새 한도는 다음 주문부터 적용되고 이미 열린 주문과 포지션은 그대로다.
 열린 주문이나 포지션이 있는 전략·종목을 설정에서 빼면 거부한다. 먼저 주문을 정리한다.
 
-### 9.1 레이크 계약 3과 `hllake`로 올리기 (한 번)
-
-순서를 바꾸지 않는다. 설치된 감사기는 계약 2까지만 읽어 새 파일을 실패로 판정하므로 감사기가 먼저다. 이 절차는 이 PC에서 아직 돌려 보지 않았다.
-
-| 순서 | 할 일 | 확인 |
-|---|---|---|
-| 1 | 매시 봉인이 끝난 뒤(10분 이후) 봉인·아카이버·감사 타이머 셋을 멈춘다 | `systemctl list-timers`에 셋이 없음 |
-| 2 | `/opt/qdp-crypto`를 계약 3의 qdp main으로 올린다 | `uv run --no-sync python -c "from quant_data.crypto import CONTRACT_VER; print(CONTRACT_VER)"` = 3 |
-| 3 | 사용자 `hllake`를 만들고 `/etc/md-collector/telegram.json`을 둔다(2.2, 2.4). 설치된 `/etc/md-collector/bybit.toml`의 `[alert] telegram`도 이 경로로 고친다. 옛 경로 `/etc/hl-oms/telegram.json`은 `hllake`가 읽지 못해 수집기가 종료 코드 2로 멈추고 다시 뜨지 않는다 | `sudo -u hllake test -r /etc/md-collector/telegram.json` 성공 |
-| 4 | `md-collector`, `md-lake`, `md-archiver`를 깨끗한 main에서 빌드해 넣고 단위 넷과 감사 스크립트를 넣는다. `daemon-reload` | `md-archiver version`의 첫 숫자가 0이 아님 |
-| 5 | `sudo -u hllake md-collector check --config /etc/md-collector/bybit.toml`이 0인지 본다. root로 돌리면 못 읽는 파일도 통과한다. 수집기를 멈추고 `crypto/l0`, `crypto/l1`, `crypto/audit`의 소유자를 `hllake`로 바꾼 뒤 수집기를 켠다. 그동안의 시세는 `gap`에 남는다 | `journalctl -u md-collector@bybit`에 오류 없음, 하트비트가 다시 옴 |
-| 6 | `sudo touch /run/lock/hl-oms-daily.lock`(파일의 주인이 root여야 `oms-export`가 연다). 잠금 아래서 `hllake`로 `md-archiver run --lake <레이크> --venue bybit --rebuild 2026-11-29..<어제> --threads 1`을 돌린다(`--vm` 없이, U-25). `--threads 2`는 연습에서 4 GiB를 넘어 강제 종료됐다 | 날짜마다 `gap` 파일의 `builder_ver`가 4의 숫자 |
-| 7 | 감사를 한 번 돌리고 타이머 셋을 켠다 | 날짜가 모두 `clean`, `2026-12-22`는 `no_data` |
-
-되돌리기: 옛 실행 파일과 단위, 옛 qdp로 바꾸고 소유자를 root로 돌린 뒤, 새로 만든 날짜를 옛 아카이버로 `--rebuild`한다. `raw_data`(`crypto/l0`)는 바뀌지 않는다.
-
 ## 10. Hyperliquid testnet 첫 실행 (허가가 있을 때)
 
 Hyperliquid 주문 경로는 실제 거래소에서 실행된 적이 없고, 지금은 주문이 허가되지 않았다(U-09). Bybit는 `bybit-testnet` 시험 묶음이 테스트넷에서 최소 금액 주문을 내 본다(`docs/verification.md` 4.1). 허가를 받으면 다음 순서로 한다.
@@ -693,106 +676,7 @@ mainnet은 `mainnet_confirmed = true`가 있어야 열린다(U-09). 증거금 �
 
 ## 11. 시세와 일일 작업
 
-수집기 한 프로세스가 거래소 하나의 프레임을 레이크 L0에 쓰고, 나머지는 타이머가 돈다. 시각은 UTC다.
-
-| 때 | 단위 | 하는 일 |
-|---|---|---|
-| 늘 | `md-collector@bybit` | 받은 프레임을 `crypto/l0/`의 열린 파일에 쓴다. 죽으면 약 2초 뒤 다시 뜬다. 종료 코드 2(설정)에는 다시 뜨지 않는다 |
-| 매시 05분 | `md-lake-seal@bybit` | 닫힌 시간을 봉인하고, 날짜가 끝났으면 일별 봉인 |
-| 01:10 | `md-archiver@bybit` | 봉인된 날짜 중 L1이 없는 것을 오래된 순으로 만든다 |
-| 02:30 | `crypto-lake-audit@bybit` | 최근 9일 중 바뀐 날짜를 `md-lake verify`한 뒤 qdp 감사기, 그다음 Bybit 체결 파일과의 값 대조 |
-| 03:30 | `oms-export` | 끝난 날짜의 거래 표를 `crypto/trading/`에 쓴다 |
-
-아카이버, 감사, 내보내기는 잠금 `/run/lock/hl-oms-daily.lock` 아래서 한 번에 하나만 돈다. 꺼져 있어 놓친 실행은 부팅 때 한 번 돈다.
-
-**`DailyJobFailed`(P2)가 왔다.** `journalctl -u <단위>`로 원인을 보고 아래 절의 종료 코드 표로 간다. 고친 뒤 `systemctl start <단위>`로 다시 돌리면 해소 문자가 온다. 문자가 "작업이 돌지 못함"이면 의존 단위나 마운트의 실패다(`systemctl status <단위>`). 알림은 26시간(거시지표 수집 `macro.service`와 한국 데이터 수집 `kr.service`는 74시간) 뒤 저절로 끝나고 Alertmanager가 다시 시작되면 사라지므로, 고쳤는지는 `systemctl list-units --failed 'md-*' 'crypto-lake-audit*' 'oms-export*' 'macro.service' 'kr.service'`와 코인 화면(거시지표는 거시 화면, 한국 데이터는 화면 없음)으로 본다. `macro.service`와 `kr.service`는 quant-data-platform의 단위이고 알림 처리기만 함께 쓴다.
-
-### 11.1 수집기
-
-설정을 고치면 `md-collector check --config /etc/md-collector/bybit.toml`이 0인지 보고 다시 띄운다. 새로 상장된 종목은 다시 시작해야 수집된다.
-
-| 보이는 것 | 할 일 |
-|---|---|
-| `[MD P1] L0 쓰기 실패: ENOSPC` | 레이크 디스크가 찼다. 공간을 늘린다. 실패하는 동안 원본을 잃는다 |
-| `[MD P1] L0 쓰기 멈춤` | 디스크가 응답하지 않는다. 30초 뒤 systemd가 다시 띄운다. `journalctl -k -p err`와 `iostat -x 1`로 디스크를 본다 |
-| `[MD P1] 디스크 하한` | 여유가 20 GB 아래라 전략용 토픽(`traded_channels`)만 받는다. 공간을 늘리면 스스로 돌아온다 |
-| `[MD P1] 수집기 정지` | 그 시간에 파일이 하나도 없다. `systemctl status md-collector@bybit`의 종료 코드를 본다. 텔레그램에 닿지 않은 이 알림은 다시 오지 않으므로 `journalctl -u md-lake-seal@bybit`도 본다 |
-| 세션 파일의 `overflow` 노트 | 쓰기가 늦어 받기 큐가 찼다. `queue_bytes`보다 디스크 지연을 먼저 본다 |
-| 시작 거절 `traded channel ... is not collected` | 전략용 토픽이 수집 계획에 없다. 설정을 고친다 |
-| `obs_push_dropped_total`이 오른다 | VictoriaMetrics나 VictoriaLogs가 느리거나 죽었다. 레이크에는 영향이 없다 |
-
-거래소를 더할 때: 그 거래소의 `MemoryMax`와 `MemoryMin`을 drop-in `/etc/systemd/system/md-collector@<거래소>.service.d/*.conf`에 쓰고 `trading.slice`의 `MemoryMin`을 그만큼 올린다. 배치 검사는 drop-in을 읽지 못한다. `venues.toml`의 목록과 규칙도 함께 고친다.
-
-### 11.2 봉인 (`md-lake seal`)
-
-| 종료 코드 | 뜻 | 할 일 |
-|---|---|---|
-| 0 | 끝. 잠긴 파일 때문에 기다리는 시간은 보고만 한다 | |
-| 1 `UnknownSource` | 봉인된 시간에 모르는 열린 파일이 생겼다 | 파일의 출처를 확인해 사람이 정한다 |
-| 1 `Check`가 같은 시간에서 되풀이 | 전원 손실로 온전한 길이의 블록에 쓰레기가 남았을 수 있다. 그 거래소의 봉인이 멈춰 있다 | 사람이 그 파일을 보고 정한다. L0를 지우지 않는다 |
-| 1 그 밖 | `Unroutable`, 입출력 | 로그의 문장을 본다 |
-| 2 | 사용법, 등록되지 않은 거래소, 읽을 수 없는 토큰 파일 | 단위의 인자와 `/etc/md-collector/telegram.json`을 본다 |
-| 3 | 같은 거래소의 다른 봉인이 도는 중 | 없음(실패로 세지 않는다) |
-
-### 11.3 아카이버 (`md-archiver`)
-
-인자는 `md-archiver`를 인자 없이 실행하면 나온다. 날짜를 만들다 멈추면 다음 실행이 그 날짜를 처음부터 다시 만든다.
-
-| 보이는 것 | 할 일 |
-|---|---|
-| 로그 `"waiting": "... not day-sealed"` | 봉인이 끝나지 않았다. 11.2를 본다 |
-| 1 `below the floor` | 디스크 여유가 부족하다. 공간을 늘린다. 수집기가 같은 디스크를 쓰므로 미루지 않는다 |
-| 1 `holds the lock` | 같은 거래소의 다른 실행이 끝나기를 기다린다 |
-| 1 `ends inside a record`, `records, the manifest says` | 봉인 파일의 손상이다. `md-lake verify --json`과 감사 결과를 본다. L0를 고치지 않는다 |
-| 1 `VictoriaMetrics did not take their metrics` | 날짜는 모두 만들어졌다. VictoriaMetrics를 살리면 다음 실행이 `crypto/l1/.md-archiver-<거래소>.metrics-pending`에서 먼저 보낸다. 문장에 "not kept"나 "could not write"가 있는 날짜만 아래 재생성을 `--vm 127.0.0.1:8428`과 함께 한다 |
-| 1, 대기 파일의 모양이 틀림 | 그 파일의 내용을 보고 지운 뒤 빠진 날짜를 `--vm`과 함께 재생성한다 |
-| 2 | 거절. 인자, 더 새 계약의 파일(`contract_ver`), 연결별 배치(`by_connection`)는 이 판이 읽지 않는다 |
-| `Result=oom-kill` | `MemoryMax=4G`를 넘었다. 뒤 날짜도 모두 막힌다. 아래처럼 더 높은 상한으로 한 번 돌린다 |
-
-```sh
-# 둘 다 hllake로 돌린다: root가 만든 날짜 폴더에는 매일 도는 작업이 쓰지 못한다
-# 메모리 상한에 걸린 날짜를 손으로 만든다(8G는 예. free -g로 여유를 먼저 본다)
-sudo touch /run/lock/hl-oms-daily.lock
-sudo systemd-run --wait -p User=hllake -p Group=hllake -p MemoryMax=8G /usr/bin/flock /run/lock/hl-oms-daily.lock \
-  /usr/local/bin/md-archiver run --venue bybit --lake /mnt/nvme/lake --threads 1 --vm 127.0.0.1:8428
-
-# 파서를 고친 뒤 날짜를 다시 만든다. --vm을 주면 그 날짜의 지표가 한 번 더 남으므로 뺀다
-sudo -u hllake flock /run/lock/hl-oms-daily.lock md-archiver run --venue bybit --lake /mnt/nvme/lake --threads 1 --rebuild 2026-12-01..2026-12-03
-```
-
-`--retain-l1-days`(오래된 L1 지우기)는 꺼 둔다. 켜려면 바로 앞에 qdp 감사기의 `--full` 실행이 있어야 한다. 감사 결과가 `clean`인 날짜의 `book_msg`·`trade`·`ticker`만 지우고 L0는 건드리지 않는다.
-
-### 11.4 레이크 감사 (`crypto-lake-audit@bybit`)
-
-다시 돌릴 때는 `systemctl start crypto-lake-audit@bybit.service`를 쓴다. 스크립트를 직접 돌리면 종료 코드 2로 멈춘다.
-
-| 코드 | 뜻 | 할 일 |
-|---|---|---|
-| 1, 로그에 `audit: <날짜>` | 감사기가 `fail` 날짜를 찾았다(`LakeAuditFailed`) | `crypto/audit/venue=bybit/date=<날짜>.json`을 본다. 이 알림은 26시간 뒤 끝나지만 고쳐졌다는 뜻이 아니다 |
-| 1, 로그에 traceback | Python 예외나 깨진 `.venv` | `/opt/qdp-crypto`에서 `uv sync --frozen` |
-| 2 | 빈 설정, 없는 체크아웃, 상태 파일 거부 | 로그의 문장대로 고친다 |
-| 3 | 쓰기 오류 | 디스크와 권한 |
-| 4 | 지표를 보내지 못했다 | VictoriaMetrics |
-| 5 | 감사는 됐지만 어느 날짜의 verify가 돌지 못했다 | 아래 |
-| 6 | 감사와 verify는 됐지만 값 대조가 차이를 찾았거나 돌지 못했거나, 3일이 넘은 날짜의 Bybit 파일이 없다 | `journalctl -u crypto-lake-audit@bybit`의 `"status": "fail"` 줄에서 날짜와 종류를 본다. 대조한 날짜는 다시 대조하지 않으므로 다음 날 알림이 풀려도 차이는 남아 있다. 날짜를 다시 만든 뒤에는 `values --date <날짜>`를 손으로 돌린다. 나머지 인자는 감사 스크립트와 같다 |
-| 7 | 나머지는 됐지만 어느 날짜의 SLI를 재지 못했거나 보내지 못했다. 값이 낮은 것은 실패가 아니다 | 로그의 `sli:` 줄을 본다. 다음 실행이 남은 날짜를 다시 한다 |
-
-값 대조는 Bybit의 체결 파일을 `/var/lib/qdp-crypto-audit/venue-files/`에 받아 `lake_house`의 체결·호가와 비교하고 받은 파일을 지운다. 한 번에 최근 날짜부터 7일치이고 날짜마다 약 250 MB와 1분이다. 결과는 `/var/lib/qdp-crypto-audit/values-bybit.json`에 남고, 칸의 뜻은 qdp의 `quant_data/crypto/values.py`에 있다.
-
-스크립트는 9일보다 오래된 날짜를 다시 verify하지 않는다. 코드 5가 이어지면 그 전에 원인을 고친다. 밀린 봉인이 한꺼번에 풀렸거나, `md-lake seal-days`를 돌렸거나, 02:30 무렵 시계가 뒤로 갔으면(12.3) 해당 날짜를 손으로 verify한다:
-
-```sh
-sudo -u hllake md-lake verify --venue bybit --lake /mnt/nvme/lake --date <YYYY-MM-DD> --json
-```
-
-### 11.5 내보내기 (`oms-export`)
-
-| 코드 | 뜻 | 할 일 |
-|---|---|---|
-| 3 | OMS가 답하지 않거나 다른 인스턴스가 답했다. 아무것도 쓰지 않았다 | OMS를 띄운다. 떠 있으면 `status_url`의 포트를 본다. 다음 성공한 실행이 밀린 날짜를 모두 쓴다 |
-| 1 | 그 밖: testnet·가상 거래소의 저널, 저널 손상, 계약에 맞지 않는 행, 쓰기 실패 | 표준 오류의 JSON 한 줄을 본다. 손상이면 `oms-node verify`(7.3) |
-
-어제 파일은 오늘 첫 기록이 저널에 남은 뒤의 실행에서 나온다. 레이크의 거래 파일은 지워도 다시 만들어진다. 저널은 지우면 안 된다. 저널 파일 시스템이 붙지 않은 날은 시작되지 않고 `DailyJobFailed`도 오지 않는다(`OmsDown`과 `WatcherDown`이 온다).
+수집기, 봉인, 아카이버, 레이크 감사, 내보내기, 코인 화면의 DAG(11.1~11.5, 11.7)는 quant-data-platform `docs/runbook.md`로 옮겼다.
 
 ### 11.6 프로젝터 (`oms-projector`)
 
@@ -811,20 +695,6 @@ sudo -u hllake md-lake verify --venue bybit --lake /mnt/nvme/lake --date <YYYY-M
 
 `unconfirmed=true` 줄은 OMS가 죽은 동안 디스크에서 읽은 기록이다. 같은 `seq`가 표시 없이 다시 오면 그쪽이 맞다.
 
-### 11.7 코인 화면의 DAG: 어느 작업이 멈췄나
-
-작업과 순서는 `crates/lake-dag`에서 만들고, 상태의 기준은 [generated/lake-dag.md](generated/lake-dag.md)에 있다.
-
-| 보이는 것 | 할 일 |
-|---|---|
-| 빨간 작업 | `journalctl -u <그 프로그램의 단위>` |
-| 프로그램만 FAIL이고 빨간 작업이 없다 | 작업 밖에서 멈췄다. 메모리 상한, 잠금, 시작 전 거절을 본다 |
-| 회색 SKIPPED | 앞의 실패 때문에 끝내지 못했다. 앞 작업을 본다 |
-| `hour_seal`이 실패 기록 없이 FAIL | 두 시간 넘게 봉인하지 못했다. 봉인 출력의 `waiting_on`을 본다 |
-
-- 날짜 봉인을 손으로 고칠 때는 `md-lake seal-days`에도 `--vm 127.0.0.1:8428`을 준다. 주지 않으면 다음 날짜 봉인까지 앞 결과가 남는다.
-- 설치 순서는 `md-lake`, `md-archiver`, 감사 스크립트, 봉인 단위, 규칙, 화면이다. 옛 `md-lake`는 `--vm`을 무시하므로 봉인 단위부터 바꾸면 DAG가 FAIL로 보인다. 설치 뒤 작업이 한 번 돌 때까지 그 상자는 FAIL이다.
-
 ## 12. PC와 관측 스택
 
 ### 12.1 PC가 멈추거나 메모리가 모자란다
@@ -841,7 +711,7 @@ sudo -u hllake md-lake verify --venue bybit --lake /mnt/nvme/lake --date <YYYY-M
 | `이 PC는 멈추지 않았다` | `systemctl status victoriametrics victorialogs vmalert-metrics vmalert-logs`와 그 로그 |
 | `원인 정보 없음` | 수집기가 죽었는지 본다(`systemctl status md-collector@bybit`). `free -g`로 직접 본다 |
 
-- `HostMemoryLow`(P2, 10% 아래): `systemd-cgtop -m -n 1`, `ps -eo pid,rss,cmd --sort=-rss | head`. 일일 작업이 도는 시각인지 11장 표와 맞춘다.
+- `HostMemoryLow`(P2, 10% 아래): `systemd-cgtop -m -n 1`, `ps -eo pid,rss,cmd --sort=-rss | head`. 일일 작업이 도는 시각인지 quant-data-platform `docs/runbook.md`의 일정표와 맞춘다.
 - `HostSwapHigh`(P3): `grep VmSwap /proc/[0-9]*/status | sort -t: -k3 -n | tail`. `swapoff -a`를 돌리지 않는다. 쓸 수 있는 메모리가 스왑보다 작으면 커널이 프로세스를 끝낸다.
 - 수집기의 `ObsMemoryNearCap`(P3): 시스템 화면의 메모리 선이 오르내리며 머물면 파일 캐시일 수 있다. 계속 오르고 코인 화면의 "받았지만 아직 저장 못 한 데이터"가 차 있으면 디스크가 느린 것이다.
 
@@ -883,19 +753,18 @@ WHERE kind = 'clock_step';
 ### 12.5 규칙과 화면을 고친 뒤
 
 1. 저장소의 파일을 고친다. Grafana 화면에서는 저장되지 않는다.
-2. 검사한다. 배치 검사가 규칙 이름과 이유를 출력하고, 규칙의 뜻은 `crates/xtask/tests/deploy/`에 있다.
+2. 검사한다. 배치 검사가 규칙 이름과 이유를 출력하고, 규칙의 뜻은 `crates/xtask/tests/deploy/`에 있다. 시세와 일일 작업의 규칙·화면은 quant-data-platform에서 고치고 검사한다.
 
    ```sh
    cargo test --locked -p xtask --test deploy
    tools/ci/rule_tests.sh <vmalert-prod와 vmalert-tool-prod가 있는 폴더>    # CI의 rules 작업과 같은 검사
    cd deploy/observability
-   vmalert-prod -dryRun -rule.defaultRuleType=vlogs -rule=vmalert/logs/market-data-logs.rules.json
    amtool check-config alertmanager/alertmanager.json
    amtool config routes test --config.file=alertmanager/alertmanager.json alertname=OmsDown severity=P1 venue=bybit   # telegram-p1
    ```
 
 3. `summary`를 고치면 `vmalert/tests/*.test.json`의 `exp_annotations`도 같은 글로 고친다.
-4. 2.3의 설치 명령으로 넣고 그 단위를 다시 시작한다. 설치 명령은 파일을 지우지 않으므로, `install.toml`에서 뺀 화면은 `/etc/hl-oms-obs/grafana/dashboards/`에서 손으로 지운다(`macro.json`은 quant-data-platform의 것이라 남기고, 그 옛 이름인 `d8-macro.json`은 지운다). Grafana는 화면 파일을 바꾸거나 지우면 다시 읽고, 지운 파일의 화면을 목록에서 없앤다. 화면 공급자 설정(`provisioning/dashboards/hl-oms.yaml`)을 바꿀 때는 Grafana를 끄고 파일을 모두 바꾼 뒤 켠다. 옛 설정으로 도는 동안 지운 파일의 화면은 설정을 바꿔도 목록에 남는다. `grafana.ini`를 넣었으면 `http_addr`를 다시 바꾼다.
+4. 2.3의 설치 명령으로 넣고 그 단위를 다시 시작한다. 설치 명령은 파일을 지우지 않으므로, `install.toml`에서 뺀 화면은 `/etc/hl-oms-obs/grafana/dashboards/`에서 손으로 지운다(`crypto.json`, `quality.json`, `macro.json`은 quant-data-platform의 것이라 남기고, `macro.json`의 옛 이름인 `d8-macro.json`은 지운다). Grafana는 화면 파일을 바꾸거나 지우면 다시 읽고, 지운 파일의 화면을 목록에서 없앤다. 화면 공급자 설정(`provisioning/dashboards/hl-oms.yaml`)을 바꿀 때는 Grafana를 끄고 파일을 모두 바꾼 뒤 켠다. 옛 설정으로 도는 동안 지운 파일의 화면은 설정을 바꿔도 목록에 남는다. `grafana.ini`를 넣었으면 `http_addr`를 다시 바꾼다.
 
 관리자 암호 파일을 첫 시작 뒤에 바꾸면 이렇게 맞춘다(시험하지 않았다):
 
