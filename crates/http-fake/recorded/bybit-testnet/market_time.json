@@ -6,12 +6,13 @@
   "query": "",
   "response": {
     "result": {
-      "timeNano": "1795535957898392153",
-      "timeSecond": "1795535957"
+      "timeMicro": "1798414149288867",
+      "timeNano": "1798414149288867367",
+      "timeSecond": "1798414149"
     },
     "retCode": 0,
     "retExtInfo": {},
     "retMsg": "OK",
-    "time": 1795535957898
+    "time": 1798414149288
   }
 }

@@ -526,6 +526,19 @@ async fn the_venue_answers_in_the_recorded_shapes() {
                      mut answer: serde_json::Value| {
         scrub(&mut answer);
         let file = dir.join(format!("{name}.json"));
+        let old: Option<serde_json::Value> = std::fs::read_to_string(&file)
+            .ok()
+            .map(|s| serde_json::from_str(&s).unwrap());
+        // Another return code is another answer, not another shape: a request
+        // held up for longer than the receive window comes back as 10002 with
+        // an empty result. It must not replace a recording.
+        if let Some(old) = &old {
+            let (was, is) = (&old["response"]["retCode"], &answer["retCode"]);
+            if was != is {
+                differ.push(format!("{name}: recorded retCode {was} now {is}"));
+                return;
+            }
+        }
         if record {
             std::fs::create_dir_all(&dir).unwrap();
             let rec = serde_json::json!({
@@ -539,8 +552,7 @@ async fn the_venue_answers_in_the_recorded_shapes() {
                 rec["response"]["retCode"]
             );
         } else {
-            let old: serde_json::Value =
-                serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+            let old = old.unwrap_or_else(|| panic!("{name}: nothing recorded"));
             if shape(&old["response"]) != shape(&answer) || old["http_status"] != status {
                 differ.push(format!(
                     "{name}: recorded {} now {}",

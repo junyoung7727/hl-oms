@@ -14,25 +14,26 @@
           "cancelType": "UNKNOWN",
           "closeOnTrigger": false,
           "createType": "CreateByUser",
-          "createdTime": "1795535963362",
+          "createdTime": "1798414151871",
           "cumExecFee": "0",
           "cumExecQty": "0",
           "cumExecValue": "0",
           "cumFeeDetail": {},
           "isLeverage": "",
-          "lastPriceOnCreated": "60377",
+          "isPLP": false,
+          "lastPriceOnCreated": "48750",
           "leavesQty": "0.001",
-          "leavesValue": "30.146",
+          "leavesValue": "24.527",
           "marketUnit": "",
-          "orderId": "878d6a82-2cd9-45eb-9783-5d6b64c991f4",
+          "orderId": "6eaf51a8-d6d9-44d6-83d3-321d08f2e438",
           "orderIv": "",
-          "orderLinkId": "00001k874h15j-000000000000c",
+          "orderLinkId": "00001kastcc3b-000000000000c",
           "orderStatus": "New",
           "orderType": "Limit",
           "parentOrderLinkId": "",
           "placeType": "",
           "positionIdx": 0,
-          "price": "30146",
+          "price": "24527",
           "qty": "0.001",
           "reduceOnly": false,
           "rejectReason": "EC_NoError",
@@ -53,14 +54,14 @@
           "triggerBy": "",
           "triggerDirection": 0,
           "triggerPrice": "",
-          "updatedTime": "1795535963367"
+          "updatedTime": "1798414151875"
         }
       ],
-      "nextPageCursor": "878d6a82-2cd9-45eb-9783-5d6b64c991f4%3A1795535963362%2C878d6a82-2cd9-45eb-9783-5d6b64c991f4%3A1795535963362"
+      "nextPageCursor": "6eaf51a8-d6d9-44d6-83d3-321d08f2e438%3A1798414151871%2C6eaf51a8-d6d9-44d6-83d3-321d08f2e438%3A1798414151871"
     },
     "retCode": 0,
     "retExtInfo": {},
     "retMsg": "OK",
-    "time": 1795535963539
+    "time": 1798414152077
   }
 }
