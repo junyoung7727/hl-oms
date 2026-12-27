@@ -379,6 +379,8 @@ async fn raw(
 #[tokio::test]
 #[ignore = "bybit-testnet suite only"]
 async fn the_venue_answers_in_the_recorded_shapes() {
+    // `position_list_empty` needs an empty account, whatever ran before.
+    assert!(flatten(&rest(), SYMBOL).await, "the account is not flat");
     let unknown = link(instance(), 9);
     let px = far_price(&rest()).await;
     let stale = serde_json::to_string(&body(px, &link(instance(), 10))).unwrap();
@@ -531,13 +533,14 @@ async fn the_venue_answers_in_the_recorded_shapes() {
             .map(|s| serde_json::from_str(&s).unwrap());
         // Another return code is another answer, not another shape: a request
         // held up for longer than the receive window comes back as 10002 with
-        // an empty result. It must not replace a recording.
-        if let Some(old) = &old {
-            let (was, is) = (&old["response"]["retCode"], &answer["retCode"]);
-            if was != is {
-                differ.push(format!("{name}: recorded retCode {was} now {is}"));
-                return;
-            }
+        // an empty result. It must never become a recording, not even the
+        // first one; only `create_stale` asks for it.
+        let is = &answer["retCode"];
+        let was = old.as_ref().map(|o| &o["response"]["retCode"]);
+        if (*is == 10002 && name != "create_stale") || was.is_some_and(|w| w != is) {
+            let was = was.map_or("nothing".to_string(), |w| w.to_string());
+            differ.push(format!("{name}: recorded retCode {was} now {is}"));
+            return;
         }
         if record {
             std::fs::create_dir_all(&dir).unwrap();
@@ -585,17 +588,8 @@ async fn the_venue_answers_in_the_recorded_shapes() {
         v,
     );
     assert!(flatten(&r, SYMBOL).await);
-    let (ask, _) = ask_and_bid(&r, SYMBOL).await;
-    let qty = Qty::parse("0.001").unwrap();
-    let buy = link(id, 13);
-    let bpx = Px::parse(&format!("{:.1}", (ask * 1.01).ceil())).unwrap();
-    let (_, _, a) = create(
-        &r,
-        &orders::create_body(SYMBOL, Side::Buy, qty, bpx, Tif::Ioc, false, &buy),
-    )
-    .await;
-    assert!(matches!(a, Answer::Accepted(_)), "{a:?}");
-    assert!(!executions(&r, SYMBOL, &buy).await.is_empty());
+    let (n, _) = buy_smallest(&r, id, 13).await;
+    let buy = link(id, n);
     let qe = format!("category=linear&orderLinkId={buy}&symbol={SYMBOL}");
     let (s, v) = raw("GET", "/v5/execution/list", &qe, "", 0).await;
     check(
@@ -621,7 +615,8 @@ async fn the_venue_answers_in_the_recorded_shapes() {
     let flat = flatten(&r, SYMBOL).await;
     assert!(
         differ.is_empty(),
-        "the venue's answers changed shape; re-record and check the gateway:\n{}",
+        "the venue's answers changed. A new shape: re-record and check the gateway. \
+         Another retCode: run again; if it stays, delete that file and re-record:\n{}",
         differ.join("\n")
     );
     assert!(flat, "the account is not flat after the recording");
@@ -790,12 +785,39 @@ async fn position_size(r: &Rest, symbol: &str) -> String {
     v["list"][0]["size"].as_str().unwrap_or("0").to_string()
 }
 
+const SMALLEST: &str = "0.001";
+
+/// Buys [`SMALLEST`] of `SYMBOL` with an IOC and returns the order number that
+/// filled and its execution rows. The testnet book holds a few smallest-size
+/// orders and moves by more than 1 % within a second, so an IOC often finds
+/// nothing: each try takes a new quote and the next order number.
+async fn buy_smallest(r: &Rest, id: u64, first: u64) -> (u64, Vec<serde_json::Value>) {
+    for n in first..first + 5 {
+        let (ask, _) = ask_and_bid(r, SYMBOL).await;
+        let px = Px::parse(&format!("{:.1}", (ask * 1.01).ceil())).unwrap();
+        let qty = Qty::parse(SMALLEST).unwrap();
+        let buy = link(id, n);
+        let (_, _, a) = create(
+            r,
+            &orders::create_body(SYMBOL, Side::Buy, qty, px, Tif::Ioc, false, &buy),
+        )
+        .await;
+        assert!(matches!(a, Answer::Accepted(_)), "{a:?}");
+        let rows = executions(r, SYMBOL, &buy).await;
+        if !rows.is_empty() {
+            return (n, rows);
+        }
+    }
+    panic!("five IOC buys of {SMALLEST} {SYMBOL} found nothing to trade with");
+}
+
 /// Leaves the account as the tests found it: cancel-all, then a reduce-only
-/// IOC against any position of `symbol`. True when no order rests and the
+/// IOC against any position of `symbol`, again with a new quote when it finds
+/// nothing. True when no order rests and the
 /// position is 0 within 10 s.
 async fn flatten(r: &Rest, symbol: &str) -> bool {
     let _ = cancel_all(r).await;
-    for _ in 0..3 {
+    for _ in 0..10 {
         let v = r
             .get(
                 "/v5/position/list",
@@ -858,25 +880,14 @@ async fn a_real_execution_row_becomes_our_fill_and_the_position_closes() {
     // reduce-only IOC closes the position.
     let r = rest();
     let id = instance();
-    let (ask, _) = ask_and_bid(&r, SYMBOL).await;
-    let qty = Qty::parse("0.001").unwrap();
-    let buy = link(id, 40);
-    let px = Px::parse(&format!("{:.1}", (ask * 1.01).ceil())).unwrap();
-    let (_, _, a) = create(
-        &r,
-        &orders::create_body(SYMBOL, Side::Buy, qty, px, Tif::Ioc, false, &buy),
-    )
-    .await;
-    let rows = executions(&r, SYMBOL, &buy).await;
+    let (n, rows) = buy_smallest(&r, id, 40).await;
     // The close is the gateway's own reduce-only IOC (flatten).
     let closed = flatten(&r, SYMBOL).await;
-    assert!(matches!(a, Answer::Accepted(_)), "{a:?}");
-    assert!(!rows.is_empty(), "no execution row for the IOC buy");
     let mut filled = 0i64;
     for row in &rows {
         match exec::classify(row, id, None).unwrap() {
             VenueInput::Fill(f) => {
-                assert_eq!(f.order_id, Some(OrderId(40)), "{row}");
+                assert_eq!(f.order_id, Some(OrderId(n)), "{row}");
                 assert_eq!(f.side, Side::Buy);
                 assert!(f.fee.raw() > 0, "taker fee should be a cost: {row}");
                 filled += f.qty.raw();
@@ -884,7 +895,8 @@ async fn a_real_execution_row_becomes_our_fill_and_the_position_closes() {
             other => panic!("not a fill: {other:?} from {row}"),
         }
     }
-    assert_eq!(filled, qty.raw(), "the rows add up to the order");
+    let bought = Qty::parse(SMALLEST).unwrap().raw();
+    assert_eq!(filled, bought, "the rows add up to the order");
     assert!(closed, "the reduce-only IOC did not close the position");
 }
 
