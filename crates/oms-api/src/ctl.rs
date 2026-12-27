@@ -128,6 +128,10 @@ fn build(cmd: &str, args: &[String]) -> Result<Op, String> {
         "rebase-day" => Op::RebaseDay {
             note: need(args, "--note")?,
         },
+        "set-peak" => Op::SetPeak {
+            value: parse("--value", Amount::parse(&need(args, "--value")?))?,
+            note: need(args, "--note")?,
+        },
         "clear-hold" => Op::ClearHold {
             reason: match need(args, "--reason")?.as_str() {
                 "kill" => HoldKind::Kill,
@@ -165,6 +169,7 @@ pub fn run(args: &[String], events: &mut dyn std::io::Write) -> Result<String, S
         "--delta",
         "--target-strategy",
         "--reason",
+        "--value",
     ];
     let mut cmd = None;
     let mut i = 0;

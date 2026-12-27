@@ -120,8 +120,9 @@ impl Core {
         Ok(account)
     }
 
-    /// Judges a plain order at record time `at` against the leverage gate.
-    /// `None` means the gate does not refuse it. The caller has checked
+    /// Judges a plain order at record time `at` against the two limits on
+    /// account exposure: leverage, and the drawdown limit if the policy has
+    /// one. `None` means neither refuses it. The caller has checked
     /// that the quantity and the price are positive.
     pub(crate) fn leverage_gate(
         &self,
@@ -152,11 +153,22 @@ impl Core {
                 return Some(RejectReason::Overflow);
             }
         };
+        // The peak is set by the first report under the rule. Until then
+        // there is no floor to judge with.
+        let drawdown_limit = match (&policy.drawdown, &self.margin.peak) {
+            (None, _) => None,
+            (Some(_), None) => return Some(RejectReason::MarginUnavailable),
+            (Some(d), Some(peak)) => Some(d.exposure_limit(peak.value, report.account_value).0),
+        };
         let limit = i128::from(policy.max_account_leverage.0) * i128::from(report.account_value.0);
         // Above the limit alone does not refuse: a price move can put the
         // account there, and an order that does not raise exposure must
         // still pass so that the account can come down.
-        (after > limit && after > before).then_some(RejectReason::AccountLeverage)
+        let past_leverage = (after > limit && after > before).then_some(RejectReason::AccountLeverage);
+        past_leverage.or_else(|| {
+            let past_drawdown = drawdown_limit.is_some_and(|limit| after > limit && after > before);
+            past_drawdown.then_some(RejectReason::AccountDrawdown)
+        })
     }
 }
 

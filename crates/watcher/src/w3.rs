@@ -3,14 +3,16 @@
 //! margin rules (C-MARGIN), with the limits of `[w3]` in the watcher's
 //! config.
 //!
-//! Two violations, each a difference whose identity is its kind alone (the
+//! Three violations, each a difference whose identity is its kind alone (the
 //! amounts are in the detail, not in the identity):
 //! - `account_mm_rate`: `maintenance > 0` and `maintenance × 10 000 ≥
 //!   account_mm_rate_max_bps × margin_balance` (`totalMaintenanceMargin`,
 //!   `totalMarginBalance`);
 //! - `daily_loss`: the journal's day base is of today's UTC day and
 //!   `(base − totalEquity) × 10 000 > daily_loss_bps × base`. Without a
-//!   base of today this part is not judged.
+//!   base of today this part is not judged;
+//! - `drawdown`: with `drawdown_max_bps` set and a peak in the journal,
+//!   `totalEquity × 10 000 ≤ (10 000 − drawdown_max_bps) × peak`.
 //!
 //! A violation is confirmed on two rounds in a row by the engine's
 //! two-round rule; there is no age rule (the time is unknown, so old). A
@@ -42,6 +44,7 @@ struct Wallet {
 pub struct W3 {
     max_bps: u64,
     loss_bps: u64,
+    drawdown_bps: Option<u64>,
     wallet: Option<Wallet>,
 }
 
@@ -50,6 +53,7 @@ impl W3 {
         W3 {
             max_bps: cfg.account_mm_rate_max_bps,
             loss_bps: cfg.daily_loss_bps,
+            drawdown_bps: cfg.drawdown_max_bps,
             wallet: None,
         }
     }
@@ -159,6 +163,19 @@ impl Logic for W3 {
                     format!(
                         "venue totalEquity {}, journal day base {} of day {}, more than {} bps below",
                         w.equity, b.value, b.day, self.loss_bps
+                    ),
+                ));
+            }
+        }
+        // C-MARGIN drawdown: at the floor is a violation.
+        if let (Some(bps), Some(peak)) = (self.drawdown_bps, state.peak) {
+            let kept_bps = 10_000u64.saturating_sub(bps);
+            if at_or_above(peak, kept_bps, w.equity, 10_000).unwrap_or(true) {
+                out.push(diff(
+                    "drawdown",
+                    format!(
+                        "venue totalEquity {}, journal peak {}, {} bps or more below",
+                        w.equity, peak, bps
                     ),
                 ));
             }

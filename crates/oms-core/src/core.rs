@@ -1048,6 +1048,12 @@ impl Core {
                     set_by: *set_by,
                 });
             }
+            Event::PeakSet { value, set_by } => {
+                self.margin.peak = Some(Peak {
+                    value: *value,
+                    set_by: *set_by,
+                });
+            }
             Event::ReducingEntered { rule, detail } => {
                 self.margin.reducing = Some(Reducing {
                     rule: *rule,

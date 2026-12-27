@@ -600,6 +600,10 @@ pub struct MarginState {
     /// Set while the account is REDUCING. One latch for the whole account.
     #[serde(default)]
     pub reducing: Option<Reducing>,
+    /// The highest account value, which the drawdown is measured from.
+    /// Changed only by `peak_set`; a restart and a link change keep it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub peak: Option<Peak>,
     /// Record time at which the current link session came up. The stale
     /// cancel measures from it while the session has no report. Set by the
     /// link-up event, and only with a margin policy; a policy that is
@@ -641,6 +645,8 @@ pub enum RuleId {
     /// The account's maintenance margin is at or above
     /// `account_mm_rate_max_bps` of its margin balance (cross margin).
     AccountMm,
+    /// The account value is at or below the floor of the drawdown limit.
+    Drawdown,
     /// No margin report was accepted for longer than `stale_cancel_us`
     /// while the link was up. It cancels and latches nothing.
     MarginStale,
@@ -673,16 +679,26 @@ pub struct DayBase {
     pub set_by: BaseSetBy,
 }
 
+/// The peak of the drawdown limit (C-MARGIN).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Peak {
+    /// Always positive.
+    pub value: Amount,
+    pub set_by: BaseSetBy,
+}
+
+/// Who set the day base or the peak.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BaseSetBy {
-    /// The first report, or the first report of a later UTC day.
+    /// Day base: the first report, or the first report of a later UTC day.
+    /// Peak: a report with a higher account value.
     Report,
-    /// The operator's `clear-reduce` or `rebase-day`.
+    /// The operator's `clear-reduce`, `rebase-day` or `set-peak`.
     Operator,
 }
 
-/// Why an operator's `clear-reduce` or `rebase-day` was refused (C-MARGIN,
+/// Why an operator's `clear-reduce`, `rebase-day` or `set-peak` was refused (C-MARGIN,
 /// 해제와 기준 재설정). The reply text starts with the code.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MarginRefusal {
@@ -690,6 +706,9 @@ pub enum MarginRefusal {
     MarginUnavailable,
     MmBufferActive,
     AccountMmActive,
+    DrawdownActive,
+    DrawdownOff,
+    PeakTooLow,
     NoteRequired,
 }
 
@@ -701,6 +720,9 @@ impl MarginRefusal {
             MarginRefusal::MarginUnavailable => "margin_unavailable: no fresh margin report",
             MarginRefusal::MmBufferActive => "mm_buffer_active: a position is below its maintenance margin plus the buffer on the last margin report",
             MarginRefusal::AccountMmActive => "account_mm_active: the account maintenance margin is at or above account_mm_rate_max_bps of the margin balance on the last margin report",
+            MarginRefusal::DrawdownActive => "drawdown_active: the account value is at or below the drawdown floor on the last margin report; set-peak moves the floor",
+            MarginRefusal::DrawdownOff => "drawdown_off: the policy has no drawdown limit",
+            MarginRefusal::PeakTooLow => "peak_too_low: the peak must be positive and not below the account value of the last margin report",
             MarginRefusal::NoteRequired => "note_required: the command needs a note",
         }
     }

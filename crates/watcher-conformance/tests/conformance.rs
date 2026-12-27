@@ -305,6 +305,11 @@ fn same(core: &Core, st: &JournalState, at: &str) {
         core.margin.day_base.as_ref().map(|b| (b.day, dec(b.value))),
         "{at}: day base"
     );
+    assert_eq!(
+        st.peak,
+        core.margin.peak.as_ref().map(|p| dec(p.value)),
+        "{at}: peak"
+    );
 }
 
 /// Writes the scenario's records with `oms-journal` (small segments, so
@@ -699,7 +704,12 @@ fn holds_kill_loop_and_rearm() -> H {
 /// Margin: venue settings and account mode, reports, a refused report, the
 /// day base, reducing entered and cleared.
 fn margin_reports_day_base_and_reducing() -> H {
-    let mut h = H::ready_with(config_with_margin());
+    let mut cfg = config_with_margin();
+    cfg.policy.margin.as_mut().unwrap().drawdown = Some(DrawdownPolicy {
+        max_bps: 2_500,
+        assumed_loss_bps: 6_000,
+    });
+    let mut h = H::ready_with(cfg);
     h.report_margin("1000");
     let (session, queried_at) = (h.session, h.now);
     h.venue(VenueInput::MarginReportInvalid {
@@ -711,6 +721,11 @@ fn margin_reports_day_base_and_reducing() -> H {
     h.report_margin("900");
     h.op(OperatorCmd::ClearReduce {
         note: "loss understood".into(),
+    })
+    .unwrap();
+    h.op(OperatorCmd::SetPeak {
+        value: amt("950"),
+        note: "withdrawal".into(),
     })
     .unwrap();
     h.venue_setting("X", false, 1);

@@ -328,10 +328,14 @@ pub struct Limit {
 /// | `position_min{symbol}` | `account_pos_min` | (position − open sells) − limit |
 /// | `leverage` | `max_account_leverage` × account value (quote) | limit − account exposure (C-MARGIN leverage gate) |
 /// | `daily_loss` | `daily_loss_bps` of the day base (quote) | limit − (day base − account value) |
+/// | `drawdown` | peak − floor (quote) | account value − floor |
 /// | `mm_buffer{symbol}` | (1 ÷ (2 × max leverage) + `mm_buffer_bps`) × position value (quote), isolated positions | margin used − limit |
 ///
 /// The margin kinds need a margin policy and a report (and a day base for
-/// `daily_loss`); without them they are absent.
+/// `daily_loss`, the rule and a peak for `drawdown`); without them they are
+/// absent. The exposure limit of the drawdown rule is not a kind: a position
+/// opened at that limit is past it after any loss, and the alerts on a
+/// passed limit would ring on every ordinary trade.
 pub fn limits(core: &Core) -> Vec<Limit> {
     let mut out = Vec::new();
     let policy = &core.config.policy;
@@ -381,6 +385,15 @@ pub fn limits(core: &Core) -> Vec<Limit> {
             symbol: None,
             limit: allowed,
             distance: allowed - (base_v - value),
+        });
+    }
+    if let Some(d) = core.drawdown_view() {
+        let floor = dec(d.floor.0);
+        out.push(Limit {
+            kind: "drawdown",
+            symbol: None,
+            limit: dec(d.peak.value.0) - floor,
+            distance: value - floor,
         });
     }
     for p in &report.positions {

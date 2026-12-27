@@ -195,6 +195,10 @@ fn every_event() -> Vec<Event> {
             value: amt("100"),
             set_by: BaseSetBy::Report,
         },
+        Event::PeakSet {
+            value: amt("100"),
+            set_by: BaseSetBy::Report,
+        },
         Event::ReducingEntered {
             rule: RuleId::DailyLoss,
             detail: "d".into(),
@@ -320,6 +324,7 @@ fn _every_kind_is_listed(e: &Event) {
         | Event::MarginReported { .. }
         | Event::MarginReportRejected { .. }
         | Event::DayBaseSet { .. }
+        | Event::PeakSet { .. }
         | Event::ReducingEntered { .. }
         | Event::VenueSettingNoted { .. }
         | Event::AccountModeNoted { .. }
@@ -415,7 +420,7 @@ fn the_field_table_lists_every_field_the_encoder_writes() {
             "the table lists an unknown event {e}"
         );
     }
-    assert_eq!(kinds.len(), 51, "one instance of every event kind");
+    assert_eq!(kinds.len(), 52, "one instance of every event kind");
 }
 
 /// Whether a JSON value has the kind the type column names. "… 또는 null"
