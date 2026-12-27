@@ -30,7 +30,7 @@ mismatch_resend_ms = 10000    # 1000~600000
 [w3]                          # OMS의 [core.policy.margin]과 같은 값
 account_mm_rate_max_bps = 5000
 daily_loss_bps = 500
-# drawdown_max_bps = 1000     # OMS의 [core.policy.margin.drawdown] max_bps와 같은 값. 없으면 낙폭을 보지 않는다
+# drawdown_max_bps = 1000     # OMS의 [core.policy.margin.drawdown] max_bps와 같은 값. 둘을 함께 켜고 함께 끈다. 없으면 낙폭을 보지 않는다
 
 [http]
 recv_window_ms = 5000         # 1000~20000

@@ -368,8 +368,9 @@ Bybit 게이트웨이는 막힘이 있으면 다시 붙지 않는다. `status`�
 2. **빈** 데이터 디렉터리로 `oms-node`를 띄운다. 새 인스턴스 ID가 만들어진다. 옛 사본은 기록용으로 따로 보관한다.
 3. 포지션 대조가 `position_out_of_range` 또는 `foreign_position`을 띄운다. 거래소 포지션만큼 `adjust`(전략을 지정하지 않으면 미귀속분)하고 `ack`한다.
 4. 옛 인스턴스의 주문이 남아 있으면 `foreign_order`로 보인다. 취소를 확인하고 `ack`한다.
+5. 낙폭 한도를 쓰면 거래를 시작하기 전에 `set-peak --value <옛 최고점>`을 실행한다. 하지 않으면 첫 보고가 최고점이 되어 그 전의 낙폭을 잊고, 바닥이 내려간다. 옛 최고점은 옛 저널의 마지막 `peak_set`이나 지표 `oms_limit{kind="drawdown"}`(최고점 × 허용 낙폭)에서 구한다.
 
-이 절차로 잃는 것: 전략별 포지션 귀속(미귀속분으로 합쳐진다), 사본 이후의 주문·체결 기록(거래소의 체결 내역에는 남아 있다).
+이 절차로 잃는 것: 전략별 포지션 귀속(미귀속분으로 합쳐진다), 낙폭의 최고점과 일 기준 금액, 감소 전용 상태, 사본 이후의 주문·체결 기록(거래소의 체결 내역에는 남아 있다).
 
 ### 7.7 화면이 갱신되지 않는다
 
@@ -400,6 +401,8 @@ Bybit 게이트웨이는 막힘이 있으면 다시 붙지 않는다. `status`�
 | `drawdown_active` | 계좌 가치가 낙폭 한도의 바닥 이하다. 어느 규칙이 걸었든 같다 | 처음 정한 최대 낙폭을 다 썼다는 뜻이다. 전략을 계속 돌릴지 먼저 정한다. 계속한다면 `set-peak --value V --note "이유"`로 최고점을 낮추고 다시 실행한다. V를 현재 계좌 가치로 하면 허용 낙폭 전체를 새로 준다 |
 | `note_required` | 사유가 비었다 | `--note`에 사유를 쓴다 |
 
+낙폭 한도를 껐다가 다시 켰으면 `core.margin.drawdown.peak`를 확인하고, 꺼져 있던 동안의 최고점이 더 높으면 `set-peak`로 올린다.
+
 `set-peak`의 거절: `drawdown_off`(정책에 `drawdown`이 없다), `peak_too_low`(값이 0 이하이거나 현재 계좌 가치보다 작다), `margin_unavailable`, `note_required`.
 
 주의: 해제는 "오늘의 손실 한도를 다시 준다". 해제한 시점의 계좌 가치에서 5 %를 더 잃어야 다시 걸린다. 강제로 푸는 옵션은 없다. 전략 소켓에서는 이 명령을 쓸 수 없다.
@@ -428,7 +431,7 @@ OMS는 입출금을 모른다. 계좌 가치만 본다. 노드가 도는 동안�
 | 거절 사유 | 뜻 | 볼 것과 할 일 |
 |---|---|---|
 | `AccountLeverage` | 이 주문을 받으면 계좌 노출이 계좌 가치의 2배(정책의 `max_account_leverage`)를 넘고 지금보다 커진다. 계좌 가치가 0 이하일 때도 이 사유다 | `core.margin.account_exposure`와 `account_value`. 걸려 있는 주문도 노출에 들어간다. 주문을 줄이거나 걸린 주문을 취소한다. 상태는 걸리지 않는다 |
-| `AccountDrawdown` | 이 주문을 받으면 계좌 노출이 낙폭 한도의 노출 한도 `core.margin.drawdown.exposure_limit`를 넘고 지금보다 커진다 | `account_exposure`와 비교한다. 손실이 나면 한도도 줄어든다. 주문을 줄인다. 상태는 걸리지 않는다 |
+| `AccountDrawdown` | 이 주문을 받으면 계좌 노출이 낙폭 한도의 노출 한도 `core.margin.drawdown.exposure_limit`를 넘고 지금보다 커진다 | `account_exposure`와 비교한다. 손실이 나면 다음 보고를 기다리지 않고 한도도 줄어든다(`core.margin.drawdown.account_value`). 주문을 줄인다. 상태는 걸리지 않는다 |
 | `MarginUnavailable` | 30초 안의 증거금 보고가 없다. 또는 낙폭 한도를 막 켜서 아직 최고점이 없다(다음 보고에서 풀린다). 또는 포지션이나 주문이 있는 종목에 15초 안의 참조 가격이 없다 | `core.margin.age_us`, `last_rejection`(보고를 읽지 못한 이유), 링크 상태. 60초 넘게 보고가 없으면 걸려 있는 일반 주문이 취소된다(보고 끊김 취소). 새 보고가 오면 저절로 풀린다. 설정에 없는 종목에 포지션이 있으면 그 포지션이 0이 될 때까지 계속 이 사유다(거래소에서 닫는다) |
 | `Hold(VenueSetting(종목))` | 그 종목의 거래소 레버리지나 증거금 방식을 이번 연결에서 받지 못했거나 정책과 다르다 | `core.margin.venue_settings`. 거래소 화면에서 격리·정책의 레버리지로 맞춘다. OMS는 바꾸지 않는다. 바꾼 것은 다음 조회(최대 60초)에 보인다 |
 | `Hold(AccountMode)` | 계좌 모드를 이번 연결에서 받지 못했거나, 통합 계좌·포트폴리오 증거금이거나, 정책의 `account_modes_allowed`에 없다 | `core.margin.account_mode`. 허용 목록의 기본값은 비어 있다. 거래소의 표준 모드가 어떤 문자열인지는 확인하지 않았다(T10) |
@@ -531,6 +534,7 @@ C-HOLD. `status`의 `core.kill`이 출처(`source`: `watcher` = 워처의 `watch
 | W4 `unknown_exec_type` | 워처가 모르는 `execType`(바로 확정) | 거래소 체결 내역에서 그 행. OMS도 그것을 분류하지 못했으면 7.14가 함께 걸려 있다 |
 | W3 `account_mm_rate` | 통합 계좌의 유지증거금 ÷ 증거금 잔고가 `[w3] account_mm_rate_max_bps`(기본 5000 bp = 50 %) 이상이다(두 라운드 연속, OMS와 같은 공식). `detail`에 `totalMaintenanceMargin`, `totalMarginBalance`가 있다 | 거래소 화면의 계좌 위험, OMS의 `core.margin`. 보통 OMS도 같은 규칙(`account_mm`)으로 감소 전용 상태다: 아래 W3 순서 |
 | W3 `daily_loss` | 저널의 오늘 UTC 일 기준값보다 `totalEquity`가 `[w3] daily_loss_bps`(기본 500 bp) 넘게 낮다(두 라운드 연속) | OMS의 `core.margin.day_base`와 감소 전용 상태(`daily_loss`). 입금·출금도 손실로 읽힌다(C-MARGIN) |
+| W3 `drawdown` | `totalEquity`가 저널의 최고점보다 `[w3] drawdown_max_bps` 이상 낮다(두 라운드 연속) | OMS의 `core.margin.drawdown`과 감소 전용 상태(`drawdown`). 푸는 순서는 7.8의 `drawdown_active`다. `set-peak`가 `drawdown_off`로 거절되면 OMS에서는 한도가 꺼졌는데 워처에는 남아 있는 것이다: 워처 설정에서 `drawdown_max_bps`를 지우고 워처를 다시 시작한다 |
 | W4 `unreadable_row` | 체결 행에 그 형이 필요로 하는 필드가 없다(값 = 없는 필드 이름; 키가 없으면 대상은 행의 JSON 앞 200바이트). `execTime`이 훑기의 끝보다 뒤인 행도 이것이다(값 `execTime`, `what`에 `execTime <t> after the sweep's end <end>`: 거래소가 `endTime`을 어겼거나 시계가 크게 다르다) | 거래소 체결 내역. 거래소의 응답 모양이 바뀌었을 수 있다: 워처 로그와 원본 응답 |
 
 1. 워처 로그의 `error: confirmed difference: …` 줄을 **모두** 읽는다. OMS는 첫 메모만 남긴다(C-HOLD): 보류가 이미 걸린 동안 확정된 차이는 그 메모에 없다. 워처는 그것을 빚으로 들고 있다가 `clear-hold` 뒤 한 번 보내고, 그러면 보류가 그 메모와 함께 한 번 다시 걸린다. 로그를 미리 읽어 두면 돌아오는 보류가 예상된다.
