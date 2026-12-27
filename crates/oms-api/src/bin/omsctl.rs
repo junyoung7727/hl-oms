@@ -21,7 +21,9 @@
 //!   resolve --order N --note TEXT
 //!   adjust --instrument I --delta D [--target-strategy S] --note TEXT
 //!   clear-reduce --note TEXT     end REDUCING; the account value becomes the day base
+//!                                and the daily traded amount starts at zero
 //!   rebase-day --note TEXT       after a deposit or withdrawal: account value becomes the day base
+//!                                and the daily traded amount starts at zero
 //!   set-peak --value V --note TEXT   set the peak the drawdown limit is measured from
 //!   snapshot
 //! ```

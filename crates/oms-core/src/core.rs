@@ -519,6 +519,11 @@ impl Core {
                     self.margin.drawdown_since = has_drawdown.then_some(at);
                     self.margin.changes.clear();
                 }
+                // Nothing is counted while the rule is off, so a total kept
+                // from before would be wrong when it comes back.
+                if config.policy.margin.as_ref().is_none_or(|m| m.max_daily_traded.is_none()) {
+                    self.margin.traded = Amount(0);
+                }
                 self.config = (**config).clone();
                 // A strategy that is no longer configured has no orders and
                 // can say no `hello`: its link hold goes with it (C-LIVE).

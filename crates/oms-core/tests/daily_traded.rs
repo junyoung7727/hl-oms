@@ -240,3 +240,67 @@ fn the_count_survives_a_restart_and_replays_to_the_same_state() {
         assert_eq!(again.handle(rec.at, &rec.input).unwrap().events, rec.events);
     }
 }
+
+fn activate(h: &mut H, version: u32, times: Option<i64>) {
+    let mut new = cfg(times);
+    new.version = version;
+    let out = h.inp(Input::Config(Box::new(new)));
+    assert!(
+        matches!(out.reply, Some(Reply::Config(Ok(_)))),
+        "{:?}",
+        out.reply
+    );
+}
+
+/// 250 traded, 1.5 of X held.
+fn buy_2_sell_half(h: &mut H) {
+    trade(h, "k1", Side::Buy, "2");
+    trade(h, "k1s", Side::Sell, "0.5");
+    assert_eq!(traded(h), amt("250"));
+}
+
+/// Nothing is counted while the rule is off, so it comes back at zero.
+#[test]
+fn switching_the_rule_off_and_on_starts_at_zero() {
+    let mut h = at_base_100();
+    buy_2_sell_half(&mut h);
+    let v = h.core.config.version;
+    activate(&mut h, v + 1, None);
+    assert_eq!(traded(&h), amt("0"));
+    let text = serde_json::to_string(&h.core).unwrap();
+    assert!(!text.contains("\"traded\""));
+    trade(&mut h, "k2", Side::Sell, "1");
+    activate(&mut h, v + 2, Some(3));
+    assert_eq!(traded(&h), amt("0"));
+    trade(&mut h, "k3", Side::Sell, "1");
+    assert_eq!((traded(&h), rule(&h)), (amt("100"), None));
+    assert_eq!(h.rebuilt(), h.core);
+}
+
+/// Yesterday's 250 is past the lowered limit of 200, but the new day has not
+/// traded anything: the link and the first report do not trip the rule.
+#[test]
+fn a_lowered_limit_does_not_judge_yesterdays_total() {
+    let mut h = at_base_100();
+    buy_2_sell_half(&mut h);
+    h.now += DAY;
+    let v = h.core.config.version;
+    activate(&mut h, v + 1, Some(2));
+    h.link_up_and_sync();
+    assert_eq!((traded(&h), rule(&h)), (amt("250"), None));
+    h.report_margin("100");
+    assert_eq!((traded(&h), rule(&h)), (amt("0"), None));
+}
+
+/// On the same day the next fill, however small, is judged by the new limit.
+#[test]
+fn a_lowered_limit_is_judged_at_the_next_fill() {
+    let mut h = at_base_100();
+    buy_2_sell_half(&mut h);
+    let v = h.core.config.version;
+    activate(&mut h, v + 1, Some(2));
+    h.report_margin("100");
+    assert_eq!(rule(&h), None);
+    trade(&mut h, "k2", Side::Sell, "0.1");
+    assert_eq!(rule(&h), Some(RuleId::DailyTraded));
+}

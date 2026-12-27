@@ -50,7 +50,12 @@ impl Core {
             Input::Operator(cmd) => tx.operator(cmd)?,
             Input::Venue(v) => {
                 tx.venue(v)?;
-                tx.judge_daily_traded()?;
+                // Only a fill can pass the limit. A total that a new config
+                // finds past it waits for the next fill: that total may be
+                // yesterday's until the first margin report of the day.
+                if tx.out.events.iter().any(|e| matches!(e, Event::FillBooked { .. })) {
+                    tx.judge_daily_traded()?;
+                }
             }
             Input::Watcher(w) => tx.watcher(w)?,
             Input::Session(s) => tx.session(s)?,
