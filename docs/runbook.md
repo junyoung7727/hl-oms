@@ -258,6 +258,7 @@ $A resume --note "연습 끝"
 | `adjust --instrument I --delta D [--target-strategy S]` | 장부의 포지션을 거래소에 맞출 때 | 포지션 증감 | **멱등이 아니다.** 두 번 실행하면 두 번 적용된다. 실행 전후에 `status`로 확인한다 |
 | `clear-reduce` | 감소 전용 상태를 풀 때(7.8) | 현재 계좌 가치를 기준 금액으로 삼고 감소 전용 상태를 끝낸다 | 30초 안의 증거금 보고가 있어야 한다. 그 뒤 새 기준에서 5 %를 더 잃으면 다시 걸린다 |
 | `rebase-day` | 입금이나 출금을 한 뒤(7.9) | 현재 계좌 가치를 기준 금액으로 삼는다 | 감소 전용 상태는 건드리지 않는다 |
+| `set-peak --value V` | 입금이나 출금을 한 뒤(7.9), 낙폭을 받아들이고 다시 시작할 때(7.8) | 낙폭 한도의 최고점을 V로 정한다 | V는 현재 계좌 가치 이상이어야 한다. 낮출수록 더 잃을 수 있게 된다. 감소 전용 상태는 건드리지 않는다 |
 | `clear-hold --reason kill\|watcher_mismatch\|venue_change` | 킬 래치(7.12), 워처 불일치(7.13), 거래소 변경(7.14)을 풀 때 | 그 보류 하나를 푼다. 킬이면 킬 마커도 지운다 | 강제 옵션은 없다. 킬은 이 프로세스의 게이트웨이가 킬에 답한 뒤에만, 그리고 OMS 장부에 미체결이 없을 때만(`kill_orders_open`이면 먼저 `cancel-all`), 거래소 변경은 변경 뒤의 포지션을 읽은 뒤에만 풀린다 |
 | `snapshot` | 재시작 전에 복구 시간을 줄이고 싶을 때 | 다음 커밋에서 스냅샷 | |
 
@@ -376,7 +377,7 @@ Bybit 게이트웨이는 막힘이 있으면 다시 붙지 않는다. `status`�
 
 ### 7.8 감소 전용 상태가 걸렸다 (`holds`에 `reducing`)
 
-증거금 정책(`policy.margin`)이 있을 때만 생긴다. `status`의 `core.margin.reducing`이 규칙(`daily_loss`, `mm_buffer`, 또는 Bybit의 `account_mm`), 본 숫자(`detail`), 걸린 시각을 보여 준다. `account_mm`은 교차 계좌의 유지증거금이 증거금 잔고의 `account_mm_rate_max_bps`(Bybit 5000 = 50 %)에 닿았다는 뜻이고, 마지막 보고의 두 숫자는 `core.margin.account_mm`(`maintenance`, `margin_balance`)에 있다. `core.margin.day_base`가 기준 금액이다.
+증거금 정책(`policy.margin`)이 있을 때만 생긴다. `status`의 `core.margin.reducing`이 규칙(`daily_loss`, `mm_buffer`, `drawdown`, 또는 Bybit의 `account_mm`), 본 숫자(`detail`), 걸린 시각을 보여 준다. `account_mm`은 교차 계좌의 유지증거금이 증거금 잔고의 `account_mm_rate_max_bps`(Bybit 5000 = 50 %)에 닿았다는 뜻이고, 마지막 보고의 두 숫자는 `core.margin.account_mm`(`maintenance`, `margin_balance`)에 있다. `core.margin.day_base`가 기준 금액이다. `drawdown`은 계좌 가치가 낙폭 한도의 바닥에 닿았다는 뜻이고, 최고점과 바닥은 `core.margin.drawdown`에 있다.
 이 상태에서 OMS는 일반 주문을 거절하고, 걸려 있던 일반 주문을 취소했고, 감소 전용(reduce-only) 주문은 받는다. 포지션은 닫지 않는다. 재시작과 새 날은 이 상태를 풀지 않는다.
 
 1. `status`로 규칙과 숫자를 본다. 거래소 화면에서 계좌 가치와 포지션을 직접 확인한다.
@@ -396,7 +397,10 @@ Bybit 게이트웨이는 막힘이 있으면 다시 붙지 않는다. `status`�
 | `margin_unavailable` | 30초 안의 증거금 보고가 없다 | `core.margin.age_us`와 `last_rejection`, 링크 상태를 본다. 보고가 다시 오면 다시 실행한다 |
 | `mm_buffer_active` | 마지막 증거금 보고에서 어느 격리 포지션의 증거금이 (유지증거금률 + 여유) × 포지션 가치보다 작다. 청산이 가깝다 | 거래소 화면에서 그 포지션을 본다. 포지션을 줄이거나 격리 증거금을 더한 뒤, 다음 보고(5초)가 온 다음에 다시 실행한다. 강제로 푸는 길은 없다. 숫자가 틀려 보이면(거래소 화면의 증거금은 충분한데 계속 걸린다) 풀 수 없으니 개발자에게 알린다 |
 | `account_mm_active` | 마지막 증거금 보고에서 교차 계좌의 유지증거금이 증거금 잔고의 `account_mm_rate_max_bps` 이상이다(Bybit). 청산이 가깝다 | 거래소 화면에서 계좌의 유지증거금률(Account MM rate)을 본다. 포지션을 줄이거나 담보를 더한 뒤, 다음 보고(5초)가 온 다음에 다시 실행한다. 강제로 푸는 길은 없다. 숫자가 틀려 보이면 한도를 바꾼 설정(`version`을 올림)으로만 풀린다. 개발자에게 알린다 |
+| `drawdown_active` | 계좌 가치가 낙폭 한도의 바닥 이하다. 어느 규칙이 걸었든 같다 | 처음 정한 최대 낙폭을 다 썼다는 뜻이다. 전략을 계속 돌릴지 먼저 정한다. 계속한다면 `set-peak --value V --note "이유"`로 최고점을 낮추고 다시 실행한다. V를 현재 계좌 가치로 하면 허용 낙폭 전체를 새로 준다 |
 | `note_required` | 사유가 비었다 | `--note`에 사유를 쓴다 |
+
+`set-peak`의 거절: `drawdown_off`(정책에 `drawdown`이 없다), `peak_too_low`(값이 0 이하이거나 현재 계좌 가치보다 작다), `margin_unavailable`, `note_required`.
 
 주의: 해제는 "오늘의 손실 한도를 다시 준다". 해제한 시점의 계좌 가치에서 5 %를 더 잃어야 다시 걸린다. 강제로 푸는 옵션은 없다. 전략 소켓에서는 이 명령을 쓸 수 없다.
 
@@ -410,6 +414,11 @@ OMS는 입출금을 모른다. 계좌 가치만 본다. 노드가 도는 동안�
   omsctl --socket <data_dir>/admin.sock rebase-day --note "입금 10"
   ```
 - 5 %보다 작은 출금 뒤에도 같은 명령으로 기준을 다시 잡는다. 하지 않으면 그날은 손실 한도가 그만큼 좁아진다.
+- 낙폭 한도가 있으면 최고점도 맞춘다. **입출금 전에** `core.margin.drawdown.peak.value`와 `account_value`를 적어 둔다. 입금 뒤의 보고가 최고점을 올리면 옛 값을 `status`에서 볼 수 없다(저널의 `peak_set`에는 남는다). 새 최고점 = 옛 최고점 × 입출금 뒤 계좌 가치 ÷ 입출금 전 계좌 가치. 그러면 낙폭의 비율이 그대로 이어진다. 예: 최고점 1000, 계좌 가치 900에서 300을 출금하면 1000 × 600 ÷ 900 = 666.67이다.
+  ```
+  omsctl --socket <data_dir>/admin.sock set-peak --value 666.67 --note "출금 300"
+  ```
+  출금이 바닥을 건드려 감소 전용 상태가 걸렸으면 `set-peak`를 먼저, `clear-reduce`를 다음에 실행한다.
 - 명령 뒤에 `status`의 `core.margin.day_base`가 현재 계좌 가치인지 확인한다. 기준 재설정은 감소 전용 상태를 풀지 않는다.
 
 ### 7.10 증거금 정책이 있는데 일반 주문이 거절된다
@@ -419,7 +428,8 @@ OMS는 입출금을 모른다. 계좌 가치만 본다. 노드가 도는 동안�
 | 거절 사유 | 뜻 | 볼 것과 할 일 |
 |---|---|---|
 | `AccountLeverage` | 이 주문을 받으면 계좌 노출이 계좌 가치의 2배(정책의 `max_account_leverage`)를 넘고 지금보다 커진다. 계좌 가치가 0 이하일 때도 이 사유다 | `core.margin.account_exposure`와 `account_value`. 걸려 있는 주문도 노출에 들어간다. 주문을 줄이거나 걸린 주문을 취소한다. 상태는 걸리지 않는다 |
-| `MarginUnavailable` | 30초 안의 증거금 보고가 없다. 또는 포지션이나 주문이 있는 종목에 15초 안의 참조 가격이 없다 | `core.margin.age_us`, `last_rejection`(보고를 읽지 못한 이유), 링크 상태. 60초 넘게 보고가 없으면 걸려 있는 일반 주문이 취소된다(보고 끊김 취소). 새 보고가 오면 저절로 풀린다. 설정에 없는 종목에 포지션이 있으면 그 포지션이 0이 될 때까지 계속 이 사유다(거래소에서 닫는다) |
+| `AccountDrawdown` | 이 주문을 받으면 계좌 노출이 낙폭 한도의 노출 한도 `core.margin.drawdown.exposure_limit`를 넘고 지금보다 커진다 | `account_exposure`와 비교한다. 손실이 나면 한도도 줄어든다. 주문을 줄인다. 상태는 걸리지 않는다 |
+| `MarginUnavailable` | 30초 안의 증거금 보고가 없다. 또는 낙폭 한도를 막 켜서 아직 최고점이 없다(다음 보고에서 풀린다). 또는 포지션이나 주문이 있는 종목에 15초 안의 참조 가격이 없다 | `core.margin.age_us`, `last_rejection`(보고를 읽지 못한 이유), 링크 상태. 60초 넘게 보고가 없으면 걸려 있는 일반 주문이 취소된다(보고 끊김 취소). 새 보고가 오면 저절로 풀린다. 설정에 없는 종목에 포지션이 있으면 그 포지션이 0이 될 때까지 계속 이 사유다(거래소에서 닫는다) |
 | `Hold(VenueSetting(종목))` | 그 종목의 거래소 레버리지나 증거금 방식을 이번 연결에서 받지 못했거나 정책과 다르다 | `core.margin.venue_settings`. 거래소 화면에서 격리·정책의 레버리지로 맞춘다. OMS는 바꾸지 않는다. 바꾼 것은 다음 조회(최대 60초)에 보인다 |
 | `Hold(AccountMode)` | 계좌 모드를 이번 연결에서 받지 못했거나, 통합 계좌·포트폴리오 증거금이거나, 정책의 `account_modes_allowed`에 없다 | `core.margin.account_mode`. 허용 목록의 기본값은 비어 있다. 거래소의 표준 모드가 어떤 문자열인지는 확인하지 않았다(T10) |
 | `Hold(Reducing)` | 감소 전용 상태다 | 7.8 |
@@ -527,7 +537,7 @@ C-HOLD. `status`의 `core.kill`이 출처(`source`: `watcher` = 워처의 `watch
 2. 위 표대로 거래소 화면과 `status`(포지션, 열린 주문, 불일치)를 비교하고 원인을 고친다(포지션이면 `adjust`, 주문이면 `resolve`·`cancel-all`).
 3. `omsctl … clear-hold --reason watcher_mismatch --note "원인과 조치"`. W1~W3의 차이가 남아 있으면 워처가 `mismatch_resend_ms`(기본 10초) 안에 다시 보내 보류가 돌아온다. 돌아오면 1로.
 
-W3(지갑과 증거금, C-WATCH 9부)은 OMS의 한도와 같은 공식이라, OMS가 일 손실이나 계좌 유지증거금률로 감소 전용 상태에 들어가면 W3도 보통 이 보류를 건다. 위반이 남아 있는 동안 `clear-hold`하면 워처가 10초 안에 다시 보내 보류가 돌아온다. 순서: (a) 먼저 OMS 자신의 감소 상태를 정리한다(7.8: 포지션을 줄이고 `clear-reduce`로, 입출금이 원인이면 7.9의 `rebase-day`로 오늘의 새 기준을 기록한다). (b) 워처 로그에서 W3 확정 줄이 더 오지 않고 `watcher_mismatch_active{check="W3"}`가 0인지 본다(일 손실은 저널에 오늘의 새 `day_base_set`이 오거나 UTC 날짜가 바뀌면 끝난다; 계좌 유지증거금률은 거래소의 비율이 한도 아래로 내려와야 끝난다). (c) 그다음 `clear-hold --reason watcher_mismatch`. 순서를 바꾸면 보류가 곧 돌아온다.
+W3(지갑과 증거금, C-WATCH 9부)은 OMS의 한도와 같은 공식이라, OMS가 일 손실, 계좌 유지증거금률, 낙폭 한도로 감소 전용 상태에 들어가면 W3도 보통 이 보류를 건다. 위반이 남아 있는 동안 `clear-hold`하면 워처가 10초 안에 다시 보내 보류가 돌아온다. 순서: (a) 먼저 OMS 자신의 감소 상태를 정리한다(7.8: 포지션을 줄이고 `clear-reduce`로, 입출금이 원인이면 7.9의 `rebase-day`로 오늘의 새 기준을 기록한다). (b) 워처 로그에서 W3 확정 줄이 더 오지 않고 `watcher_mismatch_active{check="W3"}`가 0인지 본다(일 손실은 저널에 오늘의 새 `day_base_set`이 오거나 UTC 날짜가 바뀌면 끝난다; 계좌 유지증거금률은 거래소의 비율이 한도 아래로 내려와야 끝난다; 낙폭은 계좌 가치가 바닥 위로 오르거나 `set-peak`로 바닥이 내려가야 끝난다). (c) 그다음 `clear-hold --reason watcher_mismatch`. 순서를 바꾸면 보류가 곧 돌아온다.
 
 W4(체결)는 다르다(C-WATCH 8부). W4 차이는 지난 체결 하나에 대한 사실이라, 보류 메모(`"held"` 답)가 이름한 W4 차이는 `clear-hold` 뒤 다시 보내지 않는다(거래소 창에 그 행이 남아 있어도). 이미 걸린 보류 아래에서 확정된 W4 차이는 그 메모에 없고, 해제 뒤 한 번 보내져 보류가 그 메모와 함께 한 번 돌아온다. 그것을 푼 뒤에는 다시 오지 않는다. 그래서 해제 전에 워처 로그의 확정 줄을 모두 읽는 것(1)이 W4의 전체 목록이다. 워처를 재시작하면 W4가 거둔 것을 잊으므로, 600초(`w4_initial_lookback_ms`) 안의 같은 행이 두 훑기 뒤 보류를 한 번 더 건다. 포지션이 계속 다르면 W2가 다시 보낸다.
 
