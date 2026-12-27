@@ -22,6 +22,7 @@
 //!   adjust --instrument I --delta D [--target-strategy S] --note TEXT
 //!   clear-reduce --note TEXT     end REDUCING; the account value becomes the day base
 //!   rebase-day --note TEXT       after a deposit or withdrawal: account value becomes the day base
+//!   set-peak --value V --note TEXT   set the peak the drawdown limit is measured from
 //!   snapshot
 //! ```
 //!

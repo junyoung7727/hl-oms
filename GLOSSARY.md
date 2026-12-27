@@ -142,6 +142,18 @@ _Avoid_: start-of-day balance, high-water mark
 Day base minus the account value of the latest margin report.
 _Avoid_: drawdown, PnL
 
+**Peak** (최고점):
+The highest account value recorded, from which the drawdown is measured. Only the operator lowers it.
+_Avoid_: high-water mark, day base
+
+**Floor** (바닥):
+The peak less the allowed drawdown. At or below it the account is REDUCING.
+_Avoid_: stop, daily loss limit
+
+**Assumed loss** (가정 손실률):
+The share of all exposure taken to be lost in the worst case, when exposure is capped by what is left above the floor.
+_Avoid_: stop loss (the OMS does not sell)
+
 ### States and operator actions
 
 **REDUCING** (감소 전용 상태):

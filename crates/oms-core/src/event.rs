@@ -215,6 +215,8 @@ pub enum Event {
         value: Amount,
         set_by: BaseSetBy,
     },
+    /// The peak of the drawdown limit was set (C-MARGIN).
+    PeakSet { value: Amount, set_by: BaseSetBy },
     /// The account entered REDUCING (C-MARGIN). In the same input every
     /// resting plain order gets a `CancelRequested` by this rule.
     ReducingEntered {
@@ -350,6 +352,10 @@ pub enum RejectReason {
     /// A plain order would raise account exposure above the leverage limit
     /// times the account value (C-MARGIN). Nothing latches.
     AccountLeverage,
+    /// A plain order would raise account exposure so far that the assumed
+    /// loss on it would take the account below the drawdown floor
+    /// (C-MARGIN). Nothing latches.
+    AccountDrawdown,
 }
 
 /// What the gateway must do. Commands are produced only by live processing,
@@ -508,6 +514,7 @@ impl Event {
             Event::MarginReported { .. } => "margin_reported",
             Event::MarginReportRejected { .. } => "margin_report_rejected",
             Event::DayBaseSet { .. } => "day_base_set",
+            Event::PeakSet { .. } => "peak_set",
             Event::ReducingEntered { .. } => "reducing_entered",
             Event::VenueSettingNoted { .. } => "venue_setting_noted",
             Event::AccountModeNoted { .. } => "account_mode_noted",

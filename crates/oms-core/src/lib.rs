@@ -28,6 +28,7 @@
 pub mod config;
 pub mod core;
 mod decide;
+mod drawdown;
 pub mod event;
 mod exposure;
 pub mod ids;
@@ -41,6 +42,7 @@ pub mod record;
 
 pub use crate::core::{Core, CoreFault};
 pub use config::*;
+pub use drawdown::DrawdownView;
 pub use event::*;
 pub use exposure::Exposure;
 pub use ids::*;

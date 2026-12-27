@@ -38,6 +38,7 @@ pub const KNOWN: &[&str] = &[
     "margin_reported",
     "margin_report_rejected",
     "day_base_set",
+    "peak_set",
     "reducing_entered",
     "venue_setting_noted",
     "account_mode_noted",

@@ -124,6 +124,12 @@ pub enum Op {
     RebaseDay {
         note: String,
     },
+    /// Set the peak of the drawdown limit, after a deposit or a withdrawal
+    /// or to accept a drawdown (C-MARGIN).
+    SetPeak {
+        value: Amount,
+        note: String,
+    },
     /// Write a snapshot now.
     Snapshot,
     /// Release one hold of C-HOLD: `kill`, `watcher_mismatch` or

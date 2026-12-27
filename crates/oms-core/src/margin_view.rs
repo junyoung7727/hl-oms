@@ -6,6 +6,7 @@
 //! `status`.
 
 use crate::core::Core;
+use crate::drawdown::DrawdownView;
 use crate::exposure::Exposure;
 use crate::ids::{InstrumentId, Ts};
 use crate::input::{AccountMm, MarginPosition};
@@ -37,6 +38,9 @@ pub struct MarginView<'a> {
     /// saw and since when.
     pub reducing: &'a Option<Reducing>,
     pub day_base: &'a Option<DayBase>,
+    /// Not shown without the rule, and before the first report under it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub drawdown: Option<DrawdownView<'a>>,
     /// What the venue told in this link session, per configured
     /// instrument: `None` while unknown.
     pub venue_settings: BTreeMap<&'a InstrumentId, Option<VenueSettingView>>,
@@ -98,6 +102,7 @@ impl Core {
             last_rejection: &margin.last_rejection,
             reducing: &margin.reducing,
             day_base: &margin.day_base,
+            drawdown: self.drawdown_view(),
             venue_settings,
             account_mode,
         })

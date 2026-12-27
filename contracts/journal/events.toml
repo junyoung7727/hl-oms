@@ -273,9 +273,14 @@
 "set_by" = { type = "enum BaseSetBy", note = "report/operator" }
 "value" = { type = "decimal string", note = "일 기준 계좌 가치" }
 
+# 상태(그 밖): 낙폭의 최고점 = value
+[peak_set]
+"set_by" = { type = "enum BaseSetBy", note = "report/operator" }
+"value" = { type = "decimal string", note = "계좌 가치의 최고점" }
+
 [reducing_entered]
 "detail" = { type = "string", note = "설명 문장" }
-"rule" = { type = "enum RuleId", note = "daily_loss/mm_buffer/account_mm/margin_stale" }
+"rule" = { type = "enum RuleId", note = "daily_loss/mm_buffer/account_mm/drawdown/margin_stale" }
 
 [venue_setting_noted]
 "instrument" = { type = "string", note = "종목" }

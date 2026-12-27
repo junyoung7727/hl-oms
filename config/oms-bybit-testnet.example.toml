@@ -73,6 +73,11 @@ venue_leverage = 2                # 거래소에 있어야 하는 종목 레버�
 isolated = false                  # Bybit는 교차만 된다. true면 시작하지 않는다
 account_modes_allowed = ["REGULAR_MARGIN"]   # 비우면 일반 주문이 모두 막힌다. Bybit는 이 값만 받는다
 
+# 낙폭 한도(ADR-055). 구역이 없으면 꺼져 있다. 두 값 모두 적어야 한다. 아래 숫자는 예시다.
+# [core.policy.margin.drawdown]
+# max_bps = 1000                  # 계좌 가치가 최고점에서 이만큼 내려가면 감소 전용. 워처의 [w3] drawdown_max_bps와 같은 값
+# assumed_loss_bps = 10000        # 노출 전체가 최악에 잃는 비율. 낮출수록 노출이 커지고, 실제 손실이 이보다 크면 max_bps가 깨진다
+
 [core.policy.monitor]             # 워처가 없으면 거래를 멈추는 관문
 heartbeat_max_age_us = 30000000   # 하트비트가 30초 넘게 없으면 일반 주문 거절
 check_max_age_us = 10000000       # W1·W2가 10초 넘게 성공하지 못해도 같다

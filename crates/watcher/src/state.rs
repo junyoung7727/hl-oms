@@ -121,6 +121,8 @@ pub struct JournalState {
     pub last_change_at: BTreeMap<String, u64>,
     pub holds: Holds,
     pub day_base: Option<DayBase>,
+    /// The peak of the OMS's drawdown limit.
+    pub peak: Option<Dec>,
     /// Venue time (µs) below which the OMS has forgotten its fill keys; it
     /// only ever goes up (`booted`, `purged`).
     pub fill_floor: u64,
@@ -336,6 +338,7 @@ impl JournalState {
                     (h, _) => return Err(format!("unknown hold {h:?}")),
                 }
             }
+            "peak_set" => self.peak = Some(dec_at(f, "value")?),
             "day_base_set" => {
                 self.day_base = Some(DayBase {
                     day: u64_at(f, "day")?,

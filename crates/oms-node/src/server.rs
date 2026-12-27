@@ -770,6 +770,10 @@ async fn dispatch(
             let input = Input::Operator(OperatorCmd::RebaseDay { note });
             submit(s, ctx, Lane::Control, id, input, permit)
         }),
+        Op::SetPeak { value, note } => operator_only(s).or_else(|| {
+            let input = Input::Operator(OperatorCmd::SetPeak { value, note });
+            submit(s, ctx, Lane::Control, id, input, permit)
+        }),
         Op::ClearHold { reason, note } => operator_only(s).or_else(|| {
             let input = Input::Operator(OperatorCmd::ClearHold { reason, note });
             // The marker goes only after the clear is durable: a crash in

@@ -118,8 +118,12 @@ fn the_config_is_validated_and_mainnet_needs_confirmation() {
         (2000, 10_000, 10, 600_000, 10_000)
     );
     assert_eq!(
-        (c.w3.account_mm_rate_max_bps, c.w3.daily_loss_bps),
-        (5000, 500)
+        (
+            c.w3.account_mm_rate_max_bps,
+            c.w3.daily_loss_bps,
+            c.w3.drawdown_max_bps
+        ),
+        (5000, 500, None)
     );
     assert_eq!(
         (c.http.recv_window_ms, c.http.request_timeout_ms),
@@ -398,7 +402,7 @@ fn the_config_is_validated_and_mainnet_needs_confirmation() {
     );
 
     // Every range at both bounds and one past each.
-    let ranges: [(&str, &str, u64, u64); 16] = [
+    let ranges: [(&str, &str, u64, u64); 17] = [
         ("intervals", "w1_ms", 500, 10_000),
         ("intervals", "w2_ms", 500, 10_000),
         ("intervals", "w3_ms", 1000, 30_000),
@@ -413,6 +417,7 @@ fn the_config_is_validated_and_mainnet_needs_confirmation() {
         ("rules", "mismatch_resend_ms", 1000, 600_000),
         ("w3", "account_mm_rate_max_bps", 1, 9999),
         ("w3", "daily_loss_bps", 1, 10_000),
+        ("w3", "drawdown_max_bps", 1, 9999),
         ("http", "recv_window_ms", 1000, 20_000),
         ("http", "request_timeout_ms", 200, 10_000),
     ];
@@ -505,6 +510,7 @@ fn value_of(c: &Config, field: &str) -> u64 {
         "mismatch_resend_ms" => r.mismatch_resend_ms,
         "account_mm_rate_max_bps" => c.w3.account_mm_rate_max_bps,
         "daily_loss_bps" => c.w3.daily_loss_bps,
+        "drawdown_max_bps" => c.w3.drawdown_max_bps.unwrap(),
         "recv_window_ms" => c.http.recv_window_ms,
         "request_timeout_ms" => c.http.request_timeout_ms,
         f => panic!("no field {f}"),

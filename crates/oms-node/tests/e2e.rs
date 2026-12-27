@@ -1072,12 +1072,41 @@ fn strategy_socket_cannot_clear_reducing_or_rebase() {
     let mut c = env.client("a");
     assert_eq!(api_error(c.call(Op::ClearReduce { note: "let me trade".into() })), ErrorCode::Forbidden);
     assert_eq!(api_error(c.call(Op::RebaseDay { note: "let me trade".into() })), ErrorCode::Forbidden);
+    let set_peak = Op::SetPeak { value: oms_core::Amount::parse("94").unwrap(), note: "let me trade".into() };
+    assert_eq!(api_error(c.call(set_peak)), ErrorCode::Forbidden);
 
     let st = env.status();
     assert_eq!(st["core"]["margin"]["reducing"], before["reducing"]);
     assert_eq!(st["core"]["margin"]["day_base"], before["day_base"]);
     assert_eq!(st["core"]["holds"], json!(["reducing"]));
     assert_eq!(st["core"]["stats"], records);
+}
+
+/// The drawdown limit through a running node: the policy is read from the
+/// file, a strategy reads the floor and the exposure limit on its own socket,
+/// and `omsctl set-peak` moves the peak.
+#[test]
+fn a_strategy_reads_the_drawdown_limit_and_omsctl_sets_the_peak() {
+    let mut env = Env::new("margin-drawdown");
+    env.extra_runtime = "margin_poll_ms = 100".into();
+    env.extra_policy = "\n[core.policy.margin]\naccount_modes_allowed = [\"standard\"]\n\
+                        [core.policy.margin.drawdown]\nmax_bps = 2500\nassumed_loss_bps = 5000\n"
+        .into();
+    env.ctl(json!({"account_value": {"value": "100"}}));
+    env.start_node();
+    env.wait_ready();
+    wait_margin(&env, "the peak", |m| m["drawdown"]["peak"]["value"] == "100");
+    let seen = env.client("a").call(Op::Status).expect("a strategy reads status");
+    let expected = json!({"peak": {"value": "100", "set_by": "report"}, "floor": "75", "account_value": "100", "exposure_limit": "50"});
+    assert_eq!(seen["core"]["margin"]["drawdown"], expected);
+
+    let admin = env.admin_sock();
+    assert_eq!(omsctl(&admin, &["set-peak", "--note", "x"]).unwrap_err(), "missing --value");
+    assert_eq!(omsctl(&admin, &["set-peak", "--value", "120", "--note", "deposit"]).unwrap(), "\"peak set\"");
+    let shown = omsctl_margin(&env)["margin"]["drawdown"].clone();
+    // Floor 90: 10 are left, and 10 ÷ 0.5 = 20.
+    let expected = json!({"peak": {"value": "120", "set_by": "operator"}, "floor": "90", "account_value": "100", "exposure_limit": "20"});
+    assert_eq!(shown, expected);
 }
 
 /// Runs the operator tool's own code (`omsctl`) with these arguments on a

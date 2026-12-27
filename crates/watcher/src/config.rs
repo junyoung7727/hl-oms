@@ -233,6 +233,8 @@ impl Default for Rules {
 pub struct W3 {
     pub account_mm_rate_max_bps: u64,
     pub daily_loss_bps: u64,
+    /// The OMS's `drawdown.max_bps`. Absent: not judged.
+    pub drawdown_max_bps: Option<u64>,
 }
 
 impl Default for W3 {
@@ -240,6 +242,7 @@ impl Default for W3 {
         W3 {
             account_mm_rate_max_bps: 5000,
             daily_loss_bps: 500,
+            drawdown_max_bps: None,
         }
     }
 }
@@ -465,6 +468,14 @@ impl Config {
                 9999,
             ),
             ("w3", "daily_loss_bps", self.w3.daily_loss_bps, 1, 10_000),
+            // Absent is in range: any value inside it does.
+            (
+                "w3",
+                "drawdown_max_bps",
+                self.w3.drawdown_max_bps.unwrap_or(1),
+                1,
+                9999,
+            ),
             (
                 "http",
                 "recv_window_ms",

@@ -601,6 +601,16 @@ impl Tx<'_> {
                     Ok("rebased".into())
                 }
             },
+            OperatorCmd::SetPeak { value, note } => match self.set_peak_refusal(*value, note) {
+                Some(refusal) => Err(refusal.text().into()),
+                None => {
+                    self.emit(Event::PeakSet {
+                        value: *value,
+                        set_by: BaseSetBy::Operator,
+                    })?;
+                    Ok("peak set".into())
+                }
+            },
             OperatorCmd::ClearHold { reason, note } => match self.clear_hold_refusal(*reason, note) {
                 Some(refusal) => Err(refusal.text()),
                 None => {
@@ -647,6 +657,12 @@ impl Tx<'_> {
         };
         if account_mm_holds {
             return Some(MarginRefusal::AccountMmActive);
+        }
+        // Unlike the day base, the peak is not moved by the release: a used
+        // up drawdown is accepted by a command of its own, `set-peak`.
+        let floor_is_reached = self.core.margin.report.as_ref().is_some_and(|r| self.core.floor_reached(r).is_some());
+        if floor_is_reached {
+            return Some(MarginRefusal::DrawdownActive);
         }
         let clear_has_a_note = !note.trim().is_empty();
         if !clear_has_a_note {
@@ -852,6 +868,28 @@ impl Tx<'_> {
         None
     }
 
+    /// Why `set-peak` cannot be taken now, if it cannot (C-MARGIN). A value
+    /// below the account value would be raised again by the next report.
+    fn set_peak_refusal(&self, value: Amount, note: &str) -> Option<MarginRefusal> {
+        let rule_is_on = self.core.config.policy.margin.as_ref().is_some_and(|m| m.drawdown.is_some());
+        if !rule_is_on {
+            return Some(MarginRefusal::DrawdownOff);
+        }
+        let set_on_a_fresh_report = self.core.margin_report_is_fresh(self.at);
+        if !set_on_a_fresh_report {
+            return Some(MarginRefusal::MarginUnavailable);
+        }
+        let account_value = self.core.margin.report.as_ref().map_or(Amount(0), |r| r.account_value);
+        if value <= Amount(0) || value < account_value {
+            return Some(MarginRefusal::PeakTooLow);
+        }
+        let set_has_a_note = !note.trim().is_empty();
+        if !set_has_a_note {
+            return Some(MarginRefusal::NoteRequired);
+        }
+        None
+    }
+
     /// Ends REDUCING on the newest report: its account value becomes the day
     /// base first, so that the loss that tripped the rule does not trip it
     /// again on the next report, and a further loss is measured from here.
@@ -1048,7 +1086,33 @@ impl Tx<'_> {
         self.judge_mm_buffer(r)?;
         self.judge_account_mm(r)?;
         self.judge_daily_loss(r)?;
-        self.roll_day_base(r)
+        self.roll_day_base(r)?;
+        self.judge_drawdown(r)
+    }
+
+    /// Drawdown (C-MARGIN): the account value of a recorded report is at or
+    /// below the floor. A value above the peak becomes the peak instead.
+    fn judge_drawdown(&mut self, r: &MarginReport) -> Result<(), CoreFault> {
+        let Some(policy) = self.core.config.policy.margin.as_ref().and_then(|m| m.drawdown) else {
+            return Ok(());
+        };
+        // An account not funded yet has no peak: a floor of zero would latch
+        // REDUCING on it before the first deposit.
+        let peak = self.core.margin.peak.as_ref().map(|p| p.value);
+        if r.account_value > peak.unwrap_or(Amount(0)) {
+            return self.emit(Event::PeakSet {
+                value: r.account_value,
+                set_by: BaseSetBy::Report,
+            });
+        }
+        let (Some(peak), Some(floor)) = (peak, self.core.floor_reached(r)) else {
+            return Ok(());
+        };
+        let detail = format!(
+            "account value {} is at or below the floor {}, {} bps below the peak {}",
+            r.account_value, floor, policy.max_bps, peak
+        );
+        self.enter_reducing(RuleId::Drawdown, detail)
     }
 
     /// Why the account numbers of a report cannot be judged, when the

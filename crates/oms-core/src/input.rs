@@ -108,6 +108,10 @@ pub enum OperatorCmd {
     /// as it is (C-MARGIN, 기준 재설정). For use after a deposit or a
     /// withdrawal. Needs a fresh margin report and a note.
     RebaseDay { note: String },
+    /// Sets the peak of the drawdown limit and leaves REDUCING as it is
+    /// (C-MARGIN). For use after a deposit or a withdrawal, or to accept a
+    /// drawdown and go on. Needs a fresh margin report and a note.
+    SetPeak { value: Amount, note: String },
     /// Releases one hold of C-HOLD. Needs a note; a kill needs the kill
     /// loop's confirmation in this process, a venue change the venue's
     /// position after it.

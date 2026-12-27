@@ -163,6 +163,24 @@ pub struct MarginPolicy {
     /// rule is off; an absent value is not written.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub account_mm_rate_max_bps: Option<u32>,
+    /// The drawdown limit of the account. Absent means the rule is off; an
+    /// absent section is not written.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub drawdown: Option<DrawdownPolicy>,
+}
+
+/// The drawdown limit (ADR-055). Both values are required: neither has a
+/// default that is right for an account the program knows nothing about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DrawdownPolicy {
+    /// How far the account value may fall below its peak, in basis points
+    /// of the peak.
+    pub max_bps: u32,
+    /// The share of all exposure assumed lost in the worst case, in basis
+    /// points. A lower value allows more exposure; if the real loss is
+    /// larger than this, the account ends below the floor.
+    pub assumed_loss_bps: u32,
 }
 
 impl Default for MarginPolicy {
@@ -177,6 +195,7 @@ impl Default for MarginPolicy {
             isolated: true,
             account_modes_allowed: Vec::new(),
             account_mm_rate_max_bps: None,
+            drawdown: None,
         }
     }
 }
@@ -323,6 +342,14 @@ impl CoreConfig {
             }
             if m.account_mm_rate_max_bps.is_some_and(|b| b == 0 || b >= 10_000) {
                 errs.push("policy.margin: account_mm_rate_max_bps must be 1..=9999".to_string());
+            }
+            if let Some(d) = &m.drawdown {
+                if !(1..=9_999).contains(&d.max_bps) {
+                    errs.push("policy.margin.drawdown: max_bps must be 1..=9999".to_string());
+                }
+                if !(1..=10_000).contains(&d.assumed_loss_bps) {
+                    errs.push("policy.margin.drawdown: assumed_loss_bps must be 1..=10000".to_string());
+                }
             }
         }
         if let Some(m) = &p.monitor {
