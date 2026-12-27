@@ -321,11 +321,29 @@ fn a_gain_the_report_has_in_it_does_not_hide_a_later_loss() {
     answer(&mut h, asked, "1040");
     assert_eq!(value(&h), amt("1000"));
 
-    // Sold 2 at 110 with the reference price at 100. The fill can be older
-    // than the report: its gain of 20 is not set against the loss of 10.
+    // The report has the rise to 110 in it, and the reference price comes
+    // 2 s later: the gain of 40 is not counted again. Then the price falls
+    // back: 1000 − 780 = 220, and 220 ÷ 0.6 = 366.67.
     let mut h = at_peak_1000();
-    trade(&mut h, "k1", Side::Sell, "2", "110");
+    trade(&mut h, "k1", Side::Buy, "4", "100");
+    h.report_margin("1040");
+    for price in ["110", "100"] {
+        h.advance(2 * SEC);
+        h.ref_price("X", price);
+    }
+    assert_eq!(value(&h), amt("1000"));
+    assert_eq!(
+        h.reject("a", "k2", Side::Buy, "0.1", "100"),
+        vec![RejectReason::AccountDrawdown]
+    );
+
+    // A loss of 10, then a sale of 1 at 115 with the reference price at 105.
+    // The fill can be older than the report: its gain of 10 is not set
+    // against the loss.
+    let mut h = at_peak_1000();
+    trade(&mut h, "k1", Side::Sell, "2", "100");
     h.ref_price("X", "105");
+    trade(&mut h, "k2", Side::Sell, "1", "115");
     assert_eq!(value(&h), amt("990"));
 }
 

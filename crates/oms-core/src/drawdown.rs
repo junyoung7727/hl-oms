@@ -81,13 +81,13 @@ impl Core {
         if report.queried_at < since {
             return None;
         }
-        let change: i128 = self
-            .margin
-            .changes
-            .values()
-            .map(|c| i128::from(c.net.0))
-            .sum();
-        let account_value = to_amount(i128::from(report.account_value.0) + change.min(0));
+        // The largest loss from any moment since the query to now. Not the
+        // net change: reference prices come seconds late, so a gain among
+        // the changes can be in the report already.
+        let lost = self.margin.changes.values().fold(0, |lost: i128, c| {
+            (lost + i128::from(c.net.0)).min(i128::from(c.worst.0))
+        });
+        let account_value = to_amount(i128::from(report.account_value.0) + lost);
         Some(DrawdownView {
             peak,
             floor: policy.floor(peak.value),
@@ -144,9 +144,6 @@ impl Core {
     pub(crate) fn drop_changes_before(&mut self, queried_at: Ts) {
         let asked_in = queried_at / SECOND;
         self.margin.changes.retain(|second, _| *second >= asked_in);
-        if let Some(c) = self.margin.changes.get_mut(&asked_in) {
-            c.net = c.worst;
-        }
     }
 
     /// The floor, when the account value of `r` is at or below it.

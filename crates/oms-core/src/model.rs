@@ -636,8 +636,7 @@ pub struct MarginState {
 pub struct ValueChange {
     pub net: Amount,
     /// The largest loss from any moment of the second to its end, zero or
-    /// negative. It stands for the second in which a report was asked for:
-    /// which part of that second the report has in it is not known.
+    /// negative.
     pub worst: Amount,
 }
 
