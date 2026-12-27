@@ -62,8 +62,8 @@ impl DrawdownPolicy {
 pub struct DrawdownView<'a> {
     pub peak: &'a Peak,
     pub floor: Amount,
-    /// The account value of the newest report less what was lost since it
-    /// was asked for. A gain since then waits for the next report.
+    /// The account value of the newest report less the largest loss from any
+    /// moment since it was asked for. A gain waits for the next report.
     pub account_value: Amount,
     /// The most exposure the account may carry at `account_value`. An order
     /// priced through the market uses more of it: see `DrawdownPolicy::used`.

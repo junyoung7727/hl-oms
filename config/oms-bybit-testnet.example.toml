@@ -73,6 +73,9 @@ venue_leverage = 2                # 거래소에 있어야 하는 종목 레버�
 isolated = false                  # Bybit는 교차만 된다. true면 시작하지 않는다
 account_modes_allowed = ["REGULAR_MARGIN"]   # 비우면 일반 주문이 모두 막힌다. Bybit는 이 값만 받는다
 
+# 하루에 사고판 금액의 합이 일 기준 금액의 이 배수를 넘으면 감소 전용. 없으면 꺼져 있다. 아래 숫자는 예시다.
+# max_daily_traded = "10"
+
 # 낙폭 한도(ADR-055). 구역이 없으면 꺼져 있다. 두 값 모두 적어야 한다. 아래 숫자는 예시다.
 # [core.policy.margin.drawdown]
 # max_bps = 1000                  # 계좌 가치가 최고점에서 이만큼 내려가면 감소 전용. 워처의 [w3] drawdown_max_bps와 같은 값

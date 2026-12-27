@@ -48,7 +48,15 @@ impl Core {
             Input::NewOrder(r) => tx.new_order(r)?,
             Input::Cancel(c) => tx.cancel(c)?,
             Input::Operator(cmd) => tx.operator(cmd)?,
-            Input::Venue(v) => tx.venue(v)?,
+            Input::Venue(v) => {
+                tx.venue(v)?;
+                // Only a fill can pass the limit. A total that a new config
+                // finds past it waits for the next fill: that total may be
+                // yesterday's until the first margin report of the day.
+                if tx.out.events.iter().any(|e| matches!(e, Event::FillBooked { .. })) {
+                    tx.judge_daily_traded()?;
+                }
+            }
             Input::Watcher(w) => tx.watcher(w)?,
             Input::Session(s) => tx.session(s)?,
             Input::Tick => tx.tick()?,
@@ -1113,6 +1121,18 @@ impl Tx<'_> {
             r.account_value, floor, policy.max_bps, peak
         );
         self.enter_reducing(RuleId::Drawdown, detail)
+    }
+
+    /// Daily traded amount (C-MARGIN): our orders bought and sold more than
+    /// `max_daily_traded` times the day base since that was set. Judged after
+    /// the whole input, so that an order this fill completes is closed first
+    /// and gets no cancel.
+    fn judge_daily_traded(&mut self) -> Result<(), CoreFault> {
+        let Some(d) = self.core.daily_traded().filter(|d| d.is_past()) else {
+            return Ok(());
+        };
+        let detail = format!("traded {} since the day base was set, more than the limit {}", d.traded, d.limit);
+        self.enter_reducing(RuleId::DailyTraded, detail)
     }
 
     /// Why the account numbers of a report cannot be judged, when the

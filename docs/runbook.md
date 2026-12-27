@@ -256,8 +256,8 @@ $A resume --note "연습 끝"
 | `ack --id N` | 불일치의 원인을 확인했을 때 | 그 불일치 하나를 닫는다 | 원인이 남아 있으면 다시 뜬다 |
 | `resolve --order N` | 주문이 거래소에 없음을 직접 확인했을 때 | 주문을 종결하고 예약을 푼다 | "이 주문에 더 체결이 없다"는 운영자의 단언이다. 틀리면 `FillAfterClose` 불일치가 뜬다 |
 | `adjust --instrument I --delta D [--target-strategy S]` | 장부의 포지션을 거래소에 맞출 때 | 포지션 증감 | **멱등이 아니다.** 두 번 실행하면 두 번 적용된다. 실행 전후에 `status`로 확인한다 |
-| `clear-reduce` | 감소 전용 상태를 풀 때(7.8) | 현재 계좌 가치를 기준 금액으로 삼고 감소 전용 상태를 끝낸다 | 30초 안의 증거금 보고가 있어야 한다. 그 뒤 새 기준에서 5 %를 더 잃으면 다시 걸린다 |
-| `rebase-day` | 입금이나 출금을 한 뒤(7.9) | 현재 계좌 가치를 기준 금액으로 삼는다 | 감소 전용 상태는 건드리지 않는다 |
+| `clear-reduce` | 감소 전용 상태를 풀 때(7.8) | 현재 계좌 가치를 기준 금액으로 삼고 감소 전용 상태를 끝낸다 | 30초 안의 증거금 보고가 있어야 한다. 그 뒤 새 기준에서 5 %를 더 잃으면 다시 걸린다. 하루 거래금액 한도도 처음부터 다시 준다 |
+| `rebase-day` | 입금이나 출금을 한 뒤(7.9) | 현재 계좌 가치를 기준 금액으로 삼는다 | 감소 전용 상태는 건드리지 않는다. 하루 거래금액 한도도 처음부터 다시 준다 |
 | `set-peak --value V` | 입금이나 출금을 한 뒤(7.9), 낙폭을 받아들이고 다시 시작할 때(7.8) | 낙폭 한도의 최고점을 V로 정한다 | V는 현재 계좌 가치 이상이어야 한다. 낮출수록 더 잃을 수 있게 된다. 감소 전용 상태는 건드리지 않는다 |
 | `clear-hold --reason kill\|watcher_mismatch\|venue_change` | 킬 래치(7.12), 워처 불일치(7.13), 거래소 변경(7.14)을 풀 때 | 그 보류 하나를 푼다. 킬이면 킬 마커도 지운다 | 강제 옵션은 없다. 킬은 이 프로세스의 게이트웨이가 킬에 답한 뒤에만, 그리고 OMS 장부에 미체결이 없을 때만(`kill_orders_open`이면 먼저 `cancel-all`), 거래소 변경은 변경 뒤의 포지션을 읽은 뒤에만 풀린다 |
 | `snapshot` | 재시작 전에 복구 시간을 줄이고 싶을 때 | 다음 커밋에서 스냅샷 | |
@@ -378,7 +378,7 @@ Bybit 게이트웨이는 막힘이 있으면 다시 붙지 않는다. `status`�
 
 ### 7.8 감소 전용 상태가 걸렸다 (`holds`에 `reducing`)
 
-증거금 정책(`policy.margin`)이 있을 때만 생긴다. `status`의 `core.margin.reducing`이 규칙(`daily_loss`, `mm_buffer`, `drawdown`, 또는 Bybit의 `account_mm`), 본 숫자(`detail`), 걸린 시각을 보여 준다. `account_mm`은 교차 계좌의 유지증거금이 증거금 잔고의 `account_mm_rate_max_bps`(Bybit 5000 = 50 %)에 닿았다는 뜻이고, 마지막 보고의 두 숫자는 `core.margin.account_mm`(`maintenance`, `margin_balance`)에 있다. `core.margin.day_base`가 기준 금액이다. `drawdown`은 계좌 가치가 낙폭 한도의 바닥에 닿았다는 뜻이고, 최고점과 바닥은 `core.margin.drawdown`에 있다.
+증거금 정책(`policy.margin`)이 있을 때만 생긴다. `status`의 `core.margin.reducing`이 규칙(`daily_loss`, `mm_buffer`, `drawdown`, `daily_traded`, 또는 Bybit의 `account_mm`), 본 숫자(`detail`), 걸린 시각을 보여 준다. `account_mm`은 교차 계좌의 유지증거금이 증거금 잔고의 `account_mm_rate_max_bps`(Bybit 5000 = 50 %)에 닿았다는 뜻이고, 마지막 보고의 두 숫자는 `core.margin.account_mm`(`maintenance`, `margin_balance`)에 있다. `core.margin.day_base`가 기준 금액이다. `drawdown`은 계좌 가치가 낙폭 한도의 바닥에 닿았다는 뜻이고, 최고점과 바닥은 `core.margin.drawdown`에 있다. `daily_traded`는 하루에 사고판 금액이 한도를 넘었다는 뜻이고, 합계와 한도는 `core.margin.daily_traded`에 있다. 전략이 사고팔기를 되풀이하고 있는지 주문 기록부터 본다. `clear-reduce`와 `rebase-day`는 이 합계도 0으로 되돌린다. 설정에서 한도를 낮춰 합계가 이미 한도를 넘었으면 다음 체결에서 걸린다. 아직 걸리지 않았을 때 합계를 되돌리는 명령은 `rebase-day`다.
 이 상태에서 OMS는 일반 주문을 거절하고, 걸려 있던 일반 주문을 취소했고, 감소 전용(reduce-only) 주문은 받는다. 포지션은 닫지 않는다. 재시작과 새 날은 이 상태를 풀지 않는다.
 
 1. `status`로 규칙과 숫자를 본다. 거래소 화면에서 계좌 가치와 포지션을 직접 확인한다.
@@ -405,7 +405,7 @@ Bybit 게이트웨이는 막힘이 있으면 다시 붙지 않는다. `status`�
 
 `set-peak`의 거절: `drawdown_off`(정책에 `drawdown`이 없다), `peak_too_low`(값이 0 이하이거나 현재 계좌 가치보다 작다), `margin_unavailable`, `note_required`.
 
-주의: 해제는 "오늘의 손실 한도를 다시 준다". 해제한 시점의 계좌 가치에서 5 %를 더 잃어야 다시 걸린다. 강제로 푸는 옵션은 없다. 전략 소켓에서는 이 명령을 쓸 수 없다.
+주의: 해제는 "오늘의 손실 한도와 거래금액 한도를 다시 준다". 해제한 시점의 계좌 가치에서 5 %를 더 잃어야 다시 걸린다. 강제로 푸는 옵션은 없다. 전략 소켓에서는 이 명령을 쓸 수 없다.
 
 ### 7.9 입금이나 출금을 했다
 
@@ -422,6 +422,7 @@ OMS는 입출금을 모른다. 계좌 가치만 본다. 노드가 도는 동안�
   omsctl --socket <data_dir>/admin.sock set-peak --value 666.67 --note "출금 300"
   ```
   출금이 바닥을 건드려 감소 전용 상태가 걸렸으면 `set-peak`를 먼저, `clear-reduce`를 다음에 실행한다.
+- 하루 거래금액 한도는 기준 금액 × 배수다. 입금한 뒤에도 `rebase-day`를 하기 전까지는 옛 기준의 한도가 남는다. `rebase-day`는 지금까지의 합계도 0으로 되돌린다.
 - 명령 뒤에 `status`의 `core.margin.day_base`가 현재 계좌 가치인지 확인한다. 기준 재설정은 감소 전용 상태를 풀지 않는다.
 
 ### 7.10 증거금 정책이 있는데 일반 주문이 거절된다
