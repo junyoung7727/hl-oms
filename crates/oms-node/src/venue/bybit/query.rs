@@ -113,6 +113,20 @@ fn whole(row: &Value, name: &str) -> Result<u32, String> {
     u32::try_from(v / num::SCALE).map_err(|_| format!("{name} {s:?} is out of range"))
 }
 
+/// `leverageFilter.maxLeverage` ("100.00", "12.50") without its fraction.
+/// Bybit gives some instruments a fractional maximum. Rounding down is the
+/// safe side for its one reader, the isolated-margin rule: a lower maximum
+/// means a higher maintenance margin, so the rule trips earlier.
+fn whole_max_leverage(filter: &Value) -> Result<u32, String> {
+    const NAME: &str = "maxLeverage";
+    let s = text(filter, NAME)?;
+    let v = num::parse_scaled(s).map_err(|e| format!("{NAME} {s:?}: {e}"))?;
+    if v < num::SCALE {
+        return Err(format!("{NAME} {s:?} is below 1"));
+    }
+    u32::try_from(v / num::SCALE).map_err(|_| format!("{NAME} {s:?} is out of range"))
+}
+
 /// A position row's signed quantity (`size` is never negative, `side` gives
 /// the sign, F20 Q12.3). Only one-way rows are read (`positionIdx` 0).
 fn signed_size(row: &Value) -> Result<SQty, String> {
@@ -477,7 +491,7 @@ impl Queries {
         let max = row
             .get("leverageFilter")
             .ok_or("no leverageFilter".to_string())
-            .and_then(|f| whole(f, "maxLeverage"))
+            .and_then(whole_max_leverage)
             .map_err(|e| unreadable(format!("instruments-info {symbol}: {e}")))?;
         self.max_leverage
             .lock()
@@ -1359,6 +1373,22 @@ mod tests {
         );
     }
 
+    /// Seen on the testnet on 2026-12-27 and on mainnet: ARCUSDT and other
+    /// instruments have "12.50". Refusing it refused every margin report for
+    /// as long as one of them was held.
+    #[tokio::test]
+    async fn a_fractional_maximum_leverage_is_rounded_down_and_does_not_refuse_the_report() {
+        for (max, want) in [("12.50", 12), ("1.99", 1), ("100.00", 100)] {
+            let fake = margin_venue(vec![position("BTCUSDT", "Buy", "0.01", 0)]);
+            fake.route("/v5/market/instruments-info", [ok(instrument("BTCUSDT", max))]);
+            let a = queries(&fake).answer(QueryReq::Margin { seq: 9 }, SESSION).await;
+            let [VenueInput::MarginReport(r)] = a.inputs.as_slice() else {
+                panic!("{max}: {a:?}")
+            };
+            assert_eq!(r.positions[0].max_leverage, want, "{max}");
+        }
+    }
+
     #[tokio::test]
     async fn a_margin_answer_that_cannot_be_read_as_a_whole_is_refused_as_a_whole() {
         let cases: Vec<(&str, Value, Value)> = vec![
@@ -1367,6 +1397,8 @@ mod tests {
             ("no IM", json!({}), json!({"positionIM": ""})),
             ("equity", json!({"equity": "lots"}), json!({})),
             ("max", json!({"max": "0"}), json!({})),
+            ("max below 1", json!({"max": "0.99"}), json!({})),
+            ("max text", json!({"max": "lots"}), json!({})),
             (
                 "decimals",
                 json!({}),
