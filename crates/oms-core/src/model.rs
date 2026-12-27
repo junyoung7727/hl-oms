@@ -604,12 +604,17 @@ pub struct MarginState {
     /// Changed only by `peak_set`; a restart and a link change keep it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub peak: Option<Peak>,
-    /// What the account made or lost since the newest report, by our fills
-    /// and the reference prices; kept only while the policy has a drawdown
+    /// What the account made or lost that the newest report may not have in
+    /// it, by record second; kept only while the policy has a drawdown
     /// limit. Without it a fall between two reports lowers the exposure and
     /// not the account value, and so makes room for more buying.
-    #[serde(default, skip_serializing_if = "no_change")]
-    pub change_since_report: Amount,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub changes: BTreeMap<u64, ValueChange>,
+    /// Record time at which the policy in force, with a drawdown limit, was
+    /// activated. Changes were not kept before it, so a report asked for
+    /// earlier cannot be brought up to date.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drawdown_since: Option<Ts>,
     /// Record time at which the current link session came up. The stale
     /// cancel measures from it while the session has no report. Set by the
     /// link-up event, and only with a margin policy; a policy that is
@@ -626,8 +631,14 @@ pub struct MarginState {
     pub account_mode: Option<String>,
 }
 
-fn no_change(change: &Amount) -> bool {
-    change.is_zero()
+/// How the account value changed within one second.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ValueChange {
+    pub net: Amount,
+    /// The largest loss from any moment of the second to its end, zero or
+    /// negative. It stands for the second in which a report was asked for:
+    /// which part of that second the report has in it is not known.
+    pub worst: Amount,
 }
 
 /// Account modes in which the margin rules must not run, whatever the

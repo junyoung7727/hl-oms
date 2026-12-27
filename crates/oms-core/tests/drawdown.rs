@@ -139,6 +139,41 @@ fn over_the_limit_after_a_loss_only_orders_that_raise_exposure_are_refused() {
     ));
 }
 
+/// An order priced through the market can fill at its limit and lose the
+/// difference at once. A buy at 105 with the reference price at 100 uses
+/// 105 + 5 ÷ 0.6 = 113.33… per unit, a sell at 95 uses 100 + 5 ÷ 0.6 =
+/// 108.33…, of 416.66….
+#[test]
+fn an_order_priced_through_the_market_uses_more_of_the_limit() {
+    for (side, limit, over, under) in [
+        (Side::Buy, "105", "3.677", "3.676"),
+        (Side::Sell, "95", "3.847", "3.846"),
+    ] {
+        let mut h = at_peak_1000();
+        assert_eq!(
+            h.reject("a", "k1", side, over, limit),
+            vec![RejectReason::AccountDrawdown]
+        );
+        h.accept("a", "k2", side, under, limit);
+        // It counts while it rests, too: 0.1 at 100 would fit without it.
+        assert_eq!(
+            h.reject("a", "k3", side, "0.1", "100"),
+            vec![RejectReason::AccountDrawdown]
+        );
+    }
+    // One that rests behind the market gains nothing by it.
+    let mut h = at_peak_1000();
+    assert_eq!(
+        h.reject("a", "k1", Side::Buy, "4.167", "90"),
+        vec![RejectReason::AccountDrawdown]
+    );
+    // Getting out through the market is not held up, over the limit or not.
+    let mut h = at_peak_1000();
+    trade(&mut h, "k1", Side::Buy, "4", "100");
+    h.report_margin("850");
+    h.accept("a", "k2", Side::Sell, "4", "95");
+}
+
 /// Leverage stays a limit of its own, and is the reason when both are past.
 #[test]
 fn the_leverage_limit_still_applies_beside_the_drawdown_limit() {
@@ -237,8 +272,74 @@ fn a_fall_between_two_reports_makes_no_room_for_more_buying() {
         vec![RejectReason::AccountDrawdown]
     );
     // The next report has the loss in it: it is not counted twice.
+    h.advance(SEC);
     h.report_margin("960");
     assert_eq!(h.core.drawdown_view().unwrap().account_value, amt("960"));
+}
+
+/// Answers the margin query asked at `asked`.
+fn answer(h: &mut H, asked: Ts, value: &str) {
+    h.margin_seq += 1;
+    h.margin_report(h.session, h.margin_seq, asked, value);
+}
+
+/// The query is asked, the price falls, and the answer still says 1000: the
+/// loss of 40 is not in it. A report asked for after the fall has it.
+#[test]
+fn a_loss_while_the_report_is_on_its_way_is_kept() {
+    let value = |h: &H| h.core.drawdown_view().unwrap().account_value;
+    let mut h = at_peak_1000();
+    trade(&mut h, "k1", Side::Buy, "4", "100");
+    let asked = h.now;
+    h.advance(SEC);
+    h.ref_price("X", "90");
+    h.advance(SEC);
+    answer(&mut h, asked, "1000");
+    assert_eq!(value(&h), amt("960"));
+    assert_eq!(
+        h.reject("a", "k2", Side::Buy, "0.2", "90"),
+        vec![RejectReason::AccountDrawdown]
+    );
+    h.advance(SEC);
+    let asked = h.now;
+    answer(&mut h, asked, "960");
+    assert_eq!(value(&h), amt("960"));
+}
+
+/// Up 40, the query, and down 40, all in one second. The report has the gain
+/// in it, so the gain must not cancel the loss.
+#[test]
+fn a_gain_the_report_has_in_it_does_not_hide_a_later_loss() {
+    let value = |h: &H| h.core.drawdown_view().unwrap().account_value;
+    let mut h = at_peak_1000();
+    trade(&mut h, "k1", Side::Buy, "4", "100");
+    h.advance(SEC - h.now % SEC);
+    h.ref_price("X", "110");
+    let asked = h.now;
+    h.ref_price("X", "100");
+    assert_eq!(asked / SEC, h.now / SEC);
+    answer(&mut h, asked, "1040");
+    assert_eq!(value(&h), amt("1000"));
+
+    // Sold 2 at 110 with the reference price at 100. The fill can be older
+    // than the report: its gain of 20 is not set against the loss of 10.
+    let mut h = at_peak_1000();
+    trade(&mut h, "k1", Side::Sell, "2", "110");
+    h.ref_price("X", "105");
+    assert_eq!(value(&h), amt("990"));
+}
+
+/// Without reports the changes of the last 30 s are kept and no more: an
+/// older report is not fresh. The 30 s touch 31 calendar seconds.
+#[test]
+fn changes_do_not_pile_up_while_no_report_arrives() {
+    let mut h = at_peak_1000();
+    trade(&mut h, "k1", Side::Buy, "1", "100");
+    for i in 0..60 {
+        h.advance(SEC);
+        h.ref_price("X", if i % 2 == 0 { "99" } else { "100" });
+    }
+    assert_eq!(h.core.margin.changes.len(), 31);
 }
 
 /// A short loses when the price rises, and a gain waits for the report.
@@ -299,28 +400,40 @@ fn a_trade_worse_than_the_reference_price_and_its_fee_are_a_loss() {
 }
 
 proptest! {
-    /// The promise again, now with the price moving between orders and one
-    /// report at the start. The account value is worked out here from cash
-    /// and position. Whenever a buy is accepted, losing the assumed share of
-    /// what is then held ends at or above the floor of 750.
+    /// The promise again, now with the price moving between orders, limits
+    /// above the reference price, and reports that arrive after the price
+    /// has moved on. The account value is worked out here from cash and
+    /// position. Whenever a buy is accepted and filled at its limit, losing
+    /// the assumed share of what is then held ends at or above the floor.
     #[test]
     fn the_promise_holds_while_the_price_moves_between_reports(
-        steps in proptest::collection::vec((50i64..=150, 1i64..3_000), 1..10),
+        steps in proptest::collection::vec(
+            (50i64..=150, 1i64..3_000, 0i64..=20, any::<bool>(), 0u64..2_000_000),
+            1..10,
+        ),
     ) {
         let mut h = at_peak_1000();
         // Units: cash and value in 1/1000 of a quote unit, qty in 1/1000.
-        let (mut cash, mut pos) = (1_000_000i64, 0i64);
-        for (i, (price, qty)) in steps.iter().enumerate() {
+        let (mut cash, mut pos, mut last, mut top) = (1_000_000i64, 0i64, 100i64, 1_000_000i64);
+        for (i, (price, qty, through, report, wait)) in steps.iter().enumerate() {
+            let (asked, value) = (h.now, cash + pos * last);
+            h.advance(*wait);
             h.ref_price("X", &price.to_string());
+            last = *price;
+            if *report {
+                answer(&mut h, asked, &Amount(value * SCALE / 1000).to_string());
+                top = top.max(value);
+            }
+            let limit = price + through;
             let (key, text) = (format!("k{i}"), Qty(qty * SCALE / 1000).to_string());
-            let r = h.req("a", &key, Side::Buy, &text, &price.to_string());
+            let r = h.req("a", &key, Side::Buy, &text, &limit.to_string());
             if let NewOrderReply::Accepted { order_id } = h.new_order(r) {
                 h.placed_open(order_id, &key);
-                h.fill(order_id, &key, &text, &price.to_string());
-                cash -= price * qty;
+                h.fill(order_id, &key, &text, &limit.to_string());
+                cash -= limit * qty;
                 pos += qty;
                 let after_loss = (cash + pos * price) * 10 - pos * price * 6;
-                prop_assert!(after_loss >= 7_500_000, "step {i}: {after_loss}");
+                prop_assert!(after_loss * 4 >= top * 30, "step {i}: {after_loss}");
             }
         }
     }
@@ -348,27 +461,48 @@ fn the_peak_rises_with_the_reports_and_does_not_fall() {
     }
 }
 
-/// The rule was off while the account grew from 1000 to 2000. When it comes
-/// on again, the old peak would put the floor at 750 and the limit at 2083;
-/// the report at hand puts them at 1500 and 833.33….
+/// The rule was off while the account grew from 1000 to 2000 and then lost.
+/// When it comes on again the losses since the last report are not known, so
+/// plain orders wait for a report asked for after that. It sets the peak to
+/// 2000: 500 ÷ 0.6 = 833.33….
 #[test]
-fn a_rule_turned_on_again_does_not_use_a_peak_below_the_report() {
+fn a_rule_turned_on_again_waits_for_a_report_asked_for_after_that() {
     let mut h = at_peak_1000();
-    for (version, rule) in [(2, None), (3, Some(LIMIT))] {
-        h.inp(Input::Config(Box::new(CoreConfig {
-            version,
-            ..cfg(rule)
-        })));
-        if rule.is_none() {
-            h.report_margin("2000");
-        }
-    }
+    trade(&mut h, "k0", Side::Buy, "1", "100");
+    h.ref_price("X", "99");
+    // A new configuration with the same margin policy changes nothing.
+    h.inp(Input::Config(Box::new(CoreConfig {
+        version: 2,
+        ..cfg(Some(LIMIT))
+    })));
+    assert_eq!(h.core.drawdown_view().unwrap().account_value, amt("999"));
+    h.inp(Input::Config(Box::new(CoreConfig {
+        version: 3,
+        ..cfg(None)
+    })));
+    assert!(h.core.margin.changes.is_empty());
+    trade(&mut h, "k01", Side::Sell, "1", "99");
+    h.ref_price("X", "100");
+    h.report_margin("2000");
+    let asked = h.now;
+    h.inp(Input::Config(Box::new(CoreConfig {
+        version: 4,
+        ..cfg(Some(LIMIT))
+    })));
     assert_eq!(peak(&h), Some((amt("1000"), BaseSetBy::Report)));
+    for key in ["k1", "k2"] {
+        assert_eq!(
+            h.reject("a", key, Side::Buy, "1", "100"),
+            vec![RejectReason::MarginUnavailable]
+        );
+        answer(&mut h, asked, "2000");
+    }
+    h.report_margin("2000");
     assert_eq!(
-        h.reject("a", "k1", Side::Buy, "8.334", "100"),
+        h.reject("a", "k3", Side::Buy, "8.334", "100"),
         vec![RejectReason::AccountDrawdown]
     );
-    h.accept("a", "k2", Side::Buy, "8.333", "100");
+    h.accept("a", "k4", Side::Buy, "8.333", "100");
 }
 
 /// An account that is not funded yet has no peak, and does not latch.
@@ -394,7 +528,7 @@ fn without_the_rule_there_is_no_peak_and_no_new_bytes() {
     h.ref_price("X", "90");
     assert_eq!((peak(&h), rule(&h)), (None, None));
     let text = serde_json::to_string(&(&h.log, &h.core)).unwrap();
-    for key in ["peak", "drawdown", "change_since_report"] {
+    for key in ["peak", "drawdown", "changes"] {
         assert!(!text.contains(key), "{key}");
     }
     let out = set_peak(&mut h, "1000", "n");
@@ -558,6 +692,10 @@ fn the_peak_survives_a_restart_and_replays_to_the_same_state() {
     let mut h = at_peak_1000();
     h.report_margin("900");
     set_peak(&mut h, "950", "withdrawal");
+    trade(&mut h, "k1", Side::Buy, "1", "100");
+    h.ref_price("X", "90");
+    let back: Core = serde_json::from_str(&serde_json::to_string(&h.core).unwrap()).unwrap();
+    assert_eq!(back.drawdown_view().unwrap().account_value, amt("890"));
     h.inp(Input::Boot {
         binary: "test".into(),
         kill_marker: None,

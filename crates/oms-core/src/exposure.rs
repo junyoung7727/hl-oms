@@ -47,7 +47,7 @@ impl Core {
     /// when an instrument with a position or an order has no reference
     /// price at all, or when the sum does not fit in an `i128`.
     pub fn account_exposure(&self) -> Option<Exposure> {
-        self.exposure_with(None, None).ok().map(Exposure)
+        self.exposure_with(None, None).ok().map(|r| Exposure(r.exposure))
     }
 
     /// Account exposure with `extra` counted as one more resting order.
@@ -66,7 +66,7 @@ impl Core {
         &self,
         extra: Option<&NewOrderReq>,
         fresh_at: Option<Ts>,
-    ) -> Result<i128, Unvalued> {
+    ) -> Result<Reach, Unvalued> {
         let max_age = self.config.policy.ref_price_max_age_us;
         let reference = |i: &InstrumentId| {
             self.ref_px
@@ -77,6 +77,7 @@ impl Core {
         };
         // (buys, sells) per instrument.
         let mut legs: BTreeMap<&InstrumentId, (i128, i128)> = BTreeMap::new();
+        let mut crossing = 0i128;
         for (i, book) in &self.account {
             if book.pos.0 != 0 {
                 legs.insert(i, (0, 0));
@@ -95,13 +96,20 @@ impl Core {
             // An order is valued at the higher of its limit price and the
             // reference price: the worse of where it rests and where the
             // market is.
-            let value = i128::from(qty.0) * i128::from(px.0.max(reference(i)?));
+            let reference = reference(i)?;
+            let value = i128::from(qty.0) * i128::from(px.0.max(reference));
             let leg = legs.entry(i).or_default();
             let sum = match side {
                 Side::Buy => &mut leg.0,
                 Side::Sell => &mut leg.1,
             };
             *sum = sum.checked_add(value).ok_or(Unvalued::Overflow)?;
+            let through = match side {
+                Side::Buy => i128::from(px.0) - i128::from(reference),
+                Side::Sell => i128::from(reference) - i128::from(px.0),
+            };
+            let at_once = i128::from(qty.0) * through.max(0);
+            crossing = crossing.checked_add(at_once).ok_or(Unvalued::Overflow)?;
         }
         // One product of two 1e-8 integers always fits in an i128. A sum of
         // them may not: it is then reported, never wrapped.
@@ -117,7 +125,7 @@ impl Core {
                 .checked_add(up.max(down))
                 .ok_or(Unvalued::Overflow)?;
         }
-        Ok(account)
+        Ok(Reach { exposure: account, crossing })
     }
 
     /// Judges a plain order at record time `at` against the two limits on
@@ -153,22 +161,39 @@ impl Core {
                 return Some(RejectReason::Overflow);
             }
         };
-        // The peak is set by the first report under the rule. Until then
-        // there is no floor to judge with.
+        // Until a report asked for under the policy in force has arrived
+        // there is no account value and no floor to judge with.
         let drawdown_limit = self.drawdown_view().map(|d| d.exposure_limit.0);
         if policy.drawdown.is_some() && drawdown_limit.is_none() {
             return Some(RejectReason::MarginUnavailable);
         }
-        let limit = i128::from(policy.max_account_leverage.0) * i128::from(report.account_value.0);
-        // Above the limit alone does not refuse: a price move can put the
+        // Above a limit alone does not refuse: a price move can put the
         // account there, and an order that does not raise exposure must
         // still pass so that the account can come down.
-        let past_leverage = (after > limit && after > before).then_some(RejectReason::AccountLeverage);
-        past_leverage.or_else(|| {
-            let past_drawdown = drawdown_limit.is_some_and(|limit| after > limit && after > before);
-            past_drawdown.then_some(RejectReason::AccountDrawdown)
-        })
+        if after.exposure <= before.exposure {
+            return None;
+        }
+        let limit = i128::from(policy.max_account_leverage.0) * i128::from(report.account_value.0);
+        if after.exposure > limit {
+            return Some(RejectReason::AccountLeverage);
+        }
+        let (Some(drawdown), Some(limit)) = (&policy.drawdown, drawdown_limit) else {
+            return None;
+        };
+        match drawdown.used(&after) {
+            None => Some(RejectReason::Overflow),
+            Some(used) => (used > limit).then_some(RejectReason::AccountDrawdown),
+        }
     }
+}
+
+/// What the account can come to hold, in units of 1e-16 quote.
+pub(crate) struct Reach {
+    /// The account exposure.
+    pub exposure: i128,
+    /// What orders priced through the reference price lose at once when they
+    /// fill at their limit.
+    pub crossing: i128,
 }
 
 /// Why an exposure has no value.

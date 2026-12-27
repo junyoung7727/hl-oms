@@ -514,6 +514,11 @@ impl Core {
         match ev {
             Event::ConfigActivated { config } => {
                 let policy_comes_on = self.config.policy.margin.is_none() && config.policy.margin.is_some();
+                if self.config.policy.margin != config.policy.margin {
+                    let has_drawdown = config.policy.margin.as_ref().is_some_and(|m| m.drawdown.is_some());
+                    self.margin.drawdown_since = has_drawdown.then_some(at);
+                    self.margin.changes.clear();
+                }
                 self.config = (**config).clone();
                 // A strategy that is no longer configured has no orders and
                 // can say no `hello`: its link hold goes with it (C-LIVE).
@@ -723,7 +728,7 @@ impl Core {
                 let consumed = (*qty).min(o.reserved);
                 let (strategy, instrument, side) = (o.strategy.clone(), o.instrument.clone(), o.side);
                 self.release(*order_id, consumed)?;
-                self.note_trade(&instrument, qty.signed(side), *px, *fee);
+                self.note_trade(at, &instrument, qty.signed(side), *px, *fee);
                 for b in self.books_mut(&strategy, &instrument) {
                     Self::book_position(b, side, *qty, *px, *fee)?;
                 }
@@ -741,7 +746,7 @@ impl Core {
                 self.parked_fills.retain(|p| &p.fill.key != key);
             }
             Event::ExternalFillBooked { fill } => {
-                self.note_trade(&fill.instrument, fill.qty.signed(fill.side), fill.px, fill.fee);
+                self.note_trade(at, &fill.instrument, fill.qty.signed(fill.side), fill.px, fill.fee);
                 let acct = self.account.entry(fill.instrument.clone()).or_default();
                 Self::book_position(acct, fill.side, fill.qty, fill.px, fill.fee)?;
                 let un = self.unattributed.entry(fill.instrument.clone()).or_default();
@@ -945,7 +950,7 @@ impl Core {
                 px,
                 venue_ts,
             } => {
-                self.note_reference_price(instrument, *px);
+                self.note_reference_price(at, instrument, *px);
                 self.ref_px.insert(
                     instrument.clone(),
                     RefPrice {
@@ -1017,7 +1022,7 @@ impl Core {
             }
             Event::MarginReported { report } => {
                 self.margin.report = Some(report.clone());
-                self.margin.change_since_report = Amount(0);
+                self.drop_changes_before(report.queried_at);
                 // The venue answers readably again: the reason an earlier
                 // answer was refused is no longer the state of things.
                 self.margin.last_rejection = None;
@@ -1090,7 +1095,7 @@ impl Core {
                 self.stats.funding_payments += 1;
             }
             Event::VenuePositionChanged { change } => {
-                self.note_trade(&change.instrument, change.qty, change.px, Amount(0));
+                self.note_trade(at, &change.instrument, change.qty, change.px, Amount(0));
                 for b in [
                     self.account.entry(change.instrument.clone()).or_default(),
                     self.unattributed.entry(change.instrument.clone()).or_default(),
