@@ -223,11 +223,21 @@ fn an_account_at_the_drawdown_floor_on_two_rounds_alarms() {
     r.write(T0 + 7000, &[peak("960")]);
     r.at(T0 + 8000);
     assert_eq!(r.gauge("watcher_differences", "W3"), Some(0.0));
-    // Without the setting the peak is not judged; without a peak nothing is.
+    // Without the setting the peak is not judged.
     let mut off = rig_with("w3-drawdown-off", None);
     off.venue.wallet = vec![account("1", "0", "1")];
     off.at(T0);
     assert_eq!(off.gauge("watcher_differences", "W3"), Some(0.0));
+    // With it, and no peak in the journal yet, neither.
+    let mut r = Rig::new("w3-drawdown-no-peak");
+    let cfg = watcher::config::W3 {
+        drawdown_max_bps: Some(2500),
+        ..config().w3
+    };
+    r.engine.add_check(Box::new(W3::new(&cfg)), 2000);
+    r.venue.wallet = vec![account("1", "0", "1")];
+    r.at(T0);
+    assert_eq!(r.gauge("watcher_differences", "W3"), Some(0.0));
 }
 
 #[test]

@@ -9,9 +9,10 @@
 use crate::config::DrawdownPolicy;
 use crate::core::Core;
 use crate::exposure::Exposure;
+use crate::ids::InstrumentId;
 use crate::input::MarginReport;
 use crate::model::Peak;
-use crate::num::{Amount, SCALE};
+use crate::num::{Amount, Px, SCALE, SQty};
 use serde::Serialize;
 
 /// 100 % in basis points.
@@ -38,12 +39,16 @@ impl DrawdownPolicy {
 }
 
 /// `core.margin.drawdown` of `status`: what a strategy sizes with and what
-/// the operator compares with the venue.
+/// the operator compares with the venue. The leverage limit is another one:
+/// a strategy takes the smaller of the two.
 #[derive(Clone, Debug, Serialize)]
 pub struct DrawdownView<'a> {
     pub peak: &'a Peak,
     pub floor: Amount,
-    /// The most exposure the account may carry, by the newest report.
+    /// The account value of the newest report less what was lost since. A
+    /// gain since then waits for the next report.
+    pub account_value: Amount,
+    /// The most exposure the account may carry at `account_value`.
     pub exposure_limit: Exposure,
 }
 
@@ -53,11 +58,48 @@ impl Core {
         let policy = self.config.policy.margin.as_ref()?.drawdown.as_ref()?;
         let peak = self.margin.peak.as_ref()?;
         let report = self.margin.report.as_ref()?;
+        // The peak does not rise while the rule is off. When it comes on
+        // again, the report at hand can be above it.
+        let highest = peak.value.max(report.account_value);
+        let lost = self.margin.change_since_report.0.min(0);
+        let account_value = Amount(report.account_value.0.saturating_add(lost));
         Some(DrawdownView {
             peak,
-            floor: policy.floor(peak.value),
-            exposure_limit: policy.exposure_limit(peak.value, report.account_value),
+            floor: policy.floor(highest),
+            account_value,
+            exposure_limit: policy.exposure_limit(highest, account_value),
         })
+    }
+
+    /// `qty` (buys positive) was traded at `px` for `fee`: against the
+    /// reference price that is a gain or a loss at once.
+    pub(crate) fn note_trade(&mut self, instrument: &InstrumentId, qty: SQty, px: Px, fee: Amount) {
+        let reference = self.ref_px.get(instrument).map_or(px, |r| r.px);
+        self.note_change(qty, px, reference, fee);
+    }
+
+    /// The reference price is about to become `px`.
+    pub(crate) fn note_reference_price(&mut self, instrument: &InstrumentId, px: Px) {
+        let Some(old) = self.ref_px.get(instrument).map(|r| r.px) else {
+            return;
+        };
+        let pos = self.account_book(instrument).pos;
+        self.note_change(pos, old, px, Amount(0));
+    }
+
+    /// `qty` went from `from` to `to`, and `cost` was paid. Rounded down.
+    fn note_change(&mut self, qty: SQty, from: Px, to: Px, cost: Amount) {
+        let margin = self.config.policy.margin.as_ref();
+        if margin.is_none_or(|m| m.drawdown.is_none()) {
+            return;
+        }
+        let gain = i128::from(qty.0) * (i128::from(to.0) - i128::from(from.0));
+        let change = i128::from(self.margin.change_since_report.0)
+            + gain.div_euclid(i128::from(SCALE))
+            - i128::from(cost.0);
+        let (low, high) = (i128::from(i64::MIN), i128::from(i64::MAX));
+        let change = i64::try_from(change.clamp(low, high)).unwrap_or(i64::MIN);
+        self.margin.change_since_report = Amount(change);
     }
 
     /// The floor, when the account value of `r` is at or below it.

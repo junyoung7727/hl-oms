@@ -1097,7 +1097,7 @@ fn a_strategy_reads_the_drawdown_limit_and_omsctl_sets_the_peak() {
     env.wait_ready();
     wait_margin(&env, "the peak", |m| m["drawdown"]["peak"]["value"] == "100");
     let seen = env.client("a").call(Op::Status).expect("a strategy reads status");
-    let expected = json!({"peak": {"value": "100", "set_by": "report"}, "floor": "75", "exposure_limit": "50"});
+    let expected = json!({"peak": {"value": "100", "set_by": "report"}, "floor": "75", "account_value": "100", "exposure_limit": "50"});
     assert_eq!(seen["core"]["margin"]["drawdown"], expected);
 
     let admin = env.admin_sock();
@@ -1105,7 +1105,7 @@ fn a_strategy_reads_the_drawdown_limit_and_omsctl_sets_the_peak() {
     assert_eq!(omsctl(&admin, &["set-peak", "--value", "120", "--note", "deposit"]).unwrap(), "\"peak set\"");
     let shown = omsctl_margin(&env)["margin"]["drawdown"].clone();
     // Floor 90: 10 are left, and 10 ÷ 0.5 = 20.
-    let expected = json!({"peak": {"value": "120", "set_by": "operator"}, "floor": "90", "exposure_limit": "20"});
+    let expected = json!({"peak": {"value": "120", "set_by": "operator"}, "floor": "90", "account_value": "100", "exposure_limit": "20"});
     assert_eq!(shown, expected);
 }
 

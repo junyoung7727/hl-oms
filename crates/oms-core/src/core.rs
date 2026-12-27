@@ -723,6 +723,7 @@ impl Core {
                 let consumed = (*qty).min(o.reserved);
                 let (strategy, instrument, side) = (o.strategy.clone(), o.instrument.clone(), o.side);
                 self.release(*order_id, consumed)?;
+                self.note_trade(&instrument, qty.signed(side), *px, *fee);
                 for b in self.books_mut(&strategy, &instrument) {
                     Self::book_position(b, side, *qty, *px, *fee)?;
                 }
@@ -740,6 +741,7 @@ impl Core {
                 self.parked_fills.retain(|p| &p.fill.key != key);
             }
             Event::ExternalFillBooked { fill } => {
+                self.note_trade(&fill.instrument, fill.qty.signed(fill.side), fill.px, fill.fee);
                 let acct = self.account.entry(fill.instrument.clone()).or_default();
                 Self::book_position(acct, fill.side, fill.qty, fill.px, fill.fee)?;
                 let un = self.unattributed.entry(fill.instrument.clone()).or_default();
@@ -943,6 +945,7 @@ impl Core {
                 px,
                 venue_ts,
             } => {
+                self.note_reference_price(instrument, *px);
                 self.ref_px.insert(
                     instrument.clone(),
                     RefPrice {
@@ -1014,6 +1017,7 @@ impl Core {
             }
             Event::MarginReported { report } => {
                 self.margin.report = Some(report.clone());
+                self.margin.change_since_report = Amount(0);
                 // The venue answers readably again: the reason an earlier
                 // answer was refused is no longer the state of things.
                 self.margin.last_rejection = None;
@@ -1086,6 +1090,7 @@ impl Core {
                 self.stats.funding_payments += 1;
             }
             Event::VenuePositionChanged { change } => {
+                self.note_trade(&change.instrument, change.qty, change.px, Amount(0));
                 for b in [
                     self.account.entry(change.instrument.clone()).or_default(),
                     self.unattributed.entry(change.instrument.clone()).or_default(),

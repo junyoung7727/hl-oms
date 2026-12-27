@@ -155,11 +155,10 @@ impl Core {
         };
         // The peak is set by the first report under the rule. Until then
         // there is no floor to judge with.
-        let drawdown_limit = match (&policy.drawdown, &self.margin.peak) {
-            (None, _) => None,
-            (Some(_), None) => return Some(RejectReason::MarginUnavailable),
-            (Some(d), Some(peak)) => Some(d.exposure_limit(peak.value, report.account_value).0),
-        };
+        let drawdown_limit = self.drawdown_view().map(|d| d.exposure_limit.0);
+        if policy.drawdown.is_some() && drawdown_limit.is_none() {
+            return Some(RejectReason::MarginUnavailable);
+        }
         let limit = i128::from(policy.max_account_leverage.0) * i128::from(report.account_value.0);
         // Above the limit alone does not refuse: a price move can put the
         // account there, and an order that does not raise exposure must

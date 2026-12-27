@@ -604,6 +604,12 @@ pub struct MarginState {
     /// Changed only by `peak_set`; a restart and a link change keep it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub peak: Option<Peak>,
+    /// What the account made or lost since the newest report, by our fills
+    /// and the reference prices; kept only while the policy has a drawdown
+    /// limit. Without it a fall between two reports lowers the exposure and
+    /// not the account value, and so makes room for more buying.
+    #[serde(default, skip_serializing_if = "no_change")]
+    pub change_since_report: Amount,
     /// Record time at which the current link session came up. The stale
     /// cancel measures from it while the session has no report. Set by the
     /// link-up event, and only with a margin policy; a policy that is
@@ -618,6 +624,10 @@ pub struct MarginState {
     /// The account mode as the venue told it in the current link session.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub account_mode: Option<String>,
+}
+
+fn no_change(change: &Amount) -> bool {
+    change.is_zero()
 }
 
 /// Account modes in which the margin rules must not run, whatever the
