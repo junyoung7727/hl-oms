@@ -11,7 +11,7 @@ use crate::exposure::Exposure;
 use crate::ids::{InstrumentId, Ts};
 use crate::input::{AccountMm, MarginPosition};
 use crate::model::{DayBase, MarginRejection, Reducing};
-use crate::num::Amount;
+use crate::num::{Amount, SCALE};
 use serde::Serialize;
 use std::collections::BTreeMap;
 
@@ -41,11 +41,27 @@ pub struct MarginView<'a> {
     /// Not shown without the rule, and before the first report under it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub drawdown: Option<DrawdownView<'a>>,
+    /// Not shown without the rule, and before there is a day base.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub daily_traded: Option<DailyTradedView>,
     /// What the venue told in this link session, per configured
     /// instrument: `None` while unknown.
     pub venue_settings: BTreeMap<&'a InstrumentId, Option<VenueSettingView>>,
     /// `None` while the venue has not told it in this link session.
     pub account_mode: Option<AccountModeView<'a>>,
+}
+
+/// What our orders traded since the day base was set, and how much they may.
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct DailyTradedView {
+    pub traded: Amount,
+    pub limit: Exposure,
+}
+
+impl DailyTradedView {
+    pub fn is_past(&self) -> bool {
+        i128::from(self.traded.0) * i128::from(SCALE) > self.limit.0
+    }
 }
 
 #[derive(Clone, Copy, Debug, Serialize)]
@@ -63,6 +79,18 @@ pub struct AccountModeView<'a> {
 }
 
 impl Core {
+    /// `None` without the rule, and before there is a day base.
+    pub fn daily_traded(&self) -> Option<DailyTradedView> {
+        let times = self.config.policy.margin.as_ref()?.max_daily_traded?;
+        let base = self.margin.day_base.as_ref()?;
+        Some(DailyTradedView {
+            traded: self.margin.traded,
+            // An account worth nothing may trade nothing, and zero traded is
+            // never past it.
+            limit: Exposure(i128::from(times.0) * i128::from(base.value.0.max(0))),
+        })
+    }
+
     /// The margin rules as the operator sees them at `now`, or `None`
     /// without a margin policy.
     pub fn margin_view(&self, now: Ts) -> Option<MarginView<'_>> {
@@ -103,6 +131,7 @@ impl Core {
             reducing: &margin.reducing,
             day_base: &margin.day_base,
             drawdown: self.drawdown_view(),
+            daily_traded: self.daily_traded(),
             venue_settings,
             account_mode,
         })

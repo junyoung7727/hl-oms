@@ -323,15 +323,15 @@ necessity = "한도 안에서 매수·매도를 반복해 비용만 쓰는 전�
 sources = ["FIA24", "REQ"]
 applicability = "적용"
 reason = "요구 R08"
-handling = "남은 결정. 전략별 요청 빈도 제한(진입 지점)만 있다"
-design = "미결"
-impl = "미구현"
-verify = "해당없음"
+handling = "계좌의 하루 체결 금액이 일 기준 금액 × max_daily_traded를 넘으면 감소 전용 상태가 되고 운영자만 푼다(C-MARGIN). 전략별 요청 빈도 제한은 진입 지점에 있다"
+design = "결정"
+impl = "부분"
+verify = "부분"
 adr = []
-contracts = []
-code = []
-claims = []
-open = "영향: 왕복 거래 폭주를 막지 못한다. 해소: 전략·계좌별 누적 체결량 한도를 코어에 추가. 단계: 실거래 전."
+contracts = ["C-MARGIN"]
+code = ["crates/oms-core/src/decide.rs", "crates/oms-core/src/margin_view.rs"]
+claims = ["V-MARGIN-15"]
+open = "전략별 누적 한도와 반복 실행 횟수 한도가 없다. 영향: 한 전략의 폭주가 계좌 전체를 멈춘다. 해소: 전략별 한도를 코어에 추가. 단계: 한 계좌에 전략을 둘 이상 돌리기 전."
 
 [[item]]
 id = "D-RISK-06"

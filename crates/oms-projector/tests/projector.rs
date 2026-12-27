@@ -860,6 +860,7 @@ fn margin_case() -> H {
         max_bps: 2_500,
         assumed_loss_bps: 6_000,
     });
+    cfg.policy.margin.as_mut().unwrap().max_daily_traded = Some(Ratio(3 * oms_core::num::SCALE));
     let mut h = H::ready_with(cfg);
     h.report_margin("1000");
     h.ref_price("X", "100");
@@ -922,6 +923,8 @@ fn limit_distances_follow_the_core_rules() {
     assert_eq!(d("daily_loss", None), (50.0, 10.0));
     // 25 % of the peak 1000 may be lost; 40 is.
     assert_eq!(d("drawdown", None), (250.0, 210.0));
+    // Three times the day base 1000 may be traded; the buy is not filled.
+    assert_eq!(d("daily_traded", None), (3000.0, 3000.0));
     // 100 × (1 / (2 × 50) + 25 bps) = 1.25; margin 10.
     let (line, room) = d("mm_buffer", Some("X"));
     assert!(

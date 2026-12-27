@@ -47,7 +47,7 @@ pub use event::*;
 pub use exposure::Exposure;
 pub use ids::*;
 pub use input::*;
-pub use margin_view::{AccountModeView, MarginView, VenueSettingView};
+pub use margin_view::{AccountModeView, DailyTradedView, MarginView, VenueSettingView};
 pub use model::*;
 pub use needs::Need;
 pub use num::{Amount, Px, Qty, Ratio, SQty};

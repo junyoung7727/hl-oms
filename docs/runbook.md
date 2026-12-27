@@ -378,7 +378,7 @@ Bybit 게이트웨이는 막힘이 있으면 다시 붙지 않는다. `status`�
 
 ### 7.8 감소 전용 상태가 걸렸다 (`holds`에 `reducing`)
 
-증거금 정책(`policy.margin`)이 있을 때만 생긴다. `status`의 `core.margin.reducing`이 규칙(`daily_loss`, `mm_buffer`, `drawdown`, 또는 Bybit의 `account_mm`), 본 숫자(`detail`), 걸린 시각을 보여 준다. `account_mm`은 교차 계좌의 유지증거금이 증거금 잔고의 `account_mm_rate_max_bps`(Bybit 5000 = 50 %)에 닿았다는 뜻이고, 마지막 보고의 두 숫자는 `core.margin.account_mm`(`maintenance`, `margin_balance`)에 있다. `core.margin.day_base`가 기준 금액이다. `drawdown`은 계좌 가치가 낙폭 한도의 바닥에 닿았다는 뜻이고, 최고점과 바닥은 `core.margin.drawdown`에 있다.
+증거금 정책(`policy.margin`)이 있을 때만 생긴다. `status`의 `core.margin.reducing`이 규칙(`daily_loss`, `mm_buffer`, `drawdown`, `daily_traded`, 또는 Bybit의 `account_mm`), 본 숫자(`detail`), 걸린 시각을 보여 준다. `account_mm`은 교차 계좌의 유지증거금이 증거금 잔고의 `account_mm_rate_max_bps`(Bybit 5000 = 50 %)에 닿았다는 뜻이고, 마지막 보고의 두 숫자는 `core.margin.account_mm`(`maintenance`, `margin_balance`)에 있다. `core.margin.day_base`가 기준 금액이다. `drawdown`은 계좌 가치가 낙폭 한도의 바닥에 닿았다는 뜻이고, 최고점과 바닥은 `core.margin.drawdown`에 있다. `daily_traded`는 하루에 사고판 금액이 한도를 넘었다는 뜻이고, 합계와 한도는 `core.margin.daily_traded`에 있다. 전략이 사고팔기를 되풀이하고 있는지 주문 기록부터 본다. `clear-reduce`와 `rebase-day`는 이 합계도 0으로 되돌린다.
 이 상태에서 OMS는 일반 주문을 거절하고, 걸려 있던 일반 주문을 취소했고, 감소 전용(reduce-only) 주문은 받는다. 포지션은 닫지 않는다. 재시작과 새 날은 이 상태를 풀지 않는다.
 
 1. `status`로 규칙과 숫자를 본다. 거래소 화면에서 계좌 가치와 포지션을 직접 확인한다.

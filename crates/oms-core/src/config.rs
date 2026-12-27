@@ -167,6 +167,12 @@ pub struct MarginPolicy {
     /// absent section is not written.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub drawdown: Option<DrawdownPolicy>,
+    /// Buys and sells of our orders may add up to this many times the day
+    /// base before the account only reduces. It stops a strategy that buys
+    /// and sells in a loop inside every other limit. Absent means the rule
+    /// is off; an absent value is not written.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_daily_traded: Option<Ratio>,
 }
 
 /// The drawdown limit (ADR-055). Both values are required: neither has a
@@ -196,6 +202,7 @@ impl Default for MarginPolicy {
             account_modes_allowed: Vec::new(),
             account_mm_rate_max_bps: None,
             drawdown: None,
+            max_daily_traded: None,
         }
     }
 }
@@ -342,6 +349,9 @@ impl CoreConfig {
             }
             if m.account_mm_rate_max_bps.is_some_and(|b| b == 0 || b >= 10_000) {
                 errs.push("policy.margin: account_mm_rate_max_bps must be 1..=9999".to_string());
+            }
+            if m.max_daily_traded.is_some_and(|r| r.0 <= 0) {
+                errs.push("policy.margin: max_daily_traded must be greater than 0".to_string());
             }
             if let Some(d) = &m.drawdown {
                 if !(1..=9_999).contains(&d.max_bps) {
