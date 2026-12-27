@@ -376,11 +376,32 @@ async fn raw(
     )
 }
 
+/// The raw answer of a list that must have a row by now. The venue can answer
+/// a query with the row and the next one, moments later, without it, so an
+/// empty list is asked again for up to 10 s. Any other answer is returned as
+/// it is, and so is a list that stays empty.
+async fn raw_with_rows(path: &str, query: &str) -> (u16, serde_json::Value) {
+    let mut last = raw("GET", path, query, "", 0).await;
+    for _ in 0..20 {
+        let rows = last.1["result"]["list"].as_array();
+        if rows.is_none_or(|l| !l.is_empty()) {
+            break;
+        }
+        println!("bybit-testnet: {path} is empty, asked again");
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        last = raw("GET", path, query, "", 0).await;
+    }
+    last
+}
+
 #[tokio::test]
 #[ignore = "bybit-testnet suite only"]
 async fn the_venue_answers_in_the_recorded_shapes() {
-    // `position_list_empty` needs an empty account, whatever ran before.
-    assert!(flatten(&rest(), SYMBOL).await, "the account is not flat");
+    // `position_list_empty` needs an empty account; these are the symbols
+    // the suite trades.
+    for symbol in [SYMBOL, WIDE] {
+        assert!(flatten(&rest(), symbol).await, "{symbol} is not flat");
+    }
     let unknown = link(instance(), 9);
     let px = far_price(&rest()).await;
     let stale = serde_json::to_string(&body(px, &link(instance(), 10))).unwrap();
@@ -577,7 +598,7 @@ async fn the_venue_answers_in_the_recorded_shapes() {
     let (_, _, a) = create(&r, &body(px, &resting)).await;
     assert!(matches!(a, Answer::Accepted(_)), "{a:?}");
     let q = format!("category=linear&symbol={SYMBOL}");
-    let (s, v) = raw("GET", "/v5/order/realtime", &q, "", 0).await;
+    let (s, v) = raw_with_rows("/v5/order/realtime", &q).await;
     check(
         "order_realtime_one",
         "GET",
@@ -591,7 +612,7 @@ async fn the_venue_answers_in_the_recorded_shapes() {
     let (n, _) = buy_smallest(&r, id, 13).await;
     let buy = link(id, n);
     let qe = format!("category=linear&orderLinkId={buy}&symbol={SYMBOL}");
-    let (s, v) = raw("GET", "/v5/execution/list", &qe, "", 0).await;
+    let (s, v) = raw_with_rows("/v5/execution/list", &qe).await;
     check(
         "execution_list_rows",
         "GET",
@@ -601,7 +622,7 @@ async fn the_venue_answers_in_the_recorded_shapes() {
         s,
         v,
     );
-    let (s, v) = raw("GET", "/v5/position/list", &q, "", 0).await;
+    let (s, v) = raw_with_rows("/v5/position/list", &q).await;
     check(
         "position_list_one",
         "GET",
@@ -785,14 +806,20 @@ async fn position_size(r: &Rest, symbol: &str) -> String {
     v["list"][0]["size"].as_str().unwrap_or("0").to_string()
 }
 
+/// The symbol of the self-trade test.
+const WIDE: &str = "ARCUSDT";
 const SMALLEST: &str = "0.001";
 
 /// Buys [`SMALLEST`] of `SYMBOL` with an IOC and returns the order number that
 /// filled and its execution rows. The testnet book holds a few smallest-size
 /// orders and moves by more than 1 % within a second, so an IOC often finds
-/// nothing: each try takes a new quote and the next order number.
+/// nothing: each try takes a new quote and the next order number. Only an
+/// order the venue reports as cancelled with nothing filled is tried again; a
+/// fill without an execution row is a failure. Every failure closes the
+/// position first.
 async fn buy_smallest(r: &Rest, id: u64, first: u64) -> (u64, Vec<serde_json::Value>) {
-    for n in first..first + 5 {
+    let mut why = "ten IOC buys found nothing to trade with".to_string();
+    'tries: for n in first..first + 10 {
         let (ask, _) = ask_and_bid(r, SYMBOL).await;
         let px = Px::parse(&format!("{:.1}", (ask * 1.01).ceil())).unwrap();
         let qty = Qty::parse(SMALLEST).unwrap();
@@ -802,19 +829,42 @@ async fn buy_smallest(r: &Rest, id: u64, first: u64) -> (u64, Vec<serde_json::Va
             &orders::create_body(SYMBOL, Side::Buy, qty, px, Tif::Ioc, false, &buy),
         )
         .await;
-        assert!(matches!(a, Answer::Accepted(_)), "{a:?}");
-        let rows = executions(r, SYMBOL, &buy).await;
-        if !rows.is_empty() {
-            return (n, rows);
+        if !matches!(a, Answer::Accepted(_)) {
+            why = format!("IOC buy {buy}: {a:?}");
+            break;
         }
+        for _ in 0..20 {
+            let order = rows_of(r, SYMBOL, &buy).await;
+            if order
+                .iter()
+                .any(|o| o["orderStatus"] == "Cancelled" && o["cumExecQty"] == "0")
+            {
+                println!("bybit-testnet: IOC buy {buy} found nothing at {ask}");
+                // The book can stay out of reach for a few seconds.
+                tokio::time::sleep(Duration::from_secs(2)).await;
+                continue 'tries;
+            }
+            if order.iter().any(|o| o["orderStatus"] == "Filled") {
+                let rows = executions(r, SYMBOL, &buy).await;
+                if !rows.is_empty() {
+                    return (n, rows);
+                }
+                why = format!("IOC buy {buy} is Filled but has no execution row");
+                break 'tries;
+            }
+            tokio::time::sleep(Duration::from_millis(500)).await;
+        }
+        why = format!("IOC buy {buy} is neither Filled nor Cancelled at 0 after 10 s");
+        break;
     }
-    panic!("five IOC buys of {SMALLEST} {SYMBOL} found nothing to trade with");
+    let flat = flatten(r, SYMBOL).await;
+    panic!("{why} (account flat afterwards: {flat})");
 }
 
 /// Leaves the account as the tests found it: cancel-all, then a reduce-only
-/// IOC against any position of `symbol`, again with a new quote when it finds
-/// nothing. True when no order rests and the
-/// position is 0 within 10 s.
+/// IOC against any position of `symbol`, up to ten times with a new quote. The
+/// answer to each close is printed. True when no order rests and the position
+/// is 0 at the end.
 async fn flatten(r: &Rest, symbol: &str) -> bool {
     let _ = cancel_all(r).await;
     for _ in 0..10 {
@@ -910,7 +960,6 @@ async fn two_of_our_crossing_orders_do_not_trade_with_each_other() {
     // ARCUSDT: tick 0.00001, size step 1, minimum value 5 USDT; on the
     // testnet its spread is many ticks wide. (ANTUSDT asks for a signed
     // agreement first, 110126.)
-    const WIDE: &str = "ARCUSDT";
     let r = rest();
     let id = instance();
     let (ask, bid) = ask_and_bid(&r, WIDE).await;
