@@ -735,6 +735,11 @@ impl Core {
                 self.seen_fills.insert(key.clone(), *venue_ts);
                 self.last_fill_at = at;
                 self.stats.fills_booked += 1;
+                let is_counted = self.config.policy.margin.as_ref().is_some_and(|m| m.max_daily_traded.is_some());
+                if is_counted {
+                    let n = notional_ceil(*px, *qty).unwrap_or(Amount(i64::MAX));
+                    self.margin.traded = Amount(self.margin.traded.0.saturating_add(n.0));
+                }
             }
             Event::FillParked { fill } => {
                 self.parked_fills.push(ParkedFill {
@@ -1056,6 +1061,7 @@ impl Core {
                     value: *value,
                     set_by: *set_by,
                 });
+                self.margin.traded = Amount(0);
             }
             Event::PeakSet { value, set_by } => {
                 self.margin.peak = Some(Peak {

@@ -615,6 +615,11 @@ pub struct MarginState {
     /// earlier cannot be brought up to date.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub drawdown_since: Option<Ts>,
+    /// What our orders bought and sold since the day base was set, in quote
+    /// units, each fill rounded up. Counted only while the policy has
+    /// `max_daily_traded`. Every `day_base_set` starts it again at zero.
+    #[serde(default, skip_serializing_if = "nothing_traded")]
+    pub traded: Amount,
     /// Record time at which the current link session came up. The stale
     /// cancel measures from it while the session has no report. Set by the
     /// link-up event, and only with a margin policy; a policy that is
@@ -638,6 +643,10 @@ pub struct ValueChange {
     /// The largest loss from any moment of the second to its end, zero or
     /// negative.
     pub worst: Amount,
+}
+
+fn nothing_traded(traded: &Amount) -> bool {
+    traded.is_zero()
 }
 
 /// Account modes in which the margin rules must not run, whatever the
@@ -667,6 +676,8 @@ pub enum RuleId {
     AccountMm,
     /// The account value is at or below the floor of the drawdown limit.
     Drawdown,
+    /// Our orders traded more than `max_daily_traded` times the day base.
+    DailyTraded,
     /// No margin report was accepted for longer than `stale_cancel_us`
     /// while the link was up. It cancels and latches nothing.
     MarginStale,

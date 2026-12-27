@@ -280,7 +280,7 @@
 
 [reducing_entered]
 "detail" = { type = "string", note = "설명 문장" }
-"rule" = { type = "enum RuleId", note = "daily_loss/mm_buffer/account_mm/drawdown/margin_stale" }
+"rule" = { type = "enum RuleId", note = "daily_loss/mm_buffer/account_mm/drawdown/daily_traded/margin_stale" }
 
 [venue_setting_noted]
 "instrument" = { type = "string", note = "종목" }
