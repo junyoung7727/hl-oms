@@ -4,6 +4,7 @@
     "group_by": [
       "alertname",
       "venue",
+      "account",
       "unit"
     ],
     "routes": [
@@ -55,7 +56,8 @@
         "alertname=~\"Md.*|LakeSealLag|LakeDiskDaysLeft.*\""
       ],
       "equal": [
-        "venue"
+        "venue",
+        "account"
       ]
     },
     {
@@ -67,7 +69,8 @@
         "alertname=~\"JournalDiskGaugeMissing\""
       ],
       "equal": [
-        "venue"
+        "venue",
+        "account"
       ]
     },
     {
@@ -79,7 +82,8 @@
         "alertname=~\"WatcherCheckStale|WatcherHeartbeatStale|WatcherW5Unarmed\""
       ],
       "equal": [
-        "venue"
+        "venue",
+        "account"
       ]
     }
   ],
@@ -99,7 +103,7 @@
           "api_url": "http://127.0.0.1:18081",
           "parse_mode": "",
           "send_resolved": true,
-          "message": "[MON P1] {{ .GroupLabels.alertname }}{{ with .GroupLabels.venue }} {{ . }}{{ end }} {{ if eq .Status \"firing\" }}발생 {{ len .Alerts.Firing }}건{{ else }}해소{{ end }}\n{{ range .Alerts }}- {{ if eq .Status \"resolved\" }}(해소) {{ end }}{{ .Annotations.summary }} ({{ .StartsAt.UTC.Format \"01-02 15:04:05\" }} UTC)\n{{ end }}"
+          "message": "[MON P1] {{ .GroupLabels.alertname }}{{ with .GroupLabels.venue }} {{ . }}{{ end }}{{ with .GroupLabels.account }} {{ . }}{{ end }} {{ if eq .Status \"firing\" }}발생 {{ len .Alerts.Firing }}건{{ else }}해소{{ end }}\n{{ range .Alerts }}- {{ if eq .Status \"resolved\" }}(해소) {{ end }}{{ .Annotations.summary }} ({{ .StartsAt.UTC.Format \"01-02 15:04:05\" }} UTC)\n{{ end }}"
         }
       ]
     },
@@ -113,7 +117,7 @@
           "parse_mode": "",
           "send_resolved": true,
           "disable_notifications": true,
-          "message": "[MON P2] {{ .GroupLabels.alertname }}{{ with .GroupLabels.venue }} {{ . }}{{ end }} {{ if eq .Status \"firing\" }}발생 {{ len .Alerts.Firing }}건{{ else }}해소{{ end }}\n{{ range .Alerts }}- {{ if eq .Status \"resolved\" }}(해소) {{ end }}{{ .Annotations.summary }} ({{ .StartsAt.UTC.Format \"01-02 15:04:05\" }} UTC)\n{{ end }}"
+          "message": "[MON P2] {{ .GroupLabels.alertname }}{{ with .GroupLabels.venue }} {{ . }}{{ end }}{{ with .GroupLabels.account }} {{ . }}{{ end }} {{ if eq .Status \"firing\" }}발생 {{ len .Alerts.Firing }}건{{ else }}해소{{ end }}\n{{ range .Alerts }}- {{ if eq .Status \"resolved\" }}(해소) {{ end }}{{ .Annotations.summary }} ({{ .StartsAt.UTC.Format \"01-02 15:04:05\" }} UTC)\n{{ end }}"
         }
       ]
     },
@@ -127,7 +131,7 @@
           "parse_mode": "",
           "send_resolved": false,
           "disable_notifications": true,
-          "message": "[MON P2] {{ .GroupLabels.alertname }}{{ with .GroupLabels.venue }} {{ . }}{{ end }} {{ if eq .Status \"firing\" }}발생 {{ len .Alerts.Firing }}건{{ else }}해소{{ end }}\n{{ range .Alerts }}- {{ if eq .Status \"resolved\" }}(해소) {{ end }}{{ .Annotations.summary }} ({{ .StartsAt.UTC.Format \"01-02 15:04:05\" }} UTC)\n{{ end }}"
+          "message": "[MON P2] {{ .GroupLabels.alertname }}{{ with .GroupLabels.venue }} {{ . }}{{ end }}{{ with .GroupLabels.account }} {{ . }}{{ end }} {{ if eq .Status \"firing\" }}발생 {{ len .Alerts.Firing }}건{{ else }}해소{{ end }}\n{{ range .Alerts }}- {{ if eq .Status \"resolved\" }}(해소) {{ end }}{{ .Annotations.summary }} ({{ .StartsAt.UTC.Format \"01-02 15:04:05\" }} UTC)\n{{ end }}"
         }
       ]
     }

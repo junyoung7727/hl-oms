@@ -47,6 +47,7 @@ fn the_token_is_never_in_debug() {
     // The config holds the path only: its `Debug` names the file.
     let cfg = Config::from_toml(
         r#"name = "w1"
+account = "main"
 network = "testnet"
 credentials_file = "/etc/watcher/creds.toml"
 sub_account_uid = 4242
@@ -74,7 +75,7 @@ fn a_message_has_the_watch_p1_header_with_the_name_and_kst() {
     // 2026-11-23 12:00:00 UTC is 21:00:00 KST.
     assert_eq!(
         alert::message("w-1", 1_795_435_200_000, "워처 W1 불일치 확정 1건."),
-        "[WATCH P1] bybit w-1 11-23 21:00:00 KST\n워처 W1 불일치 확정 1건."
+        "[WATCH P1] w-1 11-23 21:00:00 KST\n워처 W1 불일치 확정 1건."
     );
     assert_eq!(alert::kst(0), "01-01 09:00:00 KST");
     // A leap day in UTC is the next morning in KST; milliseconds are cut.
@@ -403,7 +404,7 @@ impl Rig {
     /// watcher runs it; the runtime ends after `finish`.
     fn new(routes: Vec<Route>) -> Rig {
         let clock = Arc::new(ManualClock::new(T0));
-        let metrics = Arc::new(Metrics::new("h", "w-1"));
+        let metrics = Arc::new(Metrics::new("bybit", "main", "h", "w-1"));
         let (log, lines) = watcher::log::collect();
         let (c, m): (Arc<dyn Clock>, _) = (clock.clone(), metrics.clone());
         let (ready_tx, ready) = std::sync::mpsc::channel();
@@ -491,6 +492,7 @@ fn a_network_error_moves_to_the_pinned_route() {
     let kill_dir = common::test_dir("alert-endpoints");
     let cfg = Config::from_toml(&format!(
         r#"name = "w1"
+account = "main"
 network = "mainnet"
 mainnet_confirmed = true
 credentials_file = "/etc/watcher/creds.toml"
@@ -527,7 +529,7 @@ oms_unit = "watcher-test-no-such-unit.service"
     assert_eq!(body["disable_web_page_preview"], true);
     assert_eq!(
         body["text"],
-        "[WATCH P1] bybit w-1 11-23 21:00:00 KST\n워처 W1 불일치 확정 1건."
+        "[WATCH P1] w-1 11-23 21:00:00 KST\n워처 W1 불일치 확정 1건."
     );
     rig.until("the delivery", |r| {
         r.metric("watcher_alerts_delivered_total") == 1.0
@@ -676,9 +678,9 @@ fn set_queues_what_the_repeat_rule_gives() {
     assert_eq!(
         texts,
         [
-            "[WATCH P1] bybit w-1 11-23 21:00:00 KST\n워처 키가 거부됨: retCode 10010",
-            "[WATCH P1] bybit w-1 11-23 21:05:00 KST\n워처 키가 거부됨: retCode 10003",
-            "[WATCH P1] bybit w-1 11-23 21:05:00 KST\n해소: 워처 키가 거부됨: retCode 10010",
+            "[WATCH P1] w-1 11-23 21:00:00 KST\n워처 키가 거부됨: retCode 10010",
+            "[WATCH P1] w-1 11-23 21:05:00 KST\n워처 키가 거부됨: retCode 10003",
+            "[WATCH P1] w-1 11-23 21:05:00 KST\n해소: 워처 키가 거부됨: retCode 10010",
         ]
     );
 }
@@ -925,7 +927,7 @@ fn bybit_client(base: &str, clock: Arc<ManualClock>) -> watcher::rest::Client {
         &cfg,
         watcher::rest::Credentials::new("WKEY", "watcher-made-up-secret-42"),
         clock,
-        Arc::new(Metrics::new("h", "w-1")),
+        Arc::new(Metrics::new("bybit", "main", "h", "w-1")),
         log,
     )
     .unwrap()
@@ -980,7 +982,7 @@ fn an_auth_answer_sends_one_watch_p1_at_once() {
         alerts.poll(T0 + 100, &client, &ip);
         let got = fake.wait_requests(1, Duration::from_secs(5));
         assert_eq!(got.len(), 1, "{form}");
-        let want = format!("[WATCH P1] bybit w-1 11-23 21:00:00 KST\n워처 키가 거부됨({form}). {KEY_TAIL}");
+        let want = format!("[WATCH P1] w-1 11-23 21:00:00 KST\n워처 키가 거부됨({form}). {KEY_TAIL}");
         assert_eq!(text(&got[0]), want);
         // Every tick asks again: nothing more until 5 min after it.
         for t in [T0 + 200, T0 + 60_000, T0 + 300_099] {
@@ -1022,7 +1024,7 @@ fn public_ip_ok_0_sends_one_watch_p1_and_a_clear() {
     let rig = Rig::new(vec![Route::direct(&fake.url())]);
     let client = idle_client(rig.clock.clone());
     let cfg = common::rig::config();
-    let metrics = Arc::new(Metrics::new("h", "w-1"));
+    let metrics = Arc::new(Metrics::new("bybit", "main", "h", "w-1"));
     let (log, _) = watcher::log::collect();
     let mut s = Start::new(&cfg, metrics.clone(), log, T0);
     let ip = s.public_ip();
@@ -1039,7 +1041,7 @@ fn public_ip_ok_0_sends_one_watch_p1_and_a_clear() {
     alerts.poll(T0, &client, &ip);
     let got = fake.wait_requests(1, Duration::from_secs(5));
     let first = format!("워처의 공인 IP가 키의 IP 목록에 없음({why}). {IP_TAIL}");
-    assert_eq!(text(&got[0]), format!("[WATCH P1] bybit w-1 11-23 21:00:00 KST\n{first}"));
+    assert_eq!(text(&got[0]), format!("[WATCH P1] w-1 11-23 21:00:00 KST\n{first}"));
     for t in [T0 + 100, T0 + 1_000, T0 + 59_000] {
         rig.clock.set(t);
         alerts.poll(t, &client, &ip);
@@ -1117,7 +1119,7 @@ fn a_confirmed_mismatch_sends_one_watch_p1() {
     let got = fake.wait_requests(1, Duration::from_secs(5));
     assert_eq!(got.len(), 1);
     let t = text(&got[0]);
-    assert!(t.starts_with("[WATCH P1] bybit w-1 "), "{t}");
+    assert!(t.starts_with("[WATCH P1] w-1 "), "{t}");
     assert!(
         t.ends_with(&format!("\n{}{detail}", head("W1", 1))),
         "{t}"

@@ -53,6 +53,7 @@ fn foreign_detail(order_id: &str, link: &str, age: &str) -> String {
 fn config_with(extra: &str) -> watcher::config::Config {
     watcher::config::Config::from_toml(&format!(
         r#"name = "w"
+account = "main"
 network = "testnet"
 credentials_file = "/nonexistent-watcher-engine/creds.toml"
 sub_account_uid = 1

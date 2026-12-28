@@ -32,7 +32,7 @@ fn monitor(
     path: &std::path::Path,
     timeout_ms: u64,
 ) -> (Monitor, Arc<Metrics>, Arc<std::sync::Mutex<Vec<String>>>) {
-    let metrics = Arc::new(Metrics::new("h", "w"));
+    let metrics = Arc::new(Metrics::new("bybit", "main", "h", "w"));
     let (log, lines) = watcher::log::collect();
     let m = Monitor::new(path, "w-1", timeout_ms, metrics.clone(), log);
     (m, metrics, lines)

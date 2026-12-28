@@ -18,7 +18,7 @@ const DEFAULT_RECEIVER: &str = "null";
 /// resolve of a job that never failed then meets a group with nothing
 /// firing and sends nothing (ADR-043, A-26). No vmalert alert has a `unit`
 /// label, so their groups do not change.
-const GROUP_BY: &[&str] = &["alertname", "venue", "unit"];
+const GROUP_BY: &[&str] = &["alertname", "venue", "account", "unit"];
 /// R10: the child routes, in this order: the one matcher, the receiver,
 /// `group_wait` / `group_interval` / `repeat_interval` (spec D8; the
 /// timings are 판단(모델 아님), each one written out: a missing one would
@@ -67,7 +67,7 @@ const TELEGRAM: &[(&str, &str, bool, bool)] = &[
     ("telegram-p2-noresolve", "[MON P2] ", true, false),
 ];
 /// R10: the inhibit rules, in this order (design §8.3 B3), each with
-/// `equal: ["venue"]`: (source, targets). A dead collector holds back the
+/// `equal: ["venue", "account"]` (a label that neither has counts as equal): (source, targets). A dead collector holds back the
 /// P2 and P3 alerts derived from its own pushes (`md_*`,
 /// `lake_seal_lag_hours`, `lake_disk_free_bytes`, its error log lines); the
 /// qdp audit alerts stay visible. A dead projector holds back the journal
@@ -112,7 +112,7 @@ const INHIBIT_NAMES: &str = "Md.*|LakeSealLag|LakeDiskDaysLeft.*";
 /// Metrics the collector does not push: an alert on one of them is no
 /// collector alert (`obs_push_*` only with `service="md-collector"`).
 const NOT_COLLECTOR: &[&str] = &["lake_audit_", "oms_", "projector_", "watcher_", "journal_"];
-const INHIBIT_EQUAL: &[&str] = &["venue"];
+const INHIBIT_EQUAL: &[&str] = &["venue", "account"];
 const INHIBIT_KEYS: &[&str] = &["source_matchers", "target_matchers", "equal"];
 /// R11: keys that would hold a secret in the file, or send it elsewhere
 /// (another API host, a proxy). A webhook address is a secret too (a

@@ -32,6 +32,7 @@
 //! decision. Quantities are kept exact (`i128` in units of 1e-8).
 
 use crate::pnl::Pnl;
+use oms_core::num::SCALE;
 use std::collections::BTreeMap;
 
 /// The label of what no strategy owns.
@@ -186,6 +187,19 @@ impl StrategyPnl {
                 i.books.entry(strategy).or_default().funding += paid * (p as f64 / total as f64);
             }
         }
+    }
+
+    /// The value of each book: (strategy, instrument, signed quantity ×
+    /// price), 0 once it is closed. Without any price it is left out.
+    pub fn notionals(&self, mark: impl Fn(&str) -> Option<f64>) -> Vec<(&str, &str, f64)> {
+        let mut out = Vec::new();
+        for (name, i) in &self.instruments {
+            let Some(px) = mark(name).or(i.last_px) else { continue };
+            for (strategy, b) in &i.books {
+                out.push((strategy.as_str(), name.as_str(), b.pnl.pos as f64 / SCALE as f64 * px));
+            }
+        }
+        out
     }
 
     /// The parts of every strategy with a book; `mark` gives the reference

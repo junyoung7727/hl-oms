@@ -12,6 +12,7 @@ use watcher::config::{Config, Kill, Network, Systemd, W5};
 
 /// The required fields and nothing else.
 const MIN: &str = r#"name = "w1"
+account = "main"
 network = "testnet"
 credentials_file = "/etc/watcher/creds.toml"
 sub_account_uid = 4242
@@ -82,7 +83,12 @@ fn the_config_is_validated_and_mainnet_needs_confirmation() {
     // The required fields alone: the defaults of the table.
     let c = ok(MIN);
     assert_eq!(c.name, "w1");
+    assert_eq!(c.account, "main");
+    refused(&MIN.replace("account = \"main\"\n", ""), "account");
+    refused(&MIN.replace("account = \"main\"", "account = \"\""), "account must be");
+    refused(&MIN.replace("account = \"main\"", "account = \"main \""), "account must be");
     assert_eq!(c.network, Network::Testnet);
+    assert_eq!((c.network.venue(), Network::Mainnet.venue()), ("bybit-testnet", "bybit"));
     assert!(!c.mainnet_confirmed);
     assert_eq!(c.credentials_file, Path::new("/etc/watcher/creds.toml"));
     assert_eq!(c.sub_account_uid, 4242);
@@ -183,7 +189,7 @@ fn the_config_is_validated_and_mainnet_needs_confirmation() {
     refused("name = \n", "line 1");
     refused(
         &format!("{MIN}\n[intervals]\nw1_ms = \"fast\"\n"),
-        "line 11",
+        "line 12",
     );
 
     // name: 1–64 characters (not bytes), no control characters.

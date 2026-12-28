@@ -2,7 +2,8 @@
 //! VictoriaMetrics import client (C-WATCH part 3). It does not use the
 //! workspace's `obs-push`: the watcher depends on no workspace crate.
 //!
-//! Every series carries `venue="bybit"`, `host` and `watcher`; labels are
+//! Every series carries `venue` (`bybit`, on the testnet `bybit-testnet`), `account`,
+//! `host` and `watcher`; labels are
 //! sorted. An export is one POST to `<vm_url>/api/v1/import` with one JSON
 //! line per sample, `{"metric":{"__name__":…,labels},"values":[v],
 //! "timestamps":[ms]}`, all at the export time. `watcher_up 1` is in every
@@ -35,9 +36,14 @@ fn quote(s: &str) -> String {
 }
 
 impl Metrics {
-    pub fn new(host: &str, watcher: &str) -> Metrics {
+    pub fn new(venue: &str, account: &str, host: &str, watcher: &str) -> Metrics {
         Metrics {
-            base: labels(&[("venue", "bybit"), ("host", host), ("watcher", watcher)]),
+            base: labels(&[
+                ("venue", venue),
+                ("account", account),
+                ("host", host),
+                ("watcher", watcher),
+            ]),
             series: Mutex::new(BTreeMap::new()),
         }
     }

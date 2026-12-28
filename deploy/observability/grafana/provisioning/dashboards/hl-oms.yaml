@@ -7,7 +7,8 @@
       "disableDeletion": false,
       "allowUiUpdates": false,
       "options": {
-        "path": "/etc/hl-oms-obs/grafana/dashboards"
+        "path": "/etc/hl-oms-obs/grafana/dashboards",
+        "foldersFromFilesStructure": true
       }
     }
   ]

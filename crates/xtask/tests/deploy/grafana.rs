@@ -372,12 +372,13 @@ fn g5_provider(p: &Parsed, ini: &Ini, out: &mut Vec<Finding>) {
             [pr] => {
                 let path = pr
                     .get("options")
-                    .filter(|o| keys_within(o, &["path"]))
+                    .filter(|o| keys_within(o, &["path", "foldersFromFilesStructure"]))
                     .and_then(|o| o.get("path"))
                     .and_then(Value::as_str);
                 pr.get("type").and_then(Value::as_str) == Some("file")
                     && pr.get("disableDeletion").and_then(Value::as_bool) == Some(false)
                     && pr.get("allowUiUpdates").and_then(Value::as_bool) == Some(false)
+                    && pr["options"].get("foldersFromFilesStructure").and_then(Value::as_bool) == Some(true)
                     && keys_within(pr, PROVIDER_KEYS)
                     && path.is_some()
                     && dirs.len() == 1
@@ -391,7 +392,7 @@ fn g5_provider(p: &Parsed, ini: &Ini, out: &mut Vec<Finding>) {
             PROVIDERS,
             "G5",
             format!(
-                "one file provider: disableDeletion false, allowUiUpdates false, options.path = the directory every dashboard installs to (found {dirs:?})"
+                "one file provider: disableDeletion false, allowUiUpdates false, options.foldersFromFilesStructure true (a venue's boards are in a folder), options.path = the directory every dashboard installs to (found {dirs:?})"
             ),
         );
     }
@@ -990,6 +991,7 @@ fn the_dashboard_provider_reads_the_installed_dashboards() {
     let cases: Vec<Edit> = vec![
         Box::new(|v| v["providers"][0]["options"]["path"] = json!("/var/lib/grafana/dashboards")),
         Box::new(|v| v["providers"][0]["allowUiUpdates"] = json!(true)),
+        Box::new(|v| v["providers"][0]["options"]["foldersFromFilesStructure"] = json!(false)),
         Box::new(|v| {
             v["providers"][0]
                 .as_object_mut()
@@ -998,7 +1000,6 @@ fn the_dashboard_provider_reads_the_installed_dashboards() {
         }),
         Box::new(|v| v["providers"][0]["disableDeletion"] = json!(true)),
         Box::new(|v| v["providers"][0]["type"] = json!("git")),
-        Box::new(|v| v["providers"][0]["options"]["foldersFromFilesStructure"] = json!(true)),
         Box::new(move |v| {
             let p = provider(v);
             v["providers"] = json!([p.clone(), p]);

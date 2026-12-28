@@ -3,7 +3,8 @@
 
 data_dir = "/mnt/nvme/hl-oms-journal/data"                # 설치 값(읽기만 한다)
 status_url = "http://127.0.0.1:8188/api/status"           # OMS [http] listen의 포트. loopback만
-venue = "bybit"                                           # 모든 계열과 줄의 venue 라벨
+venue = "bybit-testnet"                                   # 모든 계열과 줄의 venue 라벨. mainnet은 "bybit". 워처는 network에서 같은 이름을 만든다
+account = "main"                                          # 모든 계열과 줄의 account 라벨. OMS마다 다르게(같으면 두 OMS의 값이 섞인다)
 cursor_file = "/var/lib/oms-projector/projector.cursor"   # 설치 값. 지우면 1번 기록부터 다시 보낸다
 poll_ms = 1000                # 설치 값 10000 이하(OMS 생존 규칙의 30초 창에 표본이 셋 이상)
 dead_after_ms = 10000

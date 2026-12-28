@@ -354,8 +354,8 @@ _Avoid_: kill permission (the kill itself is the marker, `watcher_kill` and the 
 `AssertPathIsMountPoint=/mnt/nvme/hl-oms-journal` in the OMS, watcher and projector units (and in the export unit of quant-data-platform): without the journal's own file system the start fails loudly, because the path would be a plain directory where an OMS begins a new, empty journal without its kill latch (ADR-036).
 _Avoid_: `RequiresMountsFor=` (only orders and pulls in a mount unit that may not exist), condition (a `Condition…` skips the unit silently)
 
-**Trading venue list** (거래 거래소 목록):
-`trading` in `deploy/observability/venues.toml`: the venues an OMS on this PC trades. Each must be a venue the watcher labels (`("venue", "<V>")` in `crates/watcher/src/metrics.rs`, rule R13), and each gets `OmsDown`, `ProjectorDown` and `JournalDiskGaugeMissing` (rule R6). It is separate from the venues the collector records, a list in quant-data-platform (ADR-037).
+**Trading account list** (거래 계좌 목록):
+`trading` in `deploy/observability/venues.toml`: the accounts (`venue`, `account`) that the OMSs on this PC trade, one OMS each. The venue must be one the watcher labels (`Network::venue` in `crates/watcher/src/config.rs`, rule R13), and each account gets its own `OmsDown`, `ProjectorDown`, `JournalDiskGaugeMissing` and `WatcherDown` (rule R6). It is separate from the venues the collector records, a list in quant-data-platform (ADR-037).
 _Avoid_: venue list (that is the collector's)
 
 **Hold alert class** (보류 알림 등급):

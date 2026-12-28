@@ -142,6 +142,7 @@ fn settings(root: &Path) -> Settings {
         data_dir: root.join("data"),
         cursor_file: root.join("cursor"),
         venue: "bybit".into(),
+        account: "main".into(),
         host: "h1".into(),
         max_records: 1000,
         max_pending_lines: 10_000,
@@ -205,7 +206,7 @@ fn last_value(s: &Stores, name: &str, labels: &[(&str, &str)]) -> Option<f64> {
         .rfind(|v| {
             let m = v["metric"].as_object().unwrap();
             m["__name__"] == name
-                && m.len() == labels.len() + 2
+                && m.len() == labels.len() + 3 && m["account"] == "main"
                 && labels
                     .iter()
                     .all(|(k, val)| m.get(*k).and_then(Value::as_str) == Some(*val))
@@ -276,7 +277,7 @@ fn event_lines_and_metric_lines_have_the_documented_shape() {
     let expected = format!(
         concat!(
             r#"{{"_time":"{}","_msg":"fill_booked seq={} order={} X buy qty=2 px=100","service":"oms","host":"h1","venue":"bybit","#,
-            r#""event_index":{},"fill_key":"t1","kind":"fill_booked","order_id":{},"phase":"closed","px":"100","qty":"2","seq":{},"side":"buy","symbol":"X","venue_ts_ns":{},"wire_id":"{}"}}"#
+            r#""account":"main","event_index":{},"fill_key":"t1","kind":"fill_booked","order_id":{},"phase":"closed","px":"100","qty":"2","seq":{},"side":"buy","symbol":"X","venue_ts_ns":{},"wire_id":"{}"}}"#
         ),
         obs_push::rfc3339_ns(fill_rec.at as i64 * 1000),
         fill_rec.seq,
@@ -357,7 +358,7 @@ fn event_lines_and_metric_lines_have_the_documented_shape() {
     assert_eq!(
         pos_line,
         format!(
-            r#"{{"metric":{{"__name__":"oms_position_qty","symbol":"X","venue":"bybit"}},"values":[1.0],"timestamps":[{ts}]}}"#
+            r#"{{"metric":{{"__name__":"oms_position_qty","account":"main","symbol":"X","venue":"bybit"}},"values":[1.0],"timestamps":[{ts}]}}"#
         )
     );
     // No order id is a label.
@@ -678,7 +679,7 @@ fn the_cursor_of_another_journal_is_refused() {
 
 #[test]
 fn the_config_refuses_a_status_url_that_is_not_loopback_and_unknown_keys() {
-    let base = "data_dir = \"/d\"\nvenue = \"bybit\"\ncursor_file = \"/c\"\n";
+    let base = "data_dir = \"/d\"\nvenue = \"bybit\"\naccount = \"main\"\ncursor_file = \"/c\"\n";
     assert!(
         Config::parse(&format!(
             "{base}status_url = \"http://127.0.0.1:8080/api/status\"\n"
@@ -690,6 +691,17 @@ fn the_config_refuses_a_status_url_that_is_not_loopback_and_unknown_keys() {
     ))
     .unwrap_err();
     assert!(err.contains("loopback"), "{err}");
+    // Two OMSs without a name would write one series.
+    let ok = format!("{base}status_url = \"http://127.0.0.1:1/\"\n");
+    for (name, why) in [
+        ("account = \"\"\n", "account must be"),
+        // A space nobody sees would be another account.
+        ("account = \"main \"\n", "account must be"),
+        ("", "missing field `account`"),
+    ] {
+        let err = Config::parse(&ok.replace("account = \"main\"\n", name)).unwrap_err();
+        assert!(err.contains(why), "{err}");
+    }
     assert!(
         Config::parse(&format!(
             "{base}status_url = \"http://127.0.0.1:1/\"\nfoo = 1\n"
@@ -1047,6 +1059,23 @@ fn each_strategy_has_its_own_price_funding_and_fee_result() {
     assert_eq!(strategy_pnl(&s, "a"), [Some(10.0), Some(-2.0), Some(-0.2)]);
     assert_eq!(strategy_pnl(&s, "b"), [Some(5.0), Some(1.0), Some(-0.1)]);
     assert_eq!(strategy_pnl(&s, "unattributed"), [Some(0.0); 3]);
+    // What each one holds, at the reference price; the short is negative.
+    assert_eq!(held(&s, "a"), Some(210.0));
+    assert_eq!(held(&s, "b"), Some(-105.0));
+}
+
+fn held(s: &Stores, strategy: &str) -> Option<f64> {
+    last_value(s, "oms_strategy_position_usdt", &[("strategy", strategy), ("symbol", "X")])
+}
+
+#[test]
+fn a_closed_position_is_pushed_as_zero() {
+    let mut h = H::ready();
+    trade(&mut h, "a", "a1", Side::Buy, "2", "100", "0");
+    trade(&mut h, "a", "a2", Side::Sell, "2", "110", "0");
+    let s = projected("strategy-position-closed", &h);
+    assert_eq!(held(&s, "a"), Some(0.0));
+    assert_eq!(held(&s, "b"), None);
 }
 
 #[test]

@@ -45,6 +45,7 @@ fn config_with(symbols: &[&str], ip_check_ms: u64, extra: &str) -> Config {
     let list: Vec<String> = symbols.iter().map(|s| format!("{s:?}")).collect();
     let text = format!(
         r#"name = "w1"
+account = "main"
 network = "testnet"
 credentials_file = "/nonexistent-watcher-start/creds.toml"
 sub_account_uid = {UID}
@@ -70,7 +71,7 @@ struct S {
 }
 
 fn start_of(symbols: &[&str]) -> S {
-    start_with(symbols, 60_000, Arc::new(Metrics::new("h1", "w1")))
+    start_with(symbols, 60_000, Arc::new(Metrics::new("bybit", "main", "h1", "w1")))
 }
 
 fn start_with(symbols: &[&str], ip_check_ms: u64, metrics: Arc<Metrics>) -> S {
@@ -299,7 +300,7 @@ fn a_key_that_expires_in_10_days_gives_days_left_10() {
     // The export carries it.
     let s = days_of(Some(json!("2023-11-24T22:13:20Z")));
     let body = s.metrics.import_lines(T0);
-    let line = r#"{"metric":{"__name__":"watcher_api_key_days_left","host":"h1","venue":"bybit","watcher":"w1"},"values":[10.0]"#;
+    let line = r#"{"metric":{"__name__":"watcher_api_key_days_left","account":"main","host":"h1","venue":"bybit","watcher":"w1"},"values":[10.0]"#;
     assert!(body.contains(line), "{body}");
 }
 
@@ -391,7 +392,7 @@ struct C {
 
 fn client(fake: &FakeHttp) -> C {
     let clock = Arc::new(ManualClock::new(T0));
-    let metrics = Arc::new(Metrics::new("h1", "w1"));
+    let metrics = Arc::new(Metrics::new("bybit", "main", "h1", "w1"));
     let (log, lines) = watcher::log::collect();
     let cfg = ClientConfig {
         base: fake.url(),
@@ -566,7 +567,7 @@ fn query_api_answers_other_than_auth_or_a_refusal_retry_every_5_s() {
     ] {
         cases.push((case.into(), Ok(v), RETRY_MS));
     }
-    let metrics = Arc::new(Metrics::new("h1", "w1"));
+    let metrics = Arc::new(Metrics::new("bybit", "main", "h1", "w1"));
     for (case, a, wait) in cases {
         let mut s = start_with(&["BTCUSDT"], 60_000, metrics.clone());
         take(&mut s.start, T0, &query_api());
@@ -594,7 +595,7 @@ fn settle_coin_answers_other_than_auth_or_a_refusal_retry_every_5_s() {
     ] {
         cases.push((case.into(), Ok(v), RETRY_MS));
     }
-    let metrics = Arc::new(Metrics::new("h1", "w1"));
+    let metrics = Arc::new(Metrics::new("bybit", "main", "h1", "w1"));
     for (case, a, wait) in cases {
         let mut s = start_with(&["BTCUSDT", "ETHUSDT"], 60_000, metrics.clone());
         to_symbols(&mut s);
@@ -721,7 +722,7 @@ async fn echo_only(c: &C, fake: &FakeHttp, check: &mut IpCheck, m: &Metrics, cas
 /// (key expiring in 10 days), the echo answered at `echo_at`, the settle
 /// coin at `done_at`; its recheck.
 fn rechecked(echo_at: u64, done_at: u64, ip_check_ms: u64) -> (S, IpCheck) {
-    let metrics = Arc::new(Metrics::new("h1", "w1"));
+    let metrics = Arc::new(Metrics::new("bybit", "main", "h1", "w1"));
     let mut s = start_with(&["BTCUSDT"], ip_check_ms, metrics);
     let k = key(UID, false, json!([IP]), Some("2023-11-24T22:13:20Z"));
     assert_eq!(answer(&mut s.start, T0, &query_api(), Ok(k)), Step::Next);
@@ -1099,14 +1100,14 @@ async fn a_key_that_must_cancel_needs_read_write_order_and_no_withdraw() {
     ];
     // With [kill]: each rule refuses the start (exit 2) with the rule named.
     for (case, v, why) in &refusals {
-        let mut s = start_kill(Arc::new(Metrics::new("h1", "w1")));
+        let mut s = start_kill(Arc::new(Metrics::new("bybit", "main", "h1", "w1")));
         take(&mut s.start, T0, &query_api());
         let want = refuse(&format!("query-api: {why}"));
         assert_eq!(s.start.on_answer(T0 + 5, Ok(v.clone())), want, "{case}");
         asks_nothing(&mut s.start, &[T0 + 5, T0 + 5 + RETRY_MS], case);
     }
     // A key that can cancel goes on to the echo.
-    let mut s = start_kill(Arc::new(Metrics::new("h1", "w1")));
+    let mut s = start_kill(Arc::new(Metrics::new("bybit", "main", "h1", "w1")));
     assert_eq!(answer(&mut s.start, T0, &query_api(), Ok(can_cancel())), Step::Next);
     take(&mut s.start, T0, &Request::Echo);
     // Fields that cannot be read: asked again after 5 s, never passed.
@@ -1128,7 +1129,7 @@ async fn a_key_that_must_cancel_needs_read_write_order_and_no_withdraw() {
             cancel_key(json!(0), json!({"Affiliate": null, "ContractTrade": [1]})),
         ),
     ] {
-        let metrics = Arc::new(Metrics::new("h1", "w1"));
+        let metrics = Arc::new(Metrics::new("bybit", "main", "h1", "w1"));
         let mut s = start_kill(metrics.clone());
         let step = answer(&mut s.start, T0, &query_api(), Ok(v));
         assert_eq!(step, wait(T0 + RETRY_MS), "{case}");

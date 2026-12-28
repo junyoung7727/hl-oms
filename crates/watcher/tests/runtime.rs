@@ -120,6 +120,7 @@ impl World {
         let monitor = FakeSock::serve(&monitor_path, |_, _, v| oms(v, "recorded"));
         let text = format!(
             r#"name = "w-rt"
+account = "main"
 network = "testnet"
 credentials_file = "{}"
 sub_account_uid = 1
@@ -630,7 +631,7 @@ fn a_recheck_that_fails_a_start_rule_stops_every_bybit_request() {
             json!({"isMaster": true, "userID": 1, "ips": ["127.0.0.1"]}),
         )],
     );
-    let rejected = r#"{"metric":{"__name__":"watcher_auth_rejected","host":"h","venue":"bybit","watcher":"w-rt"},"values":[1.0]"#;
+    let rejected = r#"{"metric":{"__name__":"watcher_auth_rejected","account":"main","host":"h","venue":"bybit-testnet","watcher":"w-rt"},"values":[1.0]"#;
     assert!(
         until(20, || {
             walk(&clock, 1000);
@@ -673,7 +674,7 @@ fn a_key_rejected_at_start_is_exported() {
         .route("/api/status", [Answer::Reply(500, "{}".into())]);
     let clock = Arc::new(ManualClock::new(T0));
     let run = w.start(clock.clone());
-    let rejected = r#"{"metric":{"__name__":"watcher_auth_rejected","host":"h","venue":"bybit","watcher":"w-rt"},"values":[1.0]"#;
+    let rejected = r#"{"metric":{"__name__":"watcher_auth_rejected","account":"main","host":"h","venue":"bybit-testnet","watcher":"w-rt"},"values":[1.0]"#;
     assert!(
         until(10, || {
             walk(&clock, 1000);
@@ -687,7 +688,7 @@ fn a_key_rejected_at_start_is_exported() {
         .into_iter()
         .find(|b| b.contains(rejected))
         .unwrap();
-    assert!(body.contains(r#"{"metric":{"__name__":"watcher_up","host":"h","venue":"bybit","watcher":"w-rt"},"values":[1.0]"#));
+    assert!(body.contains(r#"{"metric":{"__name__":"watcher_up","account":"main","host":"h","venue":"bybit-testnet","watcher":"w-rt"},"values":[1.0]"#));
     // The start stays in step 2: no settle coin request, query-api never
     // asked again, nothing else sent to Bybit; the watcher stays up.
     walk(&clock, 10_000);
@@ -699,7 +700,7 @@ fn a_key_rejected_at_start_is_exported() {
     // load (U19a7; W3 from U19a9).
     let last = w.pushes().pop().unwrap();
     for c in ["W1", "W2", "W3", "W4"] {
-        let age = format!(r#"{{"metric":{{"__name__":"watcher_check_age_s","check":"{c}","#);
+        let age = format!(r#"{{"metric":{{"__name__":"watcher_check_age_s","account":"main","check":"{c}","#);
         assert!(last.contains(&age), "{c}: {last}");
     }
     drop(run);
@@ -936,7 +937,7 @@ fn a_key_rejected_at_start_is_told_on_telegram() {
     let body = format!(
         "워처 키가 거부됨(retCode 10010: Unmatched IP, please check your API key's bound IP addresses.). {KEY_TAIL}"
     );
-    let first = format!("[WATCH P1] bybit w-rt 11-15 07:13:20 KST\n{body}");
+    let first = format!("[WATCH P1] bybit-testnet main w-rt 11-15 07:13:20 KST\n{body}");
     assert_eq!(w.sent(), vec![first.clone()]);
     // The retry is due 5,000 ms later on the injected clock; the runtime's
     // tick wakes the sender for it, not real time.
@@ -979,7 +980,7 @@ fn a_start_refusal_after_the_sender_is_up_sends_one_watch_p1() {
     // One message reached the fake before the exit.
     let sent = w.sent();
     assert_eq!(sent.len(), 1, "{sent:?}");
-    assert!(sent[0].starts_with("[WATCH P1] bybit w-rt "), "{}", sent[0]);
+    assert!(sent[0].starts_with("[WATCH P1] bybit-testnet main w-rt "), "{}", sent[0]);
     assert!(sent[0].ends_with(&format!("\n{body}")), "{}", sent[0]);
     assert_eq!(w.lines_with("error: start refused: query-api"), 1);
     assert_eq!(w.lines_with("alert sender stopped: nothing left to send"), 1);
@@ -1052,7 +1053,7 @@ fn a_confirmed_mismatch_is_told_on_telegram_once() {
     std::thread::sleep(Duration::from_secs(3));
     let sent = w.sent();
     assert_eq!(sent.len(), 1, "{sent:?}");
-    assert!(sent[0].starts_with("[WATCH P1] bybit w-rt "), "{}", sent[0]);
+    assert!(sent[0].starts_with("[WATCH P1] bybit-testnet main w-rt "), "{}", sent[0]);
     assert!(
         sent[0].contains("\n워처 W1 불일치 확정 1건. OMS에 일반 주문 차단(watcher_mismatch)을 보내기 시작함"),
         "{}",
@@ -1403,7 +1404,7 @@ fn oms_silence_writes_the_marker_and_halts_the_oms_before_the_first_cancel_all()
     assert!(detail.ends_with(" s; watcher w-rt"), "{detail}");
     walk_kill(&clock, "the start notice", || !sent_with(&w, START_NOTICE).is_empty());
     let start = &sent_with(&w, START_NOTICE)[0];
-    assert!(start.starts_with("[WATCH P1] bybit w-rt "), "{start}");
+    assert!(start.starts_with("[WATCH P1] bybit-testnet main w-rt "), "{start}");
     assert!(
         start.contains("킬 마커: 씀. OMS 정지: admin.sock watcher_kill → latched). 워처 키로 미체결 0건 확인까지 1초마다 일괄 취소"),
         "{start}"
@@ -1634,7 +1635,7 @@ fn the_engine_is_paused_during_a_kill_and_resumes_after() {
     // notice needs K1, K2 and a position read).
     let from = seen.lock().unwrap().len();
     let beats = heartbeats(&w.monitor).len();
-    let age = |w: &World| w.pushed(r#"watcher_check_age_s","check":"W1"#).unwrap();
+    let age = |w: &World| w.pushed(r#"watcher_check_age_s","account":"main","check":"W1"#).unwrap();
     std::thread::sleep(Duration::from_millis(300));
     let (age0, t0) = (age(&w), clock.now_ms());
     // Until 5 cancel-alls (one per round_ms of 1,000 if the machine keeps
@@ -2701,7 +2702,7 @@ fn ten_minutes_of_failing_queries_send_at_most_12_p1_messages() {
     assert!(in_window <= 12, "{in_window} messages in [s, s + 600 s]: {:?}", w.sent());
     assert!(in_window >= 10, "{in_window} messages in [s, s + 600 s]: {:?}", w.sent());
     let sent = w.sent();
-    assert!(sent.iter().all(|t| t.starts_with("[WATCH P1] bybit w-rt ")), "{sent:?}");
+    assert!(sent.iter().all(|t| t.starts_with("[WATCH P1] bybit-testnet main w-rt ")), "{sent:?}");
     assert!(sent.last().unwrap().contains(FINAL_NOTICE), "{sent:?}");
     assert_eq!(sent_with(&w, START_NOTICE).len(), 1);
     assert_eq!(run.shutdown(), 0);

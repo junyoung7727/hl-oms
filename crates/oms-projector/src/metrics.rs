@@ -1,6 +1,6 @@
 //! The `oms_*` and `projector_*` series (ADR-026, design §5.4.5).
 //!
-//! Every series has the label `venue`; per-instrument series add `symbol`;
+//! Every series has the labels `venue` and `account`; per-instrument series add `symbol`;
 //! per-strategy series add `strategy`; `oms_limit` and `oms_limit_distance` add `kind` (and `symbol` for the
 //! per-instrument kinds). No order id is ever a label. Values are taken from
 //! the projector's replayed state, so they show the durable journal only.
@@ -15,6 +15,7 @@
 //! | `oms_open_orders`, `oms_in_doubt_orders`, `oms_parked_fills` | counts |
 //! | `oms_position_qty{symbol}` | account book position |
 //! | `oms_realized_pnl{symbol}`, `oms_upnl{symbol}` | average-cost method ([`crate::pnl`]); `oms_upnl` at the reference price, absent without one |
+//! | `oms_strategy_position_usdt{strategy,symbol}` | what the strategy holds by the journal, at the reference price or the last trade; a short is negative, a closed position 0 |
 //! | `oms_strategy_pnl_usdt{strategy,kind}` | the result since the journal began ([`crate::strategy_pnl`]): `kind` is `price`, `funding` or `fee`; every configured strategy and `unattributed` |
 //! | `oms_open_order_count`, `oms_open_order_notional_usdt`, `oms_open_order_age_s` `{strategy,symbol,side,state}` | open orders ([`open_order_groups`]): how many, their unfilled quantity × limit price, the age of the oldest; a group that emptied is pushed as 0 once |
 //! | `oms_account_value` | of the last margin report |
@@ -48,6 +49,7 @@ pub struct View<'a> {
     /// The groups of the last pass (one that emptied is pushed as 0).
     pub order_groups_seen: &'a BTreeSet<OrderGroup>,
     pub venue: &'a str,
+    pub account: &'a str,
     pub now_us: u64,
     pub up: bool,
     pub heartbeat_us: Option<u64>,
@@ -72,6 +74,7 @@ fn dec(v: i64) -> f64 {
 
 struct Out<'a> {
     venue: &'a str,
+    account: &'a str,
     ts_ms: i64,
     v: Vec<Sample>,
 }
@@ -80,6 +83,7 @@ impl Out<'_> {
     fn push(&mut self, name: &str, extra: &[(&str, &str)], value: f64) {
         let mut labels = BTreeMap::new();
         labels.insert("venue".to_string(), self.venue.to_string());
+        labels.insert("account".to_string(), self.account.to_string());
         for (k, val) in extra {
             labels.insert((*k).to_string(), (*val).to_string());
         }
@@ -175,6 +179,7 @@ pub fn samples(v: &View<'_>) -> Vec<Sample> {
     let core = v.core;
     let mut o = Out {
         venue: v.venue,
+        account: v.account,
         ts_ms: i64::try_from(v.now_us / 1000).unwrap_or(i64::MAX),
         v: Vec::new(),
     };
@@ -246,12 +251,15 @@ pub fn samples(v: &View<'_>) -> Vec<Sample> {
             o.push("oms_upnl", &[("symbol", sym)], u);
         }
     }
-    let mut results = v.strategy_pnl.totals(|sym| {
-        core.ref_px
-            .iter()
-            .find(|(i, _)| i.as_str() == sym)
-            .map(|(_, r)| dec(r.px.0))
-    });
+    let mark = |sym: &str| {
+        let r = core.ref_px.iter().find(|(i, _)| i.as_str() == sym);
+        r.map(|(_, r)| dec(r.px.0))
+    };
+    // From the journal, so a strategy that is not running still shows what it holds.
+    for (strategy, sym, value) in v.strategy_pnl.notionals(mark) {
+        o.push("oms_strategy_position_usdt", &[("strategy", strategy), ("symbol", sym)], value);
+    }
+    let mut results = v.strategy_pnl.totals(mark);
     results.entry(UNATTRIBUTED.to_string()).or_default();
     for s in core.config.strategies.keys() {
         results.entry(s.to_string()).or_default();

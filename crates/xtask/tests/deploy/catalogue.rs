@@ -306,16 +306,16 @@ fn a_catalogue_row_without_its_source_literal_fails() {
     let mut t = Tree::real();
     t.replace(
         CATALOGUE,
-        "labels = [\"venue\"]\nsource = \"crates/oms-projector/src/projector.rs\"",
-        "labels = [\"venue\"]\nsource = \"crates/oms-projector/src/metrics.rs\"",
+        "labels = [\"venue\", \"account\"]\nsource = \"crates/oms-projector/src/projector.rs\"",
+        "labels = [\"venue\", \"account\"]\nsource = \"crates/oms-projector/src/metrics.rs\"",
     );
     assert_rules(&check(&t), &["R2"]);
     // Only the exact name of the other repository stands for its files.
     let mut t = Tree::real();
     t.replace(
         CATALOGUE,
-        "labels = [\"venue\"]\nsource = \"crates/oms-projector/src/projector.rs\"",
-        "labels = [\"venue\"]\nsource = \"quant-data-platforms\"",
+        "labels = [\"venue\", \"account\"]\nsource = \"crates/oms-projector/src/projector.rs\"",
+        "labels = [\"venue\", \"account\"]\nsource = \"quant-data-platforms\"",
     );
     assert_rules(&check(&t), &["R2"]);
     // A file the check does not read.
@@ -330,8 +330,8 @@ fn a_catalogue_row_without_its_source_literal_fails() {
     let mut t = Tree::real();
     t.replace(
         CATALOGUE,
-        "name = \"obs_push_queue_lines\"\nlabels = [\"service\", \"venue\", \"endpoint\"]\nsource = \"crates/obs-push/src/lib.rs\"\n",
-        "name = \"obs_push_queue_lines\"\nlabels = [\"service\", \"venue\", \"endpoint\"]\n",
+        "name = \"obs_push_queue_lines\"\nlabels = [\"service\", \"venue\", \"account\", \"endpoint\"]\nsource = \"crates/obs-push/src/lib.rs\"\n",
+        "name = \"obs_push_queue_lines\"\nlabels = [\"service\", \"venue\", \"account\", \"endpoint\"]\n",
     );
     assert_rules(&check(&t), &["R2"]);
     let mut t = Tree::real();
@@ -348,7 +348,7 @@ fn a_name_with_two_writers_fails() {
     // A quant-data-platform metric that hl-oms also pushes.
     let mut t = Tree::real();
     let text = format!(
-        "{}\n[[metric]]\nname = \"oms_up\"\nlabels = [\"venue\"]\nsource = \"quant-data-platform\"\n",
+        "{}\n[[metric]]\nname = \"oms_up\"\nlabels = [\"venue\", \"account\"]\nsource = \"quant-data-platform\"\n",
         t.files[CATALOGUE]
     );
     t.set(CATALOGUE, &text);
@@ -384,34 +384,35 @@ fn a_name_with_two_writers_fails() {
 /// (`crates/oms-projector/src/metrics.rs`; `journal_disk_free_bytes` in
 /// `projector.rs`).
 const PROJECTOR: &[(&str, &[&str])] = &[
-    ("oms_up", &["venue"]),
-    ("oms_heartbeat_ts", &["venue"]),
-    ("oms_journal_durable_seq", &["venue"]),
-    ("projector_lag_records", &["venue"]),
-    ("projector_cursor_seq", &["venue"]),
-    ("projector_pending_lines", &["venue"]),
-    ("projector_unconfirmed_records", &["venue"]),
-    ("projector_tail_error", &["venue"]),
-    ("projector_caught_up", &["venue"]),
-    ("projector_rejected_lines", &["venue"]),
-    ("oms_halt", &["venue"]),
-    ("oms_holds", &["venue", "reason"]),
-    ("oms_open_orders", &["venue"]),
-    ("oms_in_doubt_orders", &["venue"]),
-    ("oms_parked_fills", &["venue"]),
-    ("oms_position_qty", &["venue", "symbol"]),
-    ("oms_realized_pnl", &["venue", "symbol"]),
-    ("oms_upnl", &["venue", "symbol"]),
-    ("oms_account_value", &["venue"]),
-    ("oms_margin_ratio", &["venue", "symbol"]),
-    ("oms_limit", &["venue", "kind", "symbol"]),
-    ("oms_limit_distance", &["venue", "kind", "symbol"]),
-    ("journal_disk_free_bytes", &["venue"]),
-    ("oms_strategy_pnl_usdt", &["venue", "strategy", "kind"]),
-    ("oms_open_order_count", &["venue", "strategy", "symbol", "side", "state"]),
-    ("oms_open_order_notional_usdt", &["venue", "strategy", "symbol", "side", "state"]),
-    ("oms_open_order_age_s", &["venue", "strategy", "symbol", "side", "state"]),
-    ("oms_account_mm_ratio", &["venue"]),
+    ("oms_up", &["venue", "account"]),
+    ("oms_heartbeat_ts", &["venue", "account"]),
+    ("oms_journal_durable_seq", &["venue", "account"]),
+    ("projector_lag_records", &["venue", "account"]),
+    ("projector_cursor_seq", &["venue", "account"]),
+    ("projector_pending_lines", &["venue", "account"]),
+    ("projector_unconfirmed_records", &["venue", "account"]),
+    ("projector_tail_error", &["venue", "account"]),
+    ("projector_caught_up", &["venue", "account"]),
+    ("projector_rejected_lines", &["venue", "account"]),
+    ("oms_halt", &["venue", "account"]),
+    ("oms_holds", &["venue", "account", "reason"]),
+    ("oms_open_orders", &["venue", "account"]),
+    ("oms_in_doubt_orders", &["venue", "account"]),
+    ("oms_parked_fills", &["venue", "account"]),
+    ("oms_position_qty", &["venue", "account", "symbol"]),
+    ("oms_realized_pnl", &["venue", "account", "symbol"]),
+    ("oms_upnl", &["venue", "account", "symbol"]),
+    ("oms_account_value", &["venue", "account"]),
+    ("oms_margin_ratio", &["venue", "account", "symbol"]),
+    ("oms_limit", &["venue", "account", "kind", "symbol"]),
+    ("oms_limit_distance", &["venue", "account", "kind", "symbol"]),
+    ("journal_disk_free_bytes", &["venue", "account"]),
+    ("oms_strategy_pnl_usdt", &["venue", "account", "strategy", "kind"]),
+    ("oms_strategy_position_usdt", &["venue", "account", "strategy", "symbol"]),
+    ("oms_open_order_count", &["venue", "account", "strategy", "symbol", "side", "state"]),
+    ("oms_open_order_notional_usdt", &["venue", "account", "strategy", "symbol", "side", "state"]),
+    ("oms_open_order_age_s", &["venue", "account", "strategy", "symbol", "side", "state"]),
+    ("oms_account_mm_ratio", &["venue", "account"]),
 ];
 
 /// The series the watcher exports and the labels it gives them, besides
@@ -461,7 +462,7 @@ fn every_projector_and_watcher_series_is_catalogued() {
     let doc = &p.toml[CATALOGUE];
     for (name, labels, file) in WATCHER {
         let mut want: BTreeSet<String> = labels.iter().map(|l| l.to_string()).collect();
-        want.extend(["venue", "host", "watcher"].map(String::from));
+        want.extend(["venue", "account", "host", "watcher"].map(String::from));
         assert_eq!(c.metrics.get(*name), Some(&(Writer::Hl, want)), "{name}");
         let row = doc["metric"]
             .as_array()
@@ -482,7 +483,7 @@ fn every_projector_and_watcher_series_is_catalogued() {
     let mut t = Tree::real();
     t.replace(
         CATALOGUE,
-        "[[metric]]\nname = \"oms_parked_fills\"\nlabels = [\"venue\"]\nsource = \"crates/oms-projector/src/metrics.rs\"\n",
+        "[[metric]]\nname = \"oms_parked_fills\"\nlabels = [\"venue\", \"account\"]\nsource = \"crates/oms-projector/src/metrics.rs\"\n",
         "",
     );
     let f = check(&t);
@@ -492,7 +493,7 @@ fn every_projector_and_watcher_series_is_catalogued() {
     let mut t = Tree::real();
     t.replace(
         CATALOGUE,
-        "[[metric]]\nname = \"watcher_kill_halt_owed\"\nlabels = [\"venue\", \"host\", \"watcher\"]\nsource = \"crates/watcher/src/runtime.rs\"\n",
+        "[[metric]]\nname = \"watcher_kill_halt_owed\"\nlabels = [\"venue\", \"account\", \"host\", \"watcher\"]\nsource = \"crates/watcher/src/runtime.rs\"\n",
         "",
     );
     let f = check(&t);
