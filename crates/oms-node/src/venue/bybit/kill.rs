@@ -386,16 +386,16 @@ impl Notice {
             let err = self
                 .last_error
                 .as_deref()
-                .map(|e| format!(" 마지막 오류: {e}"))
+                .map(|e| format!("\n상세: 마지막 오류: {e}"))
                 .unwrap_or_default();
             format!(
-                "킬 루프 {r}회차: 남은 미체결 {}, 일괄 취소 {k}회.{err}",
+                "킬 루프 {r}회차: 남은 미체결 {}, 일괄 취소 {k}회{err}",
                 self.remaining
             )
         };
         match self.kind {
             NoticeKind::Start => format!(
-                "킬 루프 시작({}: {}). 모든 주문 거절, 미체결 0건 확인까지 {}초마다 일괄 취소. 포지션은 닫지 않음\n{}",
+                "킬 루프 시작\n영향: 모든 주문을 거절하고 걸린 주문을 취소, 포지션은 닫지 않음\n할 일: 정리 완료 알림을 기다린 뒤 원인을 확인한다(런북 7.12)\n상세: {}: {}\n진행: 미체결 0건 확인까지 {}초마다 일괄 취소\n진행: {}",
                 source_text(ctx.source),
                 ctx.note,
                 secs(ctx.timing.round_ms),
@@ -403,7 +403,7 @@ impl Notice {
             ),
             NoticeKind::Change | NoticeKind::Repeat => progress(),
             NoticeKind::Final => format!(
-                "킬 루프 정리 완료: 미체결 0건 확인 뒤 {}초 동안 늦은 접수 없음({r}회차, 일괄 취소 {k}회). 해제는 운영자만: omsctl clear-hold --reason kill --note …",
+                "킬 루프 정리 완료\n할 일: 원인을 확인한 뒤 omsctl clear-hold --reason kill --note …. 운영자만 푼다\n상세: 미체결 0건 확인 뒤 {}초 동안 늦은 접수 없음({r}회차, 일괄 취소 {k}회)",
                 secs(ctx.timing.watch_ms)
             ),
         }
@@ -1096,7 +1096,7 @@ mod tests {
         };
         assert_eq!(
             n.text(&ctx),
-            "킬 루프 시작(워처: W5: no heartbeat). 모든 주문 거절, 미체결 0건 확인까지 1초마다 일괄 취소. 포지션은 닫지 않음\n킬 루프 1회차: 남은 미체결 모름: not counted yet, 일괄 취소 0회."
+            "킬 루프 시작\n영향: 모든 주문을 거절하고 걸린 주문을 취소, 포지션은 닫지 않음\n할 일: 정리 완료 알림을 기다린 뒤 원인을 확인한다(런북 7.12)\n상세: 워처: W5: no heartbeat\n진행: 미체결 0건 확인까지 1초마다 일괄 취소\n진행: 킬 루프 1회차: 남은 미체결 모름: not counted yet, 일괄 취소 0회"
         );
         let n = Notice {
             kind: NoticeKind::Change,
@@ -1107,7 +1107,7 @@ mod tests {
         };
         assert_eq!(
             n.text(&ctx),
-            "킬 루프 4회차: 남은 미체결 2건, 일괄 취소 4회. 마지막 오류: HTTP 500"
+            "킬 루프 4회차: 남은 미체결 2건, 일괄 취소 4회\n상세: 마지막 오류: HTTP 500"
         );
         let n = Notice {
             kind: NoticeKind::Final,
@@ -1118,7 +1118,7 @@ mod tests {
         };
         assert_eq!(
             n.text(&ctx),
-            "킬 루프 정리 완료: 미체결 0건 확인 뒤 30초 동안 늦은 접수 없음(3회차, 일괄 취소 3회). 해제는 운영자만: omsctl clear-hold --reason kill --note …"
+            "킬 루프 정리 완료\n할 일: 원인을 확인한 뒤 omsctl clear-hold --reason kill --note …. 운영자만 푼다\n상세: 미체결 0건 확인 뒤 30초 동안 늦은 접수 없음(3회차, 일괄 취소 3회)"
         );
     }
 
@@ -1535,7 +1535,7 @@ mod tests {
         let n = r.notices();
         assert_eq!(n.len(), 3, "start, the count 1, final: {n:#?}");
         assert!(
-            n[1].starts_with("킬 루프 1회차: 남은 미체결 1건, 일괄 취소 1회."),
+            n[1].starts_with("킬 루프 1회차: 남은 미체결 1건, 일괄 취소 1회"),
             "{}",
             n[1]
         );
@@ -1719,7 +1719,7 @@ mod tests {
             "{kill} kill-loop messages: {texts:#?}"
         );
         assert!(
-            texts.iter().all(|t| t.starts_with(crate::alerts::PREFIX)),
+            texts.iter().all(|t| t.ends_with(crate::alerts::PREFIX)),
             "{texts:#?}"
         );
         r.at_most_two_per_second();
@@ -1792,7 +1792,7 @@ mod tests {
         tokio::time::sleep(Duration::from_millis(50)).await;
         let n = r.notices();
         assert_eq!(n.len(), 2, "only the newest change waited: {n:#?}");
-        assert!(n[0].starts_with("킬 루프 시작("), "{}", n[0]);
+        assert!(n[0].starts_with("킬 루프 시작\n"), "{}", n[0]);
         assert!(
             n[1].starts_with("킬 루프 6회차: 남은 미체결 4건"),
             "{}",

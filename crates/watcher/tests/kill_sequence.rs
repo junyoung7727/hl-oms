@@ -13,7 +13,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 use serde_json::{Value, json};
-use watcher::alert::{MSG_LIMIT, message, split};
+use watcher::alert::{MSG_LIMIT, Look, render, split};
 use watcher::clock::{Clock, ManualClock, Steady};
 use watcher::config::Kill as KillCfg;
 use watcher::kill::{
@@ -658,7 +658,7 @@ fn both_failed_says_oms_stop_failed_in_the_start_notice() {
     );
     let start = notice_text(&r.notices()[0], &header);
     assert!(
-        start.starts_with(&format!("워처 킬 시작({header}). ")),
+        start.starts_with("워처 킬 시작\n") && start.ends_with("\n할 일: OMS 정지 실패: OMS가 새 주문을 낼 수 있음. OMS 키 폐기(X8 절차)를 검토"),
         "{start}"
     );
 
@@ -854,7 +854,7 @@ fn an_oms_that_answers_during_the_loop_is_latched_at_once() {
     );
     assert_eq!(
         notice_text(&late[0], ""),
-        "늦은 정지: OMS가 다시 답해 watcher_kill로 래치함(latched)"
+        "늦은 정지: OMS가 다시 답해 watcher_kill로 래치함\n상세: latched"
     );
     // No further halt, however long the loop runs; no cancel-all left.
     let now = r.drive(now, now + 60_000, latched, 1, Err("unexpected"));
@@ -1005,7 +1005,7 @@ fn abort_text(steps: &[Step]) -> String {
 #[test]
 fn abort_before_the_loop_tells_the_steps_done() {
     let silence = "W5: OMS /api/status 무응답 10초, 마지막 정상 응답 11-15 07:13:10 KST";
-    let tail = "로 워처 킬 중단(일괄 취소 전). OMS가 아직 주문을 낼 수 있음";
+    let tail = "로 워처 킬 중단(일괄 취소 전)";
     // During K1.
     let mut r = Run::new(true);
     let steps = r.k.abort(T0 + 100, AbortWhy::Shutdown);
@@ -1013,7 +1013,7 @@ fn abort_before_the_loop_tells_the_steps_done() {
     assert_eq!(
         text,
         format!(
-            "{silence}. 킬 마커: 진행 중. OMS 정지: 진행 중.\n워처 종료{tail}\n{NOT_READ_ON_ABORT}"
+            "워처 종료{tail}\n영향: OMS가 아직 주문을 낼 수 있음\n할 일: OMS와 거래소의 주문을 바로 확인한다(런북 7.18)\n상세: {silence}\n상세: 킬 마커: 진행 중\n상세: OMS 정지: 진행 중\n상세: {NOT_READ_ON_ABORT}"
         )
     );
     assert_eq!(r.k.stage(), Stage::Ended);
@@ -1040,7 +1040,7 @@ fn abort_before_the_loop_tells_the_steps_done() {
     assert_eq!(
         abort_text(&steps),
         format!(
-            "{silence}. 킬 마커: 씀. OMS 정지: 진행 중.\n워처 시작 거부: the OMS reads its kill marker at none{tail}\n{NOT_READ_ON_ABORT}"
+            "워처 시작 거부{tail}\n영향: OMS가 아직 주문을 낼 수 있음\n할 일: OMS와 거래소의 주문을 바로 확인한다(런북 7.18)\n상세: the OMS reads its kill marker at none\n상세: {silence}\n상세: 킬 마커: 씀\n상세: OMS 정지: 진행 중\n상세: {NOT_READ_ON_ABORT}"
         )
     );
     assert_eq!(r.k.halt_open(), None);
@@ -1053,7 +1053,7 @@ fn abort_before_the_loop_tells_the_steps_done() {
     let text = abort_text(&r.k.abort(T0 + 300, AbortWhy::Shutdown));
     assert!(
         text.starts_with(&format!(
-            "{silence}. 킬 마커: 쓰지 못함(PermissionDenied). OMS 정지: watcher_kill 실패(no socket) → systemctl stop {UNIT}: 진행 중.\n워처 종료{tail}"
+            "워처 종료{tail}\n영향: OMS가 아직 주문을 낼 수 있음\n할 일: OMS와 거래소의 주문을 바로 확인한다(런북 7.18)\n상세: {silence}\n상세: 킬 마커: 쓰지 못함(PermissionDenied)\n상세: OMS 정지: watcher_kill 실패(no socket) → systemctl stop {UNIT}: 진행 중\n"
         )),
         "{text}"
     );
@@ -1185,7 +1185,7 @@ fn a_start_notice_with_the_longest_header_fits_one_part() {
             "{start}\n{}",
             position_block(&Positions::Rows(rows(20)), "11-15 07:13:20 KST")
         );
-        let msg = message(&name, T0, &body);
+        let msg = render(Look::Critical, &name, T0, &body);
         let units = msg.encode_utf16().count();
         eprintln!("start notice ({c}, {secs} s) with 20 plausible rows: {units} UTF-16 units");
         assert!(units <= MSG_LIMIT, "{units} units");
@@ -1198,7 +1198,7 @@ fn a_start_notice_with_the_longest_header_fits_one_part() {
             "{start}\n{}",
             position_block(&Positions::Rows(longest_rows(20)), "11-15 07:13:20 KST")
         );
-        let msg = message(&name, T0, &body);
+        let msg = render(Look::Critical, &name, T0, &body);
         eprintln!(
             "start notice ({c}, {secs} s) with 20 longest rows: {} UTF-16 units",
             msg.encode_utf16().count()

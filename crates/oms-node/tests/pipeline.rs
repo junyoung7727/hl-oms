@@ -311,7 +311,7 @@ fn no_alert_for_a_batch_that_failed_to_flush() {
     assert!(t[1].contains("운영자가 계좌를 중지함") && t[1].contains("first-halt"), "{}", t[1]);
     rig.push(Input::Operator(OperatorCmd::Resume { scope: Scope::Account, note: "r".into() }));
     let t = wait_texts(&f, 3);
-    assert!(t[2].contains("해소: ") && t[2].contains("first-halt"), "{}", t[2]);
+    assert!(t[2].starts_with("🟢 해소 | 운영자가 계좌를 중지함\n"), "{}", t[2]);
     assert!(a.flush_for(Duration::from_secs(2)));
     let before = telegram_texts(&f).len();
     let durable_before = rig.shared.durable_seq.load(Ordering::SeqCst);
@@ -325,7 +325,8 @@ fn no_alert_for_a_batch_that_failed_to_flush() {
     assert_eq!(new.len(), 1, "{new:?}");
     let reason = rig.fatal.reason().unwrap();
     assert!(reason.starts_with("commit failed: "), "{reason}");
-    assert!(new[0].ends_with(&alerts::fatal_text(&reason, durable_before)), "{}", new[0]);
+    assert!(new[0].contains("| OMS가 치명 오류로 멈춤\n") && new[0].contains(&format!("상세: {reason}\n")), "{}", new[0]);
+    assert!(new[0].contains(&format!("마지막 저널 seq {durable_before}\n")), "{}", new[0]);
     assert!(!all.iter().any(|t| t.contains("SECOND-HALT-NOTE")), "{all:?}");
     assert!(rig.published.read().core.halt_account.is_none());
     rig.stop();

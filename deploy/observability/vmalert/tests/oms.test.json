@@ -32,7 +32,8 @@
         "account": "main"
        },
        "exp_annotations": {
-        "summary": "지난 24시간의 속도로 저널 파일 시스템(/mnt/nvme/hl-oms-journal)이 7일 안에 찬다. 공간을 늘릴 계획을 세운다. 저널 파일은 지우지 않는다."
+        "summary": "저널 디스크가 7일 안에 찬다",
+        "action": "공간을 늘릴 계획을 세운다. 저널 파일은 지우지 않는다. 위치: /mnt/nvme/hl-oms-journal"
        }
       }
      ]
@@ -73,7 +74,9 @@
         "account": "main"
        },
        "exp_annotations": {
-        "summary": "지난 24시간의 속도로 저널 파일 시스템이 2일 안에 찬다. 지금 공간을 만든다. 여유가 1 GiB보다 작으면 OMS가 새 주문을 모두 거절하고(storage_low), 차면 쓰기가 실패해 OMS가 종료 코드 2로 멈춘다."
+        "summary": "저널 디스크가 2일 안에 찬다",
+        "impact": "여유가 1 GiB보다 작으면 OMS가 새 주문을 모두 거절하고(storage_low), 차면 종료 코드 2로 멈춘다",
+        "action": "지금 공간을 만든다. 저널 파일은 지우지 않는다"
        }
       }
      ]
@@ -108,7 +111,9 @@
         "account": "main"
        },
        "exp_annotations": {
-        "summary": "bybit-testnet 프로젝터가 5분 동안 저널 디스크 여유(journal_disk_free_bytes)를 보내지 않았다. 그동안 저널 남은 일수 알림은 울릴 수 없다. journalctl -u oms-projector에서 statvfs 경고를 본다."
+        "summary": "저널 디스크의 여유 값이 5분 동안 오지 않는다",
+        "impact": "그동안 저널 남은 일수 알림이 울리지 않는다",
+        "action": "journalctl -u oms-projector에서 statvfs 경고를 본다"
        }
       }
      ]
@@ -143,7 +148,9 @@
         "account": "main"
        },
        "exp_annotations": {
-        "summary": "bybit-testnet OMS가 30초 넘게 상태 API에 답하지 않는다. 계획된 정지(런북 3.3)나 재부팅 뒤(3.2)가 아니면 systemctl status oms-node와 journalctl -u oms-node로 종료 원인을 보고 사람이 다시 띄운다(런북 1)."
+        "summary": "OMS가 30초 넘게 답하지 않는다",
+        "impact": "새 주문이 나가지 않는다",
+        "action": "계획된 정지(런북 3.3)나 재부팅 뒤(3.2)가 아니면 systemctl status oms-node와 journalctl -u oms-node로 원인을 보고 사람이 다시 띄운다"
        }
       }
      ]
@@ -182,7 +189,9 @@
         "account": "main"
        },
        "exp_annotations": {
-        "summary": "bybit-testnet OMS가 30초 넘게 상태 API에 답하지 않는다. 계획된 정지(런북 3.3)나 재부팅 뒤(3.2)가 아니면 systemctl status oms-node와 journalctl -u oms-node로 종료 원인을 보고 사람이 다시 띄운다(런북 1)."
+        "summary": "OMS가 30초 넘게 답하지 않는다",
+        "impact": "새 주문이 나가지 않는다",
+        "action": "계획된 정지(런북 3.3)나 재부팅 뒤(3.2)가 아니면 systemctl status oms-node와 journalctl -u oms-node로 원인을 보고 사람이 다시 띄운다"
        }
       }
      ]
@@ -235,7 +244,9 @@
         "account": "main"
        },
        "exp_annotations": {
-        "summary": "bybit-testnet 프로젝터의 값이 2분 동안 없다. 그동안 OMS 지표와 oms_* 알림(OmsDown 포함)이 모두 조용하고 OMS·워처의 직접 알림만 남는다. systemctl status oms-projector와 journalctl -u oms-projector를 본다."
+        "summary": "OMS 지표가 2분 동안 오지 않는다",
+        "impact": "OmsDown을 포함한 OMS 알림이 모두 울리지 않는다. OMS와 워처의 직접 알림만 남는다",
+        "action": "systemctl status oms-projector와 journalctl -u oms-projector를 본다"
        }
       }
      ]
@@ -269,7 +280,9 @@
         "reason": "kill_latched"
        },
        "exp_annotations": {
-        "summary": "OMS에 래치 보류 kill_latched가 걸렸다. 새 주문이 거절된다. 원인을 본 뒤 런북 6장의 해제 표를 따른다(7.12~7.18). storage_low만은 사람이 공간을 만들면 다음 측정(5초)에 스스로 풀린다."
+        "summary": "OMS에 보류 kill_latched가 걸렸다",
+        "impact": "새 주문이 거절된다. 사람이 풀 때까지 이어진다",
+        "action": "원인을 본 뒤 런북 6장의 해제 표를 따른다(7.12~7.18). storage_low는 공간을 만들면 5초 안에 풀린다"
        }
       }
      ]
@@ -307,7 +320,9 @@
         "reason": "kill_latched"
        },
        "exp_annotations": {
-        "summary": "OMS에 래치 보류 kill_latched가 걸렸다. 새 주문이 거절된다. 원인을 본 뒤 런북 6장의 해제 표를 따른다(7.12~7.18). storage_low만은 사람이 공간을 만들면 다음 측정(5초)에 스스로 풀린다."
+        "summary": "OMS에 보류 kill_latched가 걸렸다",
+        "impact": "새 주문이 거절된다. 사람이 풀 때까지 이어진다",
+        "action": "원인을 본 뒤 런북 6장의 해제 표를 따른다(7.12~7.18). storage_low는 공간을 만들면 5초 안에 풀린다"
        }
       },
       {
@@ -318,7 +333,9 @@
         "reason": "kill_latched"
        },
        "exp_annotations": {
-        "summary": "OMS에 래치 보류 kill_latched가 걸렸다. 새 주문이 거절된다. 원인을 본 뒤 런북 6장의 해제 표를 따른다(7.12~7.18). storage_low만은 사람이 공간을 만들면 다음 측정(5초)에 스스로 풀린다."
+        "summary": "OMS에 보류 kill_latched가 걸렸다",
+        "impact": "새 주문이 거절된다. 사람이 풀 때까지 이어진다",
+        "action": "원인을 본 뒤 런북 6장의 해제 표를 따른다(7.12~7.18). storage_low는 공간을 만들면 5초 안에 풀린다"
        }
       }
      ]
@@ -408,7 +425,9 @@
         "reason": "unmonitored"
        },
        "exp_annotations": {
-        "summary": "OMS가 2분 넘게 unmonitored다: 워처의 하트비트가 오지 않는다. OMS는 새 일반 주문을 거절하고 unmonitored_cancel_us(기본 60초) 뒤 걸린 일반 주문을 스스로 취소했다. systemctl status watcher와 journalctl -u watcher를 본다(런북 3.1)."
+        "summary": "워처의 신호가 2분 넘게 OMS에 오지 않는다",
+        "impact": "새 일반 주문을 거절한다. 60초(unmonitored_cancel_us) 뒤 걸린 일반 주문도 취소했다",
+        "action": "systemctl status watcher와 journalctl -u watcher를 본다(런북 3.1)"
        }
       }
      ]
@@ -476,7 +495,9 @@
         "reason": "unmonitored"
        },
        "exp_annotations": {
-        "summary": "OMS가 2분 넘게 unmonitored다: 워처의 하트비트가 오지 않는다. OMS는 새 일반 주문을 거절하고 unmonitored_cancel_us(기본 60초) 뒤 걸린 일반 주문을 스스로 취소했다. systemctl status watcher와 journalctl -u watcher를 본다(런북 3.1)."
+        "summary": "워처의 신호가 2분 넘게 OMS에 오지 않는다",
+        "impact": "새 일반 주문을 거절한다. 60초(unmonitored_cancel_us) 뒤 걸린 일반 주문도 취소했다",
+        "action": "systemctl status watcher와 journalctl -u watcher를 본다(런북 3.1)"
        }
       }
      ]
@@ -522,7 +543,9 @@
         "reason": "link_down"
        },
        "exp_annotations": {
-        "summary": "OMS의 보류 link_down가 5분 넘게 풀리지 않아 거래가 멈췄다. link_down·resync는 거래소 연결, in_doubt는 결과 불명 주문, no_config·venue_setting·account_mode는 설정과 거래소 계정 설정을 본다(런북 7장)."
+        "summary": "OMS의 보류 link_down가 5분 넘게 풀리지 않는다",
+        "impact": "거래가 멈췄다",
+        "action": "link_down과 resync는 거래소 연결, in_doubt는 결과 모르는 주문, 나머지는 설정과 거래소 계정을 본다(런북 7장)"
        }
       }
      ]
@@ -584,7 +607,9 @@
         "reason": "link_down"
        },
        "exp_annotations": {
-        "summary": "OMS의 보류 link_down가 5분 넘게 풀리지 않아 거래가 멈췄다. link_down·resync는 거래소 연결, in_doubt는 결과 불명 주문, no_config·venue_setting·account_mode는 설정과 거래소 계정 설정을 본다(런북 7장)."
+        "summary": "OMS의 보류 link_down가 5분 넘게 풀리지 않는다",
+        "impact": "거래가 멈췄다",
+        "action": "link_down과 resync는 거래소 연결, in_doubt는 결과 모르는 주문, 나머지는 설정과 거래소 계정을 본다(런북 7장)"
        }
       }
      ]
@@ -624,7 +649,9 @@
         "reason": "operator_account"
        },
        "exp_annotations": {
-        "summary": "운영자가 계좌를 멈췄다(operator_account). 다시 거래하려면 resume(런북 6장)."
+        "summary": "운영자가 계좌를 멈췄다",
+        "impact": "새 주문을 거절한다",
+        "action": "다시 거래하려면 omsctl resume(런북 6장)"
        }
       }
      ]
@@ -695,7 +722,8 @@
         "symbol": "BTCUSDT"
        },
        "exp_annotations": {
-        "summary": "OMS 한도 position_max BTCUSDT를 이미 넘었다(거리 < 0). 지표 oms_limit_distance로 거리를 보고 포지션이나 주문을 줄인다. daily_traded는 줄여도 풀리지 않는다: 원인을 찾은 뒤 reducing이 걸려 있으면 clear-reduce, 아니면 rebase-day(런북 7.8)."
+        "summary": "OMS 한도 position_max BTCUSDT를 넘었다",
+        "action": "oms_limit_distance로 거리를 보고 포지션이나 주문을 줄인다. daily_traded는 줄여도 풀리지 않으므로 런북 7.8을 따른다"
        }
       }
      ]
@@ -725,7 +753,8 @@
         "kind": "open_orders"
        },
        "exp_annotations": {
-        "summary": "OMS 한도 open_orders 를 이미 넘었다(거리 < 0). 지표 oms_limit_distance로 거리를 보고 포지션이나 주문을 줄인다. daily_traded는 줄여도 풀리지 않는다: 원인을 찾은 뒤 reducing이 걸려 있으면 clear-reduce, 아니면 rebase-day(런북 7.8)."
+        "summary": "OMS 한도 open_orders 를 넘었다",
+        "action": "oms_limit_distance로 거리를 보고 포지션이나 주문을 줄인다. daily_traded는 줄여도 풀리지 않으므로 런북 7.8을 따른다"
        }
       }
      ]
@@ -794,7 +823,8 @@
         "symbol": "BTCUSDT"
        },
        "exp_annotations": {
-        "summary": "OMS 한도 position_max BTCUSDT까지 10% 안 남았다. 전략이 한도에 붙어 있으면 계속 울린다."
+        "summary": "OMS 한도 position_max BTCUSDT까지 10%도 남지 않았다",
+        "action": "전략이 한도에 붙어 있으면 계속 울린다. 의도한 것인지 본다"
        }
       }
      ]
@@ -835,7 +865,8 @@
         "symbol": "BTCUSDT"
        },
        "exp_annotations": {
-        "summary": "OMS 한도 position_max BTCUSDT까지 10% 안 남았다. 전략이 한도에 붙어 있으면 계속 울린다."
+        "summary": "OMS 한도 position_max BTCUSDT까지 10%도 남지 않았다",
+        "action": "전략이 한도에 붙어 있으면 계속 울린다. 의도한 것인지 본다"
        }
       }
      ]
@@ -904,7 +935,9 @@
         "account": "main"
        },
        "exp_annotations": {
-        "summary": "주문에 붙이지 못한 체결(parked fill)이 5분 넘게 남아 있다. 포지션은 맞지만 주문별 기록이 비었다. omsctl로 그 체결을 보고 런북 7.2를 따른다."
+        "summary": "주문에 붙이지 못한 체결이 5분 넘게 남아 있다",
+        "impact": "포지션은 맞지만 주문별 기록이 비었다",
+        "action": "omsctl로 그 체결을 보고 런북 7.2를 따른다"
        }
       }
      ]
@@ -957,7 +990,9 @@
         "account": "main"
        },
        "exp_annotations": {
-        "summary": "프로젝터가 저널을 읽다 오류(체크섬 등)를 만나 그 뒤를 읽지 않는다. OMS 지표가 멈춘 값이다. journalctl -u oms-projector를 보고 oms-node verify로 저널을 검사한다."
+        "summary": "프로젝터가 저널을 읽다 멈췄다",
+        "impact": "OMS 지표가 멈춘 값이다",
+        "action": "journalctl -u oms-projector를 보고 oms-node verify로 저널을 검사한다"
        }
       }
      ]
@@ -992,7 +1027,9 @@
         "account": "main"
        },
        "exp_annotations": {
-        "summary": "프로젝터가 저널보다 1만 기록 넘게 뒤처졌다. OMS 지표와 oms_* 알림이 늦다. 프로젝터의 CPU·메모리와 VictoriaMetrics를 본다."
+        "summary": "프로젝터가 저널보다 1만 기록 넘게 뒤처졌다",
+        "impact": "OMS 지표와 알림이 늦다",
+        "action": "프로젝터의 CPU와 메모리, VictoriaMetrics를 본다"
        }
       }
      ]
@@ -1045,7 +1082,9 @@
         "account": "main"
        },
        "exp_annotations": {
-        "summary": "프로젝터가 10분 넘게 저널을 따라잡지 못했다. 그동안 oms_* 상태 값(보류, 포지션, 한도)이 없어 그 알림이 울릴 수 없다."
+        "summary": "프로젝터가 10분 넘게 저널을 따라잡지 못했다",
+        "impact": "보류, 포지션, 한도 값이 없어 그 알림이 울리지 않는다",
+        "action": "journalctl -u oms-projector를 본다"
        }
       }
      ]
@@ -1074,7 +1113,9 @@
         "account": "main"
        },
        "exp_annotations": {
-        "summary": "VictoriaLogs가 프로젝터의 사건 줄을 거절했다. 사건 타임라인에 구멍이 난다. journalctl -u oms-projector와 journalctl -u victorialogs를 본다."
+        "summary": "VictoriaLogs가 프로젝터의 사건 줄을 거절했다",
+        "impact": "사건 기록에 구멍이 난다",
+        "action": "journalctl -u oms-projector와 journalctl -u victorialogs를 본다"
        }
       }
      ]
@@ -1122,7 +1163,9 @@
         "endpoint": "vm"
        },
        "exp_annotations": {
-        "summary": "프로젝터가 VictoriaMetrics나 VictoriaLogs로 보내지 못한 줄을 버리고 있다. 거래 지표와 사건 줄에 구멍이 난다. 두 저장소가 살아 있는지(systemctl status victoriametrics victorialogs) 본다."
+        "summary": "프로젝터가 보내지 못한 줄을 버리고 있다",
+        "impact": "거래 지표와 사건 기록에 구멍이 난다",
+        "action": "systemctl status victoriametrics victorialogs로 두 저장소가 살아 있는지 본다"
        }
       }
      ]

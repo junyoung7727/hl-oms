@@ -396,8 +396,8 @@ fn a_clean_stop_sends_the_stop_notice_with_the_open_orders() {
     assert_eq!(env.stop_node(), 0, "{}", env.log_tail(10));
     let all = telegram_texts(&f);
     assert_eq!(all.len(), 2, "{all:?}");
-    assert!(all[0].contains("OMS 시작 (boot 1, config 1). 활성 조건 "), "{}", all[0]);
-    assert!(all[1].starts_with("[OMS P1] sim ") && all[1].ends_with("\nOMS 정상 종료. 걸린 주문 1개는 거래소에 남음"), "{}", all[1]);
+    assert!(all[0].contains("| OMS 시작\n") && all[0].contains("boot 1, config 1\n"), "{}", all[0]);
+    assert!(all[1].contains("| OMS 정상 종료\nOMS · sim\n") && all[1].contains("상세: 걸린 주문 1개는 거래소에 남음\n") && all[1].ends_with("[OMS P1]"), "{}", all[1]);
     assert!(env.log_tail(10).contains("alerts delivered before the exit"), "{}", env.log_tail(10));
 }
 
@@ -425,7 +425,7 @@ fn a_flush_failure_sends_one_fatal_alert_and_nothing_of_the_batch() {
     two_resting_plain_orders(&mut env);
     let texts = || telegram_texts(&f);
     assert!(env.wait(Duration::from_secs(5), || texts().len() == 1), "{:?}", texts());
-    assert!(texts()[0].contains("[OMS P1] sim ") && texts()[0].contains("OMS 시작 (boot 1, config 1)"), "{:?}", texts());
+    assert!(texts()[0].contains("| OMS 시작\nOMS · sim\n") && texts()[0].contains("boot 1, config 1\n"), "{:?}", texts());
     let st = env.status();
     assert_eq!(st["alerts"]["configured"], true, "{}", st["alerts"]);
     assert_eq!(st["alerts"]["queued"], 0, "{}", st["alerts"]);
@@ -442,10 +442,10 @@ fn a_flush_failure_sends_one_fatal_alert_and_nothing_of_the_batch() {
     assert_eq!(all.len(), 3, "start, fatal (500), fatal again: {all:?}");
     assert_eq!(all[1], all[2]);
     let fatal = &all[1];
-    assert!(fatal.contains("치명 종료: commit failed: ") && fatal.contains("노드가 멈춤(exit 2)"), "{fatal}");
+    assert!(fatal.contains("| OMS가 치명 오류로 멈춤\n") && fatal.contains("상세: commit failed: ") && fatal.contains("종료 코드 2, "), "{fatal}");
     // The last durable sequence: the margin reports after `seq` are
     // durable, the failed record is not.
-    let shown: u64 = fatal.split("마지막 내구 seq ").nth(1).and_then(|r| r.split('.').next()).and_then(|n| n.parse().ok()).unwrap();
+    let shown: u64 = fatal.split("마지막 저널 seq ").nth(1).and_then(|r| r.lines().next()).and_then(|n| n.parse().ok()).unwrap();
     assert!(shown >= seq, "{fatal}");
     let failed = env.journal_records().into_iter().find(|r| r.events.iter().any(|e| e.name() == "reducing_entered")).unwrap();
     assert!(shown < failed.seq, "{fatal}");
@@ -469,8 +469,8 @@ fn a_flush_failure_at_startup_exits_2_and_sends_the_fatal_message() {
     assert_eq!(env.wait_exit(Duration::from_secs(25)), Some(2), "{}", env.log_tail(10));
     let all = telegram_texts(&f);
     assert_eq!(all.len(), 1, "{all:?}");
-    assert!(all[0].starts_with("[OMS P1] sim "), "{}", all[0]);
-    assert!(all[0].contains("치명 종료: commit failed: ") && all[0].contains("노드가 멈춤(exit 2)"), "{}", all[0]);
+    assert!(all[0].contains("\nOMS · sim\n") && all[0].ends_with("[OMS P1]"), "{}", all[0]);
+    assert!(all[0].contains("| OMS가 치명 오류로 멈춤\n") && all[0].contains("상세: commit failed: ") && all[0].contains("종료 코드 2, "), "{}", all[0]);
     assert!(!all[0].contains("OMS 시작"), "{}", all[0]);
     assert!(env.log_tail(10).contains("alerts delivered before the exit"), "{}", env.log_tail(10));
 }
@@ -491,10 +491,10 @@ fn an_exit_3_after_activation_sends_one_start_failure_notice() {
     let all = telegram_texts(&f);
     let failed: Vec<&String> = all.iter().filter(|t| t.contains("OMS 시작 실패")).collect();
     assert_eq!(failed.len(), 1, "{all:?}");
-    assert!(failed[0].starts_with("[OMS P1] sim ") && failed[0].ends_with("\nOMS 시작 실패(exit 3): trading_socket"), "{}", failed[0]);
+    assert!(failed[0].contains("| OMS 시작 실패\nOMS · sim\n") && failed[0].contains("상세: trading_socket, 종료 코드 3\n"), "{}", failed[0]);
     // Only the start notice may have gone out before it.
     for t in &all {
-        assert!(t.contains("OMS 시작 실패") || t.contains("OMS 시작 (boot 1, config 1)"), "{t}");
+        assert!(t.contains("OMS 시작 실패") || t.contains("| OMS 시작\n"), "{t}");
         assert!(!t.contains("no-such-dir") && !t.contains("oms.sock") && !t.contains("ABCdef") && !t.contains("telegram.json"), "{t}");
     }
     assert!(env.log_tail(10).contains("alerts delivered before the exit"), "{}", env.log_tail(10));

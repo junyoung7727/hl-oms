@@ -598,8 +598,8 @@ oms_unit = "{UNIT}"
         })
     }
 
-    /// The fake Telegram's messages as `(prefix, body)`: the prefix is the
-    /// text up to its first `]` (`[OMS P1]`, `[WATCH P1]`).
+    /// The fake Telegram's messages as `(prefix, body)`: the prefix is
+    /// the tag that ends the last line (`[OMS P1]`, `[WATCH P1]`).
     pub fn telegram_messages(&self) -> Vec<(String, String)> {
         self.telegram
             .requests()
@@ -607,9 +607,9 @@ oms_unit = "{UNIT}"
             .filter(|r| r.path().ends_with("/sendMessage"))
             .filter_map(|r| serde_json::from_str::<Value>(&r.body_str()).ok())
             .filter_map(|v| v["text"].as_str().map(str::to_string))
-            .map(|t| match t.find(']') {
-                Some(i) => (t[..=i].to_string(), t[i + 1..].trim_start().to_string()),
-                None => (String::new(), t),
+            .map(|t| match t.rfind('[') {
+                Some(i) if t.ends_with(']') => (t[i..].to_string(), t[..i].to_string()),
+                _ => (String::new(), t),
             })
             .collect()
     }

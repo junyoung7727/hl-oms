@@ -89,8 +89,10 @@ fn alert(reqs: &[Request]) -> Value {
     list[0].clone()
 }
 
+/// All annotations, a line each: what the message shows.
 fn summary(a: &Value) -> String {
-    a["annotations"]["summary"].as_str().unwrap().to_string()
+    let text = |k: &str| a["annotations"][k].as_str().map(str::to_string);
+    [text("summary"), text("action"), text("detail")].into_iter().flatten().collect::<Vec<_>>().join("\n")
 }
 
 fn ok_fake() -> FakeHttp {
@@ -298,7 +300,7 @@ fn a_resolve_posts_the_same_labels_ending_now() {
     // endsAt ≤ now: Alertmanager reads the alert as resolved.
     assert_eq!(a["endsAt"], NOW);
     assert_eq!(a["startsAt"], NOW);
-    assert!(summary(&a).contains("crypto-lake-audit@bybit.service"));
+    assert_eq!(summary(&a), "레이크 감사(verify와 qdp 감사기) 다시 성공");
 
     let fake = ok_fake();
     let (r, _) = handle(&fake, "resolve", "oms-export.service", None);

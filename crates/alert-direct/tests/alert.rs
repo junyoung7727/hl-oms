@@ -8,8 +8,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use alert_direct::{
-    AlertConfig, AlertDirect, AlertHandle, Clock, ConfigError, Outbox, Repeat, Route,
-    SecondChannel, SendOutcome, TelegramConfig, split_message,
+    AlertConfig, AlertDirect, AlertHandle, Clock, ConfigError, Look, Outbox, Repeat, Route,
+    SecondChannel, SendOutcome, TelegramConfig, render, split_message,
 };
 use http_fake::{Answer, FakeHttp, dead_addr};
 
@@ -166,7 +166,7 @@ fn outbox_bound_and_drop_notice() {
     assert_eq!(sent.len(), 51);
     assert_eq!(sent[0], "m10");
     assert_eq!(sent[49], "m59");
-    assert_eq!(sent[50], "[MD P1] 전송 실패로 알림 10개를 버림");
+    assert_eq!(sent[50], dropped(10));
     assert_eq!(o.dropped(), 0);
     assert_eq!(o.dropped_total(), 10);
 }
@@ -201,7 +201,7 @@ fn outbox_outcomes() {
         },
         "[MD P1]",
     );
-    assert_eq!(calls, vec!["c", "[MD P1] 전송 실패로 알림 1개를 버림"]);
+    assert_eq!(calls, vec!["c".to_string(), dropped(1)]);
     assert_eq!(o.len(), 0);
 }
 
@@ -228,12 +228,12 @@ fn send_outcomes() {
     assert!(h.flush_for(Duration::from_secs(10)), "outbox empties");
     let t = texts(&f);
     assert_eq!(t.len(), 10, "{t:?}");
-    assert!(t[2].ends_with("\nkept"));
+    assert!(t[2].starts_with("🔵 알림 | kept\n"));
     assert!(
         t[2..9].iter().all(|x| x == &t[2]),
         "the same part is retried"
     );
-    assert_eq!(t[9], "[MD P1] 전송 실패로 알림 2개를 버림");
+    assert_eq!(t[9], dropped(2));
     let r = &f.requests()[0];
     assert_eq!(r.method, "POST");
     assert_eq!(r.path(), format!("/bot{TOKEN}/sendMessage"));
@@ -310,27 +310,48 @@ fn default_routes_are_telegram_and_pinned_ip() {
     );
 }
 
+/// The notice of `n` messages that a full outbox dropped.
+fn dropped(n: u64) -> String {
+    format!("🟠 주의 | 전송 실패로 알림 {n}개를 버림\n\n🔎 상세: 그동안의 상태는 대시보드로 본다\n\n[MD P1]")
+}
+
+#[test]
+fn a_message_tells_the_title_first_and_gives_each_label_its_sign() {
+    let body = "거래소 연결 끊김\n영향: 새 주문을 모두 거절\n할 일: 런북 7.5\n상세: 세션 3\n- a row\n근거: 저널 seq 41";
+    let at = |look| render(look, "[OMS P1]", "bybit:testnet", 1_763_500_000_000, body);
+    assert_eq!(
+        at(Look::Start),
+        "🔴 긴급 | 거래소 연결 끊김\nOMS · bybit:testnet\n\n⚠️ 영향: 새 주문을 모두 거절\n🔧 할 일: 런북 7.5\n🔎 상세: 세션 3\n- a row\n🧾 근거: 저널 seq 41\n\n🕒 11-19 06:06:40 KST · [OMS P1]"
+    );
+    assert!(at(Look::Lasting(3 * 3_600_000 + 5 * 60_000)).starts_with("🔴 3시간 5분째 | 거래소 연결 끊김\n"));
+    assert!(at(Look::Lasting(48_000)).starts_with("🔴 48초째 | "));
+    assert!(at(Look::Info).starts_with("🔵 알림 | "));
+    assert!(at(Look::Critical).starts_with("🔴 긴급 | "));
+    // The end repeats no instruction: there is nothing left to do.
+    assert_eq!(at(Look::Clear(720_000)), "🟢 해소 | 거래소 연결 끊김\nOMS · bybit:testnet\n\n⏱ 지속: 12분\n\n🕒 11-19 06:06:40 KST · [OMS P1]");
+}
+
 #[test]
 fn repeat_rule_with_injected_clock() {
     const MIN: i64 = 60_000;
     let mut r = Repeat::new(5 * MIN);
     assert_eq!(
         r.set("disk", Some("floor 1"), 0),
-        Some("floor 1".to_string())
+        Some((Look::Start, "floor 1".to_string()))
     );
     assert_eq!(r.set("disk", Some("floor 2"), 4 * MIN), None);
     assert_eq!(
         r.set("disk", Some("floor 3"), 5 * MIN),
-        Some("floor 3".to_string())
+        Some((Look::Lasting(5 * MIN), "floor 3".to_string()))
     );
     assert_eq!(r.set("disk", Some("floor 4"), 9 * MIN), None);
     assert_eq!(
         r.set("disk", Some("floor 5"), 10 * MIN),
-        Some("floor 5".to_string())
+        Some((Look::Lasting(10 * MIN), "floor 5".to_string()))
     );
     assert_eq!(
         r.set("disk", None, 11 * MIN),
-        Some("해소: floor 1".to_string())
+        Some((Look::Clear(11 * MIN), "floor 1".to_string()))
     );
     assert_eq!(r.set("disk", None, 12 * MIN), None);
     assert_eq!(r.set("other", None, 12 * MIN), None);
@@ -352,8 +373,9 @@ fn handle_set_uses_the_repeat_rule_and_the_prefix() {
     let t = texts(&f);
     assert_eq!(t.len(), 3, "{t:?}");
     // 1_763_500_000_000 ms = 2025-11-18 21:06:40 UTC = 11-19 06:06:40 KST.
-    assert_eq!(t[0], "[MD P1] bybit 11-19 06:06:40 KST\nfloor");
-    assert!(t[2].ends_with("\n해소: floor"));
+    assert_eq!(t[0], "🔴 긴급 | floor\nMD · bybit\n\n🕒 11-19 06:06:40 KST · [MD P1]");
+    assert_eq!(t[1], "🔴 5분째 | floor\nMD · bybit\n\n🕒 11-19 06:11:40 KST · [MD P1]");
+    assert_eq!(t[2], "🟢 해소 | floor\nMD · bybit\n\n⏱ 지속: 5분\n\n🕒 11-19 06:11:40 KST · [MD P1]");
 }
 
 #[test]
@@ -411,7 +433,7 @@ fn repeat_state_survives_restart() {
     assert!(h.flush_for(Duration::from_secs(5)));
     let t = texts(&f);
     assert_eq!(t.len(), 3);
-    assert!(t[2].ends_with("\n해소: ENOSPC"), "{}", t[2]);
+    assert!(t[2].starts_with("🟢 해소 | ENOSPC\n"), "{}", t[2]);
 }
 
 #[test]
@@ -568,8 +590,8 @@ fn second_channel_gets_every_message() {
     assert!(h.flush_for(Duration::from_secs(5)));
     let t = texts(&f);
     assert_eq!(t.len(), 4, "{t:?}");
-    assert!(t[0].ends_with("\none") && t[1].ends_with("\nstart"));
-    assert!(t[2].ends_with("\nagain") && t[3].ends_with("\n해소: start"));
+    assert!(t[0].starts_with("🔵 알림 | one\n") && t[1].starts_with("🔴 긴급 | start\n"));
+    assert!(t[2].contains("| again\n") && t[3].starts_with("🟢 해소 | start\n"));
     assert_eq!(second.sent(), t, "each message once, whole, in order");
     let st = h.state().second.expect("second state");
     assert_eq!(st.name, "fake");
@@ -606,11 +628,11 @@ fn second_outbox_bound() {
     assert!(h.flush_for(Duration::from_secs(5)));
     let s = second.sent();
     assert_eq!(s.len(), 51, "{s:?}");
-    assert!(s[0].ends_with("\nm10") && s[49].ends_with("\nm59"));
-    assert_eq!(s[50], "[MD P1] 전송 실패로 알림 10개를 버림");
+    assert!(s[0].contains("| m10\n") && s[49].contains("| m59\n"));
+    assert_eq!(s[50], dropped(10));
     // Telegram's outbox has the same bound and its own count.
     let tg = h.state().dropped_total;
-    let own = format!("[MD P1] 전송 실패로 알림 {tg}개를 버림");
+    let own = dropped(tg);
     let t = texts(&f);
     assert!(
         t.iter()
@@ -645,7 +667,7 @@ fn telegram_down_notice_after_60s() {
     assert!(wait_until(Duration::from_secs(5), || {
         second.sent().len() == 1 && failing_since(&h) == Some(T0)
     }));
-    assert!(second.sent()[0].ends_with("\nP1"), "the copy goes at once");
+    assert!(second.sent()[0].contains("| P1\n"), "the copy goes at once");
     // 59 s and exactly 60 s: not yet (the rule is "more than").
     for at in [59_000, 60_000] {
         clock.0.store(T0 + at, Ordering::SeqCst);
@@ -660,10 +682,8 @@ fn telegram_down_notice_after_60s() {
     assert!(t.elapsed() < Duration::from_secs(1));
     let n = &notices(&second)[0];
     assert!(
-        n.starts_with("[MD P1] bybit ")
-            && n.ends_with(
-                "\nTelegram 전송이 61초째 실패함. 대기 1개. 마지막 오류: telegram answered 500: "
-            ),
+        n.starts_with("🔴 긴급 | Telegram 전송이 61초째 실패함\nMD · bybit\n")
+            && n.contains("\n🔎 상세: 대기 1개, 마지막 오류: telegram answered 500: \n"),
         "{n}"
     );
     // The same notice does not come again within the repeat period ...
@@ -683,9 +703,7 @@ fn telegram_down_notice_after_60s() {
     assert!(wait_notices(&second, 3, Duration::from_secs(2)));
     assert!(h.flush_for(Duration::from_secs(5)));
     assert!(
-        notices(&second)[2].ends_with(
-            "\n해소: Telegram 전송이 61초째 실패함. 대기 1개. 마지막 오류: telegram answered 500: "
-        ),
+        notices(&second)[2].starts_with("🟢 해소 | Telegram 전송이 61초째 실패함\n"),
         "{:?}",
         notices(&second)
     );

@@ -309,7 +309,7 @@ impl Outbox {
             }),
             None if self.dropped > 0 => Some(Part {
                 id: None,
-                text: format!("{prefix} 전송 실패로 알림 {}개를 버림", self.dropped),
+                text: format!("🟠 주의 | 전송 실패로 알림 {}개를 버림\n\n🔎 상세: 그동안의 상태는 대시보드로 본다\n\n{prefix}", self.dropped),
                 count: self.dropped,
             }),
             None => None,
@@ -360,6 +360,7 @@ impl Outbox {
 #[derive(Debug, Clone)]
 struct Cond {
     first_text: String,
+    started_ms: i64,
     last_sent_ms: i64,
 }
 
@@ -380,23 +381,24 @@ impl Repeat {
     }
 
     /// The condition `key` holds (`Some(text)`) or not (`None`) at `now_ms`;
-    /// returns the message body to send now, if any.
-    pub fn set(&mut self, key: &str, text: Option<&str>, now_ms: i64) -> Option<String> {
+    /// returns the message to send now, if any.
+    pub fn set(&mut self, key: &str, text: Option<&str>, now_ms: i64) -> Option<(Look, String)> {
         match (text, self.conds.get_mut(key)) {
             (Some(t), None) => {
                 self.conds.insert(
                     key.to_string(),
                     Cond {
                         first_text: t.to_string(),
+                        started_ms: now_ms,
                         last_sent_ms: now_ms,
                     },
                 );
-                Some(t.to_string())
+                Some((Look::Start, t.to_string()))
             }
             (Some(t), Some(c)) => {
                 if now_ms - c.last_sent_ms >= self.period_ms {
                     c.last_sent_ms = now_ms;
-                    Some(t.to_string())
+                    Some((Look::Lasting(now_ms - c.started_ms), t.to_string()))
                 } else {
                     None
                 }
@@ -404,7 +406,7 @@ impl Repeat {
             (None, Some(_)) => self
                 .conds
                 .remove(key)
-                .map(|c| format!("해소: {}", c.first_text)),
+                .map(|c| (Look::Clear(now_ms - c.started_ms), c.first_text)),
             (None, None) => None,
         }
     }
@@ -427,7 +429,7 @@ impl Repeat {
             .map(|(k, c)| {
                 (
                     k.clone(),
-                    serde_json::json!({"first_text": c.first_text, "last_sent_ms": c.last_sent_ms}),
+                    serde_json::json!({"first_text": c.first_text, "started_ms": c.started_ms, "last_sent_ms": c.last_sent_ms}),
                 )
             })
             .collect();
@@ -444,6 +446,8 @@ impl Repeat {
                         k.clone(),
                         Cond {
                             first_text: t.to_string(),
+                            // A state file of before this field: the last message is the earliest known.
+                            started_ms: c["started_ms"].as_i64().unwrap_or(ms),
                             last_sent_ms: ms,
                         },
                     );
@@ -718,7 +722,7 @@ impl Inner {
         }
         let text = match self.failing_since_ms {
             Some(t) if now - t > after_ms => Some(format!(
-                "Telegram 전송이 {}초째 실패함. 대기 {}개. 마지막 오류: {}",
+                "Telegram 전송이 {}초째 실패함\n상세: 대기 {}개, 마지막 오류: {}",
                 (now - t) / 1000,
                 self.outbox.len(),
                 self.last_errors.back().map(String::as_str).unwrap_or("")
@@ -729,8 +733,8 @@ impl Inner {
             return false;
         };
         match s.repeat.set(TELEGRAM_DOWN, text.as_deref(), now) {
-            Some(body) => {
-                s.outbox.add(&message(prefix, venue, now, &body));
+            Some((look, body)) => {
+                s.outbox.add(&render(look, prefix, venue, now, &body));
                 s.wake = true;
                 true
             }
@@ -870,9 +874,62 @@ pub fn kst(ms: i64) -> String {
     )
 }
 
-/// `{prefix} {venue} {KST}\n{body}`.
-fn message(prefix: &str, venue: &str, now_ms: i64, body: &str) -> String {
-    format!("{prefix} {venue} {}\n{body}", kst(now_ms))
+/// What a message says about its condition. The first line carries it, because
+/// that line is all a phone's notification shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Look {
+    /// A condition that began now.
+    Start,
+    /// It still holds, this many ms after it began.
+    Lasting(i64),
+    /// It ended after this many ms.
+    Clear(i64),
+    /// One message that asks for nothing.
+    Info,
+    /// One message that asks for a person.
+    Critical,
+}
+
+/// `48초`, `12분`, `3시간 5분`.
+fn lasted(ms: i64) -> String {
+    let s = ms.max(0) / 1000;
+    match s {
+        0..60 => format!("{s}초"),
+        60..3600 => format!("{}분", s / 60),
+        _ => format!("{}시간 {}분", s / 3600, s / 60 % 60),
+    }
+}
+
+/// The sign of a line that begins with one of these labels.
+const LABELS: [(&str, &str); 5] = [("영향: ", "⚠️ "), ("할 일: ", "🔧 "), ("진행: ", "⏳ "), ("상세: ", "🔎 "), ("근거: ", "🧾 ")];
+
+/// The whole message in plain text. The first line of `body` is the title; a
+/// line that begins with a label of [`LABELS`] gets its sign, every other
+/// line stays as it is. The end of a condition repeats the title only.
+/// `tag` is `[OMS P1]`: people search for it and the runbook names it.
+pub fn render(look: Look, tag: &str, who: &str, now_ms: i64, body: &str) -> String {
+    let (title, rest) = body.split_once('\n').unwrap_or((body, ""));
+    let mut out = match look {
+        Look::Start | Look::Critical => format!("🔴 긴급 | {title}"),
+        Look::Lasting(ms) => format!("🔴 {}째 | {title}", lasted(ms)),
+        Look::Clear(_) => format!("🟢 해소 | {title}"),
+        Look::Info => format!("🔵 알림 | {title}"),
+    };
+    let program = tag.trim_matches(['[', ']']).split(' ').next().unwrap_or(tag);
+    out.push_str(&format!("\n{program} · {who}\n"));
+    if let Look::Clear(ms) = look {
+        out.push_str(&format!("\n⏱ 지속: {}", lasted(ms)));
+    } else {
+        for line in rest.split('\n').filter(|l| !l.is_empty()) {
+            let sign = LABELS.iter().find(|(label, _)| line.starts_with(label)).map_or("", |l| l.1);
+            out.push_str(&format!("\n{sign}{line}"));
+        }
+    }
+    if !out.ends_with('\n') {
+        out.push('\n');
+    }
+    out.push_str(&format!("\n🕒 {} · {tag}", kst(now_ms)));
+    out
 }
 
 impl AlertHandle {
@@ -884,13 +941,22 @@ impl AlertHandle {
         self.shared.cv.notify_all();
     }
 
-    fn message(&self, body: &str) -> String {
-        message(&self.prefix, &self.venue, self.clock.now_ms(), body)
+    fn message(&self, look: Look, body: &str) -> String {
+        render(look, &self.prefix, &self.venue, self.clock.now_ms(), body)
     }
 
-    /// Queues one message without a condition key.
+    /// Queues one message that asks for nothing, without a condition key.
     pub fn once(&self, body: &str) {
-        let msg = self.message(body);
+        self.queue(Look::Info, body);
+    }
+
+    /// The same for a message that asks for a person.
+    pub fn once_critical(&self, body: &str) {
+        self.queue(Look::Critical, body);
+    }
+
+    fn queue(&self, look: Look, body: &str) {
+        let msg = self.message(look, body);
         if let Ok(mut i) = self.shared.inner.lock() {
             i.add(&msg);
             self.wake(&mut i);
@@ -903,8 +969,8 @@ impl AlertHandle {
         let now = self.clock.now_ms();
         let mut changed = None;
         if let Ok(mut i) = self.shared.inner.lock() {
-            if let Some(body) = i.repeat.set(key, text.as_deref(), now) {
-                let msg = self.message(&body);
+            if let Some((look, body)) = i.repeat.set(key, text.as_deref(), now) {
+                let msg = self.message(look, &body);
                 i.add(&msg);
                 self.wake(&mut i);
                 if self.state_file.is_some() {

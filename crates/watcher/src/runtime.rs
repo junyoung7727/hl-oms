@@ -1451,7 +1451,7 @@ impl Runtime {
         self.abort_kill(AbortWhy::StartRefused(reason.to_string()));
         let mut text = alert::refusal_text(reason);
         if let Some(r) = &halt {
-            text.push_str(". 늦은 정지: ");
+            text.push_str("\n상세: 늦은 정지: ");
             text.push_str(&halt_outcome(r));
         }
         self.alerts.once(&text);

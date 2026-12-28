@@ -18,6 +18,7 @@ use std::time::{Duration, Instant};
 use http_fake::{Answer, FakeHttp, Request, dead_addr};
 use serde_json::Value;
 use watcher::alert::{
+    Look,
     self, Alerts, Handle, MSG_LIMIT, MismatchNotices, OUTBOX_LIMIT, Outbox, Outcome, Part, Route, Token,
 };
 use watcher::clock::{Clock, ManualClock};
@@ -74,8 +75,8 @@ fn units(s: &str) -> usize {
 fn a_message_has_the_watch_p1_header_with_the_name_and_kst() {
     // 2026-11-23 12:00:00 UTC is 21:00:00 KST.
     assert_eq!(
-        alert::message("w-1", 1_795_435_200_000, "워처 W1 불일치 확정 1건."),
-        "[WATCH P1] w-1 11-23 21:00:00 KST\n워처 W1 불일치 확정 1건."
+        alert::render(Look::Start, "w-1", 1_795_435_200_000, "워처 W1 불일치 확정 1건\n할 일: 런북 7.13"),
+        "🔴 긴급 | 워처 W1 불일치 확정 1건\n워처 · w-1\n\n🔧 할 일: 런북 7.13\n\n🕒 11-23 21:00:00 KST · [WATCH P1]"
     );
     assert_eq!(alert::kst(0), "01-01 09:00:00 KST");
     // A leap day in UTC is the next morning in KST; milliseconds are cut.
@@ -237,7 +238,7 @@ fn answers_400_and_413_drop_the_part_and_other_answers_keep_it() {
     assert_eq!(p.text, "C");
     // The refused parts are told once the queue is empty.
     let (p, go_on) = send(&mut b, alert::outcome(200, ok));
-    assert_eq!(p.text, "[WATCH P1] 전송 실패로 알림 2개를 버림");
+    assert_eq!(p.text, dropped(2));
     assert!(go_on && b.settled() && b.next().is_none());
     assert_eq!(b.dropped_total(), 2);
 }
@@ -261,7 +262,7 @@ fn the_outbox_keeps_50_parts_and_reports_the_drops_once() {
     // Then one notice with the count, and nothing after it.
     let n = b.next().unwrap();
     assert_eq!((n.id, n.count), (None, 10));
-    assert_eq!(n.text, "[WATCH P1] 전송 실패로 알림 10개를 버림");
+    assert_eq!(n.text, dropped(10));
     // A failed notice is kept for the next flush, as a part is.
     assert!(!b.done(&n, &Outcome::Retry("telegram answered 502: ".into())));
     assert_eq!(b.dropped(), 10);
@@ -314,11 +315,25 @@ fn the_outbox_keeps_50_parts_and_reports_the_drops_once() {
         send(&mut b, ok.clone());
     }
     let n = b.next().unwrap();
-    assert_eq!(n.text, "[WATCH P1] 전송 실패로 알림 2개를 버림");
+    assert_eq!(n.text, dropped(2));
     // A refused notice counts as told (its count cannot be told).
     assert!(b.done(&n, &Outcome::Refused("telegram answered 400: ".into())));
     assert!(b.settled());
     assert_eq!(b.dropped_total(), 14);
+}
+
+/// The notice of `n` messages that a full outbox dropped.
+fn dropped(n: u64) -> String {
+    format!("🟠 주의 | 전송 실패로 알림 {n}개를 버림\n\n🔎 상세: 그동안의 상태는 대시보드로 본다\n\n[WATCH P1]")
+}
+fn start(text: &str) -> Option<(Look, String)> {
+    Some((Look::Start, text.into()))
+}
+fn after(ms: u64, text: &str) -> Option<(Look, String)> {
+    Some((Look::Lasting(ms), text.into()))
+}
+fn ended(ms: u64, text: &str) -> Option<(Look, String)> {
+    Some((Look::Clear(ms), text.into()))
 }
 
 #[test]
@@ -327,37 +342,37 @@ fn the_repeat_rule_sends_start_every_5_min_and_clear() {
     let t0 = 1_795_435_200_000;
     let mut r = alert::Repeat::new(alert::REPEAT_MS);
     // Once at start.
-    assert_eq!(r.set("auth", Some("A1"), t0), Some("A1".into()));
+    assert_eq!(r.set("auth", Some("A1"), t0), start("A1"));
     // Nothing while it lasts, until 5 min after the last send.
     for dt in [0, 1, 1000, 150_000, 299_999] {
         assert_eq!(r.set("auth", Some("A1"), t0 + dt), None, "+{dt}");
     }
     // Then the latest text, and the next 5 min from that send.
-    assert_eq!(r.set("auth", Some("A2"), t0 + 300_000), Some("A2".into()));
+    assert_eq!(r.set("auth", Some("A2"), t0 + 300_000), after(300_000, "A2"));
     assert_eq!(r.set("auth", Some("A2"), t0 + 599_999), None);
     // A late caller gets the repeat once, and the next is 5 min after it.
-    assert_eq!(r.set("auth", Some("A3"), t0 + 700_000), Some("A3".into()));
+    assert_eq!(r.set("auth", Some("A3"), t0 + 700_000), after(700_000, "A3"));
     assert_eq!(r.set("auth", Some("A3"), t0 + 999_999), None);
-    assert_eq!(r.set("auth", Some("A3"), t0 + 1_000_000), Some("A3".into()));
+    assert_eq!(r.set("auth", Some("A3"), t0 + 1_000_000), after(1_000_000, "A3"));
     // A clock that steps back holds the repeat (saturating).
     assert_eq!(r.set("auth", Some("A3"), t0), None);
     // Once at clear, with the start text; not again.
-    assert_eq!(r.set("auth", None, t0 + 1_000_001), Some("해소: A1".into()));
+    assert_eq!(r.set("auth", None, t0 + 1_000_001), ended(1_000_001, "A1"));
     assert_eq!(r.set("auth", None, t0 + 1_000_002), None);
     // A condition that holds again starts again, at once.
-    assert_eq!(r.set("auth", Some("B"), t0 + 1_000_003), Some("B".into()));
-    assert_eq!(r.set("auth", None, t0 + 1_000_004), Some("해소: B".into()));
+    assert_eq!(r.set("auth", Some("B"), t0 + 1_000_003), start("B"));
+    assert_eq!(r.set("auth", None, t0 + 1_000_004), ended(1, "B"));
     // Never held: no clear.
     assert_eq!(r.set("public_ip", None, t0), None);
     // Conditions are apart: one key's repeat does not move another's.
-    assert_eq!(r.set("public_ip", Some("P"), t0), Some("P".into()));
-    assert_eq!(r.set("auth", Some("Q"), t0 + 100_000), Some("Q".into()));
+    assert_eq!(r.set("public_ip", Some("P"), t0), start("P"));
+    assert_eq!(r.set("auth", Some("Q"), t0 + 100_000), start("Q"));
     assert_eq!(
         r.set("public_ip", Some("P"), t0 + 300_000),
-        Some("P".into())
+        after(300_000, "P")
     );
     assert_eq!(r.set("auth", Some("Q"), t0 + 300_000), None);
-    assert_eq!(r.set("auth", Some("Q"), t0 + 400_000), Some("Q".into()));
+    assert_eq!(r.set("auth", Some("Q"), t0 + 400_000), after(300_000, "Q"));
     // Bound (spec U19b1c, 1 + ⌊T / 5 min⌋ + 1): polled every 100 ms for
     // T = 3,599,900 ms, a lasting condition gives 1 + 11 messages, and one
     // more at clear.
@@ -529,7 +544,7 @@ oms_unit = "watcher-test-no-such-unit.service"
     assert_eq!(body["disable_web_page_preview"], true);
     assert_eq!(
         body["text"],
-        "[WATCH P1] w-1 11-23 21:00:00 KST\n워처 W1 불일치 확정 1건."
+        "🔴 긴급 | 워처 W1 불일치 확정 1건.\n워처 · w-1\n\n🕒 11-23 21:00:00 KST · [WATCH P1]"
     );
     rig.until("the delivery", |r| {
         r.metric("watcher_alerts_delivered_total") == 1.0
@@ -543,7 +558,7 @@ oms_unit = "watcher-test-no-such-unit.service"
     rig.handle.once("두 번째");
     let got = fake.wait_requests(2, Duration::from_secs(5));
     assert_eq!(got.len(), 2);
-    assert!(text(&got[1]).ends_with("\n두 번째"));
+    assert!(text(&got[1]).contains("| 두 번째\n"));
     rig.until("the second delivery", |r| {
         r.metric("watcher_alerts_delivered_total") == 2.0
     });
@@ -617,10 +632,10 @@ fn a_retry_keeps_the_part_for_the_next_flush() {
     let texts: Vec<String> = got.iter().map(text).collect();
     assert_eq!(texts.len(), 3, "{texts:?}");
     assert!(
-        texts[0].ends_with("\na") && texts[1].ends_with("\na"),
+        texts[0].contains("| a\n") && texts[1] == texts[0],
         "{texts:?}"
     );
-    assert!(texts[2].ends_with("\nb"), "{texts:?}");
+    assert!(texts[2].contains("| b\n"), "{texts:?}");
     rig.until("two deliveries", |r| {
         r.metric("watcher_alerts_delivered_total") == 2.0
     });
@@ -635,8 +650,8 @@ fn a_retry_keeps_the_part_for_the_next_flush() {
     rig.handle.once("c");
     let got = fake.wait_requests(5, Duration::from_secs(5));
     assert_eq!(got.len(), 5);
-    assert!(text(&got[3]).ends_with("\nc"));
-    assert_eq!(text(&got[4]), "[WATCH P1] 전송 실패로 알림 1개를 버림");
+    assert!(text(&got[3]).contains("| c\n"));
+    assert_eq!(text(&got[4]), dropped(1));
     rig.until("the notice", |r| {
         r.metric("watcher_alerts_delivered_total") == 3.0
     });
@@ -678,9 +693,9 @@ fn set_queues_what_the_repeat_rule_gives() {
     assert_eq!(
         texts,
         [
-            "[WATCH P1] w-1 11-23 21:00:00 KST\n워처 키가 거부됨: retCode 10010",
-            "[WATCH P1] w-1 11-23 21:05:00 KST\n워처 키가 거부됨: retCode 10003",
-            "[WATCH P1] w-1 11-23 21:05:00 KST\n해소: 워처 키가 거부됨: retCode 10010",
+            "🔴 긴급 | 워처 키가 거부됨: retCode 10010\n워처 · w-1\n\n🕒 11-23 21:00:00 KST · [WATCH P1]",
+            "🔴 5분째 | 워처 키가 거부됨: retCode 10003\n워처 · w-1\n\n🕒 11-23 21:05:00 KST · [WATCH P1]",
+            "🟢 해소 | 워처 키가 거부됨: retCode 10010\n워처 · w-1\n\n⏱ 지속: 5분\n\n🕒 11-23 21:05:00 KST · [WATCH P1]",
         ]
     );
 }
@@ -802,7 +817,7 @@ fn a_request_without_an_answer_fails_after_10_s() {
 // ---------------------------------------------------------------- P1 conditions (U19b1c)
 
 const MISMATCH_HEAD: &str =
-    "불일치 확정 {k}건. OMS에 일반 주문 차단(watcher_mismatch)을 보내기 시작함(실패하면 다시 보냄; 결과는 OMS의 hold 알림). ";
+    "불일치 확정 {k}건\n영향: OMS에 일반 주문 차단(watcher_mismatch)을 보내기 시작함. 결과는 OMS의 알림으로 온다\n할 일: 차이의 원인을 찾는다(런북 7.13)\n상세: ";
 
 fn head(check: &str, k: u64) -> String {
     format!("워처 {check} {}", MISMATCH_HEAD.replace("{k}", &k.to_string()))
@@ -835,7 +850,7 @@ fn mismatch_notices_are_at_most_one_per_check_per_60_s_and_collect_the_rest() {
     assert_eq!(
         n.poll(T0 + 60_000),
         vec![format!(
-            "{}W1 foreign b\n그 밖에: W1 foreign c; W1 foreign d",
+            "{}W1 foreign b\n상세: 그 밖에: W1 foreign c; W1 foreign d",
             head("W1", 3)
         )]
     );
@@ -864,7 +879,7 @@ fn mismatch_notices_are_at_most_one_per_check_per_60_s_and_collect_the_rest() {
     let body = &m[0];
     assert!(body.starts_with(&head("W4", 300)), "{body}");
     assert!(body.ends_with("; 그리고 295건 더"), "{body}");
-    let (first, rest) = body[head("W4", 300).len()..].split_once("\n그 밖에: ").unwrap();
+    let (first, rest) = body[head("W4", 300).len()..].split_once("\n상세: 그 밖에: ").unwrap();
     let rest = rest.strip_suffix("; 그리고 295건 더").unwrap();
     let shown: Vec<&str> = std::iter::once(first).chain(rest.split("; ")).collect();
     assert_eq!(shown.len(), 5);
@@ -873,7 +888,7 @@ fn mismatch_notices_are_at_most_one_per_check_per_60_s_and_collect_the_rest() {
         assert_eq!(units(d), 600, "{i}");
     }
     let name = "워".repeat(64);
-    assert_eq!(alert::split(&alert::message(&name, T0, body), MSG_LIMIT).len(), 1);
+    assert_eq!(alert::split(&alert::render(Look::Critical, &name, T0, body), MSG_LIMIT).len(), 1);
 }
 
 #[test]
@@ -892,7 +907,7 @@ fn mismatch_notices_drain_tells_what_the_pace_holds() {
     assert_eq!(
         n.drain(),
         vec![
-            format!("{}W1 foreign b\n그 밖에: W1 foreign c", head("W1", 2)),
+            format!("{}W1 foreign b\n상세: 그 밖에: W1 foreign c", head("W1", 2)),
             format!("{}W2 position y", head("W2", 1)),
         ]
     );
@@ -903,12 +918,12 @@ fn mismatch_notices_drain_tells_what_the_pace_holds() {
 #[test]
 fn the_start_refusal_reason_is_cut_to_200_characters() {
     // Review 1 S3: `워처 시작 거부: {reason cut to 200}` counts characters.
-    let tail = ". 워처가 꺼짐: W1~W4와 W5가 돌지 않음";
+    let head = "워처 시작 거부\n영향: 워처가 꺼짐, 대사(W1~W4)와 킬(W5)이 돌지 않음\n할 일: 이유를 고친 뒤 워처를 다시 시작한다(런북 7.17)\n상세: ";
     let reason = format!("{}{}", "가".repeat(199), "나b".repeat(51));
     let body = alert::refusal_text(&reason);
-    assert_eq!(body, format!("워처 시작 거부: {}나{tail}", "가".repeat(199)));
+    assert_eq!(body, format!("{head}{}나", "가".repeat(199)));
     let short = "query-api: the API key is the master account's";
-    assert_eq!(alert::refusal_text(short), format!("워처 시작 거부: {short}{tail}"));
+    assert_eq!(alert::refusal_text(short), format!("{head}{short}"));
 }
 
 /// A client that never sends (its base is never asked), on `clock`.
@@ -940,7 +955,7 @@ fn current_thread() -> tokio::runtime::Runtime {
         .unwrap()
 }
 
-const KEY_TAIL: &str = "워처의 Bybit 요청이 모두 멈춤(재시작 전까지): W1~W4는 성공하지 않아 OMS가 일반 주문을 막고, 워처의 일괄 취소(W5)도 나갈 수 없음. 키·IP 목록을 확인하고 워처를 다시 시작";
+const KEY_TAIL: &str = "영향: 재시작 전까지 워처의 Bybit 요청이 모두 멈춤. OMS가 일반 주문을 막고, 워처의 일괄 취소(W5)도 나갈 수 없음\n할 일: 키와 IP 목록을 확인하고 워처를 다시 시작한다(런북 7.17)";
 
 #[test]
 fn an_auth_answer_sends_one_watch_p1_at_once() {
@@ -982,8 +997,8 @@ fn an_auth_answer_sends_one_watch_p1_at_once() {
         alerts.poll(T0 + 100, &client, &ip);
         let got = fake.wait_requests(1, Duration::from_secs(5));
         assert_eq!(got.len(), 1, "{form}");
-        let want = format!("[WATCH P1] w-1 11-23 21:00:00 KST\n워처 키가 거부됨({form}). {KEY_TAIL}");
-        assert_eq!(text(&got[0]), want);
+        let body = format!("워처 키가 거부됨\n{KEY_TAIL}\n상세: {form}");
+        assert_eq!(text(&got[0]), alert::render(Look::Start, "w-1", T0, &body));
         // Every tick asks again: nothing more until 5 min after it.
         for t in [T0 + 200, T0 + 60_000, T0 + 300_099] {
             rig.clock.set(t);
@@ -995,7 +1010,7 @@ fn an_auth_answer_sends_one_watch_p1_at_once() {
         alerts.poll(T0 + 300_100, &client, &ip);
         let got = fake.wait_requests(2, Duration::from_secs(5));
         assert_eq!(got.len(), 2, "{form}");
-        assert!(text(&got[1]).ends_with(&format!("워처 키가 거부됨({form}). {KEY_TAIL}")));
+        assert_eq!(text(&got[1]), alert::render(Look::Lasting(300_000), "w-1", T0 + 300_100, &body));
     }
     // The rule stop has its own first sentence and the same tail.
     let fake = FakeHttp::start(ok());
@@ -1005,16 +1020,13 @@ fn an_auth_answer_sends_one_watch_p1_at_once() {
     let mut alerts = Alerts::telegram(rig.handle.clone());
     alerts.poll(T0, &client, &watcher::start::PublicIp::default());
     let got = fake.wait_requests(1, Duration::from_secs(5));
-    assert!(
-        text(&got[0]).ends_with(&format!(
-            "\n워처 키가 시작 규칙을 더는 지키지 않음(the key no longer passes the start check: query-api: the API key is the master account's). {KEY_TAIL}"
-        )),
-        "{}",
-        text(&got[0])
+    let body = format!(
+        "워처 키가 시작 규칙을 더는 지키지 않음\n{KEY_TAIL}\n상세: the key no longer passes the start check: query-api: the API key is the master account's"
     );
+    assert_eq!(text(&got[0]), alert::render(Look::Start, "w-1", T0, &body));
 }
 
-const IP_TAIL: &str = "Bybit가 10010으로 거부할 수 있음(그러면 워처 키 거부 P1이 따름). 이 호스트의 공인 IP와 키 설정을 확인";
+const IP_TAIL: &str = "영향: Bybit가 10010으로 거부할 수 있음(그러면 워처 키 거부 알림이 따름)\n할 일: 이 PC의 공인 IP와 키의 IP 목록을 확인한다(런북 7.17)";
 
 #[test]
 fn public_ip_ok_0_sends_one_watch_p1_and_a_clear() {
@@ -1040,8 +1052,8 @@ fn public_ip_ok_0_sends_one_watch_p1_and_a_clear() {
     assert_eq!(ip.get().as_deref(), Some(why));
     alerts.poll(T0, &client, &ip);
     let got = fake.wait_requests(1, Duration::from_secs(5));
-    let first = format!("워처의 공인 IP가 키의 IP 목록에 없음({why}). {IP_TAIL}");
-    assert_eq!(text(&got[0]), format!("[WATCH P1] w-1 11-23 21:00:00 KST\n{first}"));
+    let first = format!("워처의 공인 IP가 키의 IP 목록에 없음\n{IP_TAIL}\n상세: {why}");
+    assert_eq!(text(&got[0]), alert::render(Look::Start, "w-1", T0, &first));
     for t in [T0 + 100, T0 + 1_000, T0 + 59_000] {
         rig.clock.set(t);
         alerts.poll(t, &client, &ip);
@@ -1063,7 +1075,7 @@ fn public_ip_ok_0_sends_one_watch_p1_and_a_clear() {
     rig.clock.set(at);
     alerts.poll(at, &client, &ip);
     let got = fake.wait_requests(2, Duration::from_secs(5));
-    assert!(text(&got[1]).ends_with(&format!("\n해소: {first}")), "{}", text(&got[1]));
+    assert_eq!(text(&got[1]), alert::render(Look::Clear(at - T0), "w-1", at, &first));
     // A recheck whose query-api fails is a 0 too: a new start with its why.
     let at = at + cfg.intervals.ip_check_ms;
     check.poll(at).unwrap();
@@ -1076,9 +1088,10 @@ fn public_ip_ok_0_sends_one_watch_p1_and_a_clear() {
     alerts.poll(at, &client, &ip);
     let got = fake.wait_requests(3, Duration::from_secs(5));
     assert!(
-        text(&got[2]).contains(
-            "\n워처의 공인 IP가 키의 IP 목록에 없음(unknown: the IP recheck's query-api failed (no_answer): no answer: HTTP 502: x). "
-        ),
+        text(&got[2]).starts_with("🔴 긴급 | 워처의 공인 IP가 키의 IP 목록에 없음\n")
+            && text(&got[2]).contains(
+                "\n🔎 상세: unknown: the IP recheck's query-api failed (no_answer): no answer: HTTP 502: x\n"
+            ),
         "{}",
         text(&got[2])
     );
@@ -1119,11 +1132,8 @@ fn a_confirmed_mismatch_sends_one_watch_p1() {
     let got = fake.wait_requests(1, Duration::from_secs(5));
     assert_eq!(got.len(), 1);
     let t = text(&got[0]);
-    assert!(t.starts_with("[WATCH P1] w-1 "), "{t}");
-    assert!(
-        t.ends_with(&format!("\n{}{detail}", head("W1", 1))),
-        "{t}"
-    );
+    let body = format!("{}{detail}", head("W1", 1));
+    assert_eq!(t, alert::render(Look::Critical, "w-1", rig.clock.now_ms(), &body));
     // Later rounds that still see it, and the resend after an operator's
     // clear, send no further message (well past the 60 s pace).
     for k in 3..10 {

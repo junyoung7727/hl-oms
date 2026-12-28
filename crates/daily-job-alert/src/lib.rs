@@ -199,8 +199,9 @@ fn outcome(show: &str) -> Option<(String, u32)> {
     Some((result?, status?))
 }
 
-/// The annotation `summary`: which job, how it ended, the next step.
-fn summary(job: &Job, mode: Mode, outcome: Option<&(String, u32)>) -> String {
+/// The annotations: which job (`summary`), the next step (`action`), how it
+/// ended (`detail`).
+fn annotations(job: &Job, mode: Mode, outcome: Option<&(String, u32)>) -> Value {
     let what = match job.kind {
         Kind::Seal => "레이크 봉인",
         Kind::Archiver => "아카이버(L1 만들기)",
@@ -211,16 +212,14 @@ fn summary(job: &Job, mode: Mode, outcome: Option<&(String, u32)>) -> String {
     };
     let unit = job.unit;
     if mode == Mode::Resolve {
-        return format!("{what} 다시 성공: {unit}");
+        return json!({"summary": format!("{what} 다시 성공")});
     }
     // `ExecMainStatus` is an exit code only after `exit-code`; after a kill
     // or a timeout it may be the signal. A failed dependency (a mount, a
     // `Requires=`) starts the handler without a run, so the unit still
     // holds the last run's `success`.
     let how = match outcome {
-        Some((result, _)) if result == "success" => format!(
-            "작업이 돌지 못함(의존 단위·마운트 실패 등, Result는 앞 실행의 success), systemctl status {unit}로 본다"
-        ),
+        Some((result, _)) if result == "success" => "작업이 돌지 못함(의존 단위·마운트 실패 등, Result는 앞 실행의 success)".to_string(),
         Some((result, status)) if result == "exit-code" => {
             format!("Result={result}, 종료 코드 {status}")
         }
@@ -238,7 +237,11 @@ fn summary(job: &Job, mode: Mode, outcome: Option<&(String, u32)>) -> String {
             " 종료 코드: 1 예상하지 못한 오류, 2 설정 오류, 3 다른 실행이 도는 중, 4 지표나 로그 전송 실패."
         }
     };
-    format!("{what} 실패: {unit}, {how}. 다음: journalctl -u {unit}로 원인을 본다.{more}")
+    json!({
+        "summary": format!("{what} 실패"),
+        "action": format!("systemctl status {unit}와 journalctl -u {unit}로 원인을 본다.{more}"),
+        "detail": how,
+    })
 }
 
 /// RFC 3339 UTC with milliseconds, e.g. `2026-12-03T01:10:05.250Z`
@@ -292,7 +295,7 @@ fn body(
     }
     let alert = json!([{
         "labels": Value::Object(labels),
-        "annotations": {"summary": summary(job, mode, outcome)},
+        "annotations": annotations(job, mode, outcome),
         "startsAt": starts,
         "endsAt": ends,
     }]);
