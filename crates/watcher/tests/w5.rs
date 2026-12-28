@@ -684,7 +684,7 @@ fn an_owed_halt_is_sent_at_the_first_good_answer() {
     let p1 = s.w.owed_halt_done(T0 + 63_000, Ok("latched".into()));
     assert_eq!(
         p1.as_deref(),
-        Some("늦은 정지: OMS가 다시 답해 watcher_kill로 래치함(latched)")
+        Some("늦은 정지: OMS가 다시 답해 watcher_kill로 래치함\n상세: latched")
     );
     assert_eq!(
         s.w.state(),
@@ -709,7 +709,7 @@ fn an_owed_halt_is_sent_at_the_first_good_answer() {
     assert_eq!(
         p1.as_deref(),
         Some(
-            "늦은 정지 실패: OMS가 답하지만 watcher_kill이 안 됨(not sent: /run/hl-oms/admin.sock: Connection refused (os error 111)). OMS가 래치 없이 주문을 낼 수 있음"
+            "늦은 정지 실패: OMS가 답하지만 watcher_kill이 안 됨\n영향: OMS가 래치 없이 주문을 낼 수 있음\n할 일: OMS를 손으로 멈춘다(런북 7.18)\n상세: not sent: /run/hl-oms/admin.sock: Connection refused (os error 111)"
         )
     );
     assert_eq!(s.w.state(), State::Rearming { halt_owed: true });
@@ -728,7 +728,7 @@ fn an_owed_halt_is_sent_at_the_first_good_answer() {
     assert_eq!(
         p1.as_deref(),
         Some(
-            "늦은 정지: OMS가 다시 답해 watcher_kill로 래치함(already latched; the earlier confirmation is void and a new kill loop starts)\n해소: 늦은 정지 실패: OMS가 답하지만 watcher_kill이 안 됨(not sent: /run/hl-oms/admin.sock: Connection refused (os error 111)). OMS가 래치 없이 주문을 낼 수 있음"
+            "늦은 정지: OMS가 다시 답해 watcher_kill로 래치함\n상세: already latched; the earlier confirmation is void and a new kill loop starts\n해소: 늦은 정지 실패: OMS가 답하지만 watcher_kill이 안 됨"
         )
     );
     assert_eq!(
@@ -739,13 +739,12 @@ fn an_owed_halt_is_sent_at_the_first_good_answer() {
     );
     assert_eq!(s.fired_at(), vec![10_000]);
 
-    // The texts are cut to 200 characters on one line.
+    // The reply is cut to 200 characters on its own line.
     let mut s = fired();
     s.walk(T0 + 10_100, T0 + 21_000, 100, &back);
     let long = format!("a\nb{}", "x".repeat(400));
     let p1 = s.w.owed_halt_done(T0 + 21_000, Ok(long)).unwrap();
-    assert!(!p1.contains('\n'), "{p1}");
-    assert!(p1.contains(&format!("(a b{}).", "x".repeat(197))), "{p1}");
+    assert!(p1.ends_with(&format!("\n상세: a b{}", "x".repeat(197))), "{p1}");
 }
 
 /// Builds a fake `/api/status` and asks it once.

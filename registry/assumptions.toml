@@ -205,7 +205,7 @@ statement = "읽기 전용 바인드 마운트(ReadOnlyPaths=) 위의 Unix 소�
 depends_on = "Linux 커널(마운트의 읽기 전용 표시는 소켓 연결을 막지 않음)"
 basis = "이 PC(커널 7.0)에서 bwrap --ro-bind로 재현했다(2026-11-25)"
 if_broken = "워처가 OMS에 하트비트도 watcher_mismatch도 watcher_kill도 보내지 못한다. OMS는 30초 뒤 감시 안 됨으로 일반 주문을 막고, 워처 킬의 K2가 실패해 K3만 남는다"
-detection = "워처 로그의 monitor.sock not connected, OMS의 hold:unmonitored와 모니터링 상실 P1"
+detection = "워처 로그의 monitor.sock not connected, OMS의 hold:unmonitored와 '워처의 신호가 끊김' P1"
 checked = "이 PC에서 bwrap으로 확인했다(2026-11-25). systemd의 ReadOnlyPaths=로 돌린 실제 워처에서는 확인하지 않았다"
 
 [[assumption]]

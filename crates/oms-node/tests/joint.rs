@@ -493,7 +493,7 @@ fn telegram_with(w: &World, prefix: &str, text: &str) -> Vec<String> {
 
 /// The OMS's direct alert of a `watcher_mismatch` hold
 /// (`alerts.rs`, `HoldReason::WatcherMismatch`).
-const OMS_WATCHER_HOLD: &str = "워처가 불일치를 확정함";
+const OMS_WATCHER_HOLD: &str = "워처가 장부와 거래소의 차이를 확정함";
 
 /// `omsctl clear-hold --reason <reason> --note <note>`: it must answer
 /// `cleared`.
@@ -1555,10 +1555,10 @@ fn j3_a_hung_oms_is_killed_by_the_watcher_and_boots_latched_until_the_operator_c
     w.wait("the final kill notice", Duration::from_secs(5), || {
         !telegram_with(&w, "[WATCH P1]", "워처 킬 정리 완료").is_empty()
     });
-    let start = telegram_with(&w, "[WATCH P1]", "워처 킬 시작(");
+    let start = telegram_with(&w, "[WATCH P1]", "워처 킬 시작");
     assert_eq!(start.len(), 1, "{start:?}");
     assert!(
-        start[0].contains("킬 마커: 씀.")
+        start[0].contains("킬 마커: 씀\n")
             && start[0].contains(&format!("systemctl stop {UNIT}: 정지됨"))
             && start[0].contains("포지션(거래소"),
         "the start notice: {}",
@@ -1676,7 +1676,7 @@ fn j3_a_hung_oms_is_killed_by_the_watcher_and_boots_latched_until_the_operator_c
     );
     assert_eq!(w.systemctl_log().len(), 1, "{:?}", w.systemctl_log());
     assert_eq!(
-        telegram_with(&w, "[WATCH P1]", "워처 킬 시작(").len(),
+        telegram_with(&w, "[WATCH P1]", "워처 킬 시작").len(),
         1,
         "a second kill notice"
     );

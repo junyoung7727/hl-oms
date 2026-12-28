@@ -589,6 +589,9 @@ fn r5_alerts(rules: &[Rule], out: &mut Vec<Finding>) {
                 format!("{name} has no annotations.summary"),
             );
         }
+        if r.v["annotations"]["action"].as_str().is_none_or(|s| s.trim().is_empty()) {
+            finding(out, r.file, "R5", format!("{name} has no annotations.action: what the reader should do"));
+        }
     }
     if watchdogs != 1 {
         finding(
@@ -1031,7 +1034,7 @@ pub fn with_log_rules() -> Tree {
   {"alert": "PlantedErrorLogs",
    "expr": "_time:5m service:=\"oms-projector\" level:=error | stats by (venue) count() as errors | filter errors:>0",
    "labels": {"severity": "P2"},
-   "annotations": {"summary": "An error line."}},
+   "annotations": {"summary": "An error line.", "action": "Read it."}},
   {"record": "planted_error_lines_5m",
    "expr": "_time:5m service:=\"oms-projector\" level:=error | stats by (venue) count() as errors"}
 ]}]}"#,
@@ -1252,6 +1255,9 @@ fn an_alert_without_a_severity_or_summary_fails() {
         Box::new(|r| r["labels"]["severity"] = Value::String("P4".into())),
         Box::new(|r| r["labels"]["severity"] = Value::String("p2".into())),
         Box::new(|r| r["annotations"]["summary"] = Value::String(" ".into())),
+        Box::new(|r| {
+            r["annotations"].as_object_mut().unwrap().remove("action");
+        }),
         Box::new(|r| {
             r.as_object_mut().unwrap().remove("annotations");
         }),
@@ -1869,8 +1875,8 @@ fn the_missed_evaluation_alert_says_why_the_pc_stalled() {
     // is not in CI.
     let t = Tree::real();
     let mut v: Value = serde_json::from_str(&t.files[SYSTEM]).unwrap();
-    let summary = rule_mut(&mut v, "VmalertIterationMissed")["annotations"]["summary"].clone();
-    let (queries, errors) = expr::template_queries(summary.as_str().unwrap());
+    let detail = rule_mut(&mut v, "VmalertIterationMissed")["annotations"]["detail"].clone();
+    let (queries, errors) = expr::template_queries(detail.as_str().unwrap());
     assert!(errors.is_empty(), "{errors:?}");
     for want in [
         "increase(host_pressure_stall_seconds_total{resource='memory',kind='full'}[10m])",

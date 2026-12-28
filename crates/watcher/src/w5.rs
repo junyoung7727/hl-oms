@@ -313,11 +313,11 @@ impl W5 {
             Ok(reply) if oms::latched(&reply) => {
                 self.state = State::Armed { last_good_ms: now };
                 let text = format!(
-                    "늦은 정지: OMS가 다시 답해 watcher_kill로 래치함({})",
+                    "늦은 정지: OMS가 다시 답해 watcher_kill로 래치함\n상세: {}",
                     cut(&reply, TEXT_MAX)
                 );
                 return Some(match self.halt_failed.take() {
-                    Some(failed) => format!("{text}\n해소: {failed}"),
+                    Some(failed) => format!("{text}\n해소: {}", failed.lines().next().unwrap_or("")),
                     None => text,
                 });
             }
@@ -328,7 +328,7 @@ impl W5 {
             return None;
         }
         let text = format!(
-            "늦은 정지 실패: OMS가 답하지만 watcher_kill이 안 됨({}). OMS가 래치 없이 주문을 낼 수 있음",
+            "늦은 정지 실패: OMS가 답하지만 watcher_kill이 안 됨\n영향: OMS가 래치 없이 주문을 낼 수 있음\n할 일: OMS를 손으로 멈춘다(런북 7.18)\n상세: {}",
             cut(&why, TEXT_MAX)
         );
         self.halt_failed = Some(text.clone());

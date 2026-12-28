@@ -297,7 +297,7 @@ _Avoid_: abstraction, account type
 ### Direct alerts
 
 **Direct alert** (직접 알림):
-A Telegram message sent by the process itself (alert-direct), not through the observability stack, with the repeat rule: once at start, every 5 min while the condition lasts, once at clear; prefixes `[MD P1]` (the market-data collector of quant-data-platform), `[OMS P1]` (oms-node, C-ALERT), `[WATCH P1]` (the watcher, whose own sender rewrites the same rules without linking alert-direct, C-WATCH part 10). With a second channel configured, every direct alert also goes there.
+A Telegram message sent by the process itself (alert-direct), not through the observability stack, with the repeat rule: once at start, every 5 min while the condition lasts, once at clear (the title and how long it lasted); the tag at the end of the last line is `[MD P1]` (the market-data collector of quant-data-platform), `[OMS P1]` (oms-node, C-ALERT), `[WATCH P1]` (the watcher, whose own sender rewrites the same rules without linking alert-direct, C-WATCH part 10). With a second channel configured, every direct alert also goes there.
 _Avoid_: notification (the stack's alerts are `[MON P?]`)
 
 **Second channel** (둘째 채널):

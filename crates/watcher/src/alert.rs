@@ -116,10 +116,62 @@ pub fn kst(ms: u64) -> String {
     )
 }
 
-/// `[WATCH P1] {name} {MM-DD HH:MM:SS KST}\n{body}`: `name` is
-/// `Config::header`, the time the injected clock's.
-pub fn message(name: &str, now_ms: u64, body: &str) -> String {
-    format!("{PREFIX} {name} {}\n{body}", kst(now_ms))
+/// What a message says about its condition. The first line carries it, because
+/// that line is all a phone's notification shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Look {
+    /// A condition that began now.
+    Start,
+    /// It still holds, this many ms after it began.
+    Lasting(u64),
+    /// It ended after this many ms.
+    Clear(u64),
+    /// One message that asks for a person.
+    Critical,
+    /// One message: what was running ended as it should.
+    Done,
+}
+
+/// `48초`, `12분`, `3시간 5분`.
+fn lasted(ms: u64) -> String {
+    let s = ms / 1000;
+    match s {
+        0..60 => format!("{s}초"),
+        60..3600 => format!("{}분", s / 60),
+        _ => format!("{}시간 {}분", s / 3600, s / 60 % 60),
+    }
+}
+
+/// The sign of a line that begins with one of these labels.
+const LABELS: [(&str, &str); 5] = [("영향: ", "⚠️ "), ("할 일: ", "🔧 "), ("진행: ", "⏳ "), ("상세: ", "🔎 "), ("근거: ", "🧾 ")];
+
+/// The whole message in plain text. The first line of `body` is the title; a
+/// line that begins with a label of [`LABELS`] gets its sign, every other
+/// line stays as it is. The end of a condition repeats the title only.
+/// `who` is `Config::header`, the time the injected clock's. The same layout
+/// as `alert-direct`, which the watcher does not link.
+pub fn render(look: Look, who: &str, now_ms: u64, body: &str) -> String {
+    let (title, rest) = body.split_once('\n').unwrap_or((body, ""));
+    let mut out = match look {
+        Look::Start | Look::Critical => format!("🔴 긴급 | {title}"),
+        Look::Lasting(ms) => format!("🔴 {}째 | {title}", lasted(ms)),
+        Look::Clear(_) => format!("🟢 해소 | {title}"),
+        Look::Done => format!("✅ 완료 | {title}"),
+    };
+    out.push_str(&format!("\n워처 · {who}\n"));
+    if let Look::Clear(ms) = look {
+        out.push_str(&format!("\n⏱ 지속: {}", lasted(ms)));
+    } else {
+        for line in rest.split('\n').filter(|l| !l.is_empty()) {
+            let sign = LABELS.iter().find(|(label, _)| line.starts_with(label)).map_or("", |l| l.1);
+            out.push_str(&format!("\n{sign}{line}"));
+        }
+    }
+    if !out.ends_with('\n') {
+        out.push('\n');
+    }
+    out.push_str(&format!("\n🕒 {} · {PREFIX}", kst(now_ms)));
+    out
 }
 
 fn units(s: &str) -> usize {
@@ -273,7 +325,7 @@ impl Outbox {
     }
 
     /// The next part to send, or the drop notice
-    /// `[WATCH P1] 전송 실패로 알림 N개를 버림` when the queue is empty.
+    /// (`전송 실패로 알림 N개를 버림`) when the queue is empty.
     pub fn next(&self) -> Option<Part> {
         match self.queue.front() {
             Some((id, t)) => Some(Part {
@@ -283,7 +335,7 @@ impl Outbox {
             }),
             None if self.dropped > 0 => Some(Part {
                 id: None,
-                text: format!("{PREFIX} 전송 실패로 알림 {}개를 버림", self.dropped),
+                text: format!("🟠 주의 | 전송 실패로 알림 {}개를 버림\n\n🔎 상세: 그동안의 상태는 대시보드로 본다\n\n{PREFIX}", self.dropped),
                 count: self.dropped,
             }),
             None => None,
@@ -323,12 +375,13 @@ impl Outbox {
 #[derive(Debug, Clone)]
 struct Cond {
     first_text: String,
+    started_ms: u64,
     last_sent_ms: u64,
 }
 
 /// The repeat rule of design §7.7: once at start, every `period_ms` while
 /// the condition lasts (with the latest text), once at clear
-/// (`해소: <start text>`). In memory only: a restart sends a lasting
+/// ([`Look::Clear`] with the start text). In memory only: a restart sends a lasting
 /// condition's start text once more. Elapsed time is `saturating_sub`, so
 /// a clock that steps back holds the repeat.
 #[derive(Debug)]
@@ -347,22 +400,23 @@ impl Repeat {
 
     /// The condition `key` holds (`Some(text)`) or not (`None`) at
     /// `now_ms`; the body to send now, if any.
-    pub fn set(&mut self, key: &str, text: Option<&str>, now_ms: u64) -> Option<String> {
+    pub fn set(&mut self, key: &str, text: Option<&str>, now_ms: u64) -> Option<(Look, String)> {
         match (text, self.conds.get_mut(key)) {
             (Some(t), None) => {
                 self.conds.insert(
                     key.to_string(),
                     Cond {
                         first_text: t.to_string(),
+                        started_ms: now_ms,
                         last_sent_ms: now_ms,
                     },
                 );
-                Some(t.to_string())
+                Some((Look::Start, t.to_string()))
             }
             (Some(t), Some(c)) => {
                 if now_ms.saturating_sub(c.last_sent_ms) >= self.period_ms {
                     c.last_sent_ms = now_ms;
-                    Some(t.to_string())
+                    Some((Look::Lasting(now_ms.saturating_sub(c.started_ms)), t.to_string()))
                 } else {
                     None
                 }
@@ -370,7 +424,7 @@ impl Repeat {
             (None, Some(_)) => self
                 .conds
                 .remove(key)
-                .map(|c| format!("해소: {}", c.first_text)),
+                .map(|c| (Look::Clear(now_ms.saturating_sub(c.started_ms)), c.first_text)),
             (None, None) => None,
         }
     }
@@ -472,8 +526,8 @@ impl Shared {
             .set(DROPPED, &[], i.outbox.dropped_total() as f64);
     }
 
-    fn add(&self, i: &mut Inner, body: &str) {
-        let msg = message(&self.name, self.clock.now_ms(), body);
+    fn add(&self, i: &mut Inner, look: Look, body: &str) {
+        let msg = render(look, &self.name, self.clock.now_ms(), body);
         i.outbox.add(&msg);
         self.publish(i);
         self.wake.notify_one();
@@ -489,18 +543,23 @@ impl Handle {
     /// Queues one message with the `[WATCH P1]` header and wakes the
     /// sender.
     pub fn once(&self, body: &str) {
+        self.send(Look::Critical, body);
+    }
+
+    /// One message with this look, without a condition key.
+    pub fn send(&self, look: Look, body: &str) {
         if let Ok(mut i) = self.0.inner.lock() {
-            self.0.add(&mut i, body);
+            self.0.add(&mut i, look, body);
         }
     }
 
     /// The condition `key` holds (`Some(text)`) or not (`None`) now: what
-    /// the repeat rule gives is queued (start, every 5 min, `해소:`).
+    /// the repeat rule gives is queued (start, every 5 min, the end).
     pub fn set(&self, key: &str, text: Option<&str>) {
         if let Ok(mut i) = self.0.inner.lock() {
             let now = self.0.clock.now_ms();
-            if let Some(body) = i.repeat.set(key, text, now) {
-                self.0.add(&mut i, &body);
+            if let Some((look, body)) = i.repeat.set(key, text, now) {
+                self.0.add(&mut i, look, &body);
             }
         }
     }
@@ -779,13 +838,13 @@ fn cut_units(text: &str, max: usize) -> String {
 /// `details` the first ones (at most [`DETAILS_SHOWN`]).
 pub fn mismatch_text(check: Check, k: u64, details: &[String]) -> String {
     let mut text = format!(
-        "워처 {} 불일치 확정 {k}건. OMS에 일반 주문 차단(watcher_mismatch)을 보내기 시작함(실패하면 다시 보냄; 결과는 OMS의 hold 알림). {}",
+        "워처 {} 불일치 확정 {k}건\n영향: OMS에 일반 주문 차단(watcher_mismatch)을 보내기 시작함. 결과는 OMS의 알림으로 온다\n할 일: 차이의 원인을 찾는다(런북 7.13)\n상세: {}",
         check.name(),
         details.first().map(String::as_str).unwrap_or("")
     );
     if k > 1 {
         let more: Vec<&str> = details.iter().skip(1).map(String::as_str).collect();
-        text.push_str("\n그 밖에: ");
+        text.push_str("\n상세: 그 밖에: ");
         text.push_str(&more.join("; "));
         let rest = k.saturating_sub(details.len() as u64);
         if rest > 0 {
@@ -871,7 +930,7 @@ pub const MARKER_PATH: &str = "marker_path";
 
 /// What the watcher can no longer do while its key is stopped (the tail
 /// of both `auth` texts).
-const KEY_TAIL: &str = "워처의 Bybit 요청이 모두 멈춤(재시작 전까지): W1~W4는 성공하지 않아 OMS가 일반 주문을 막고, 워처의 일괄 취소(W5)도 나갈 수 없음. 키·IP 목록을 확인하고 워처를 다시 시작";
+const KEY_TAIL: &str = "영향: 재시작 전까지 워처의 Bybit 요청이 모두 멈춤. OMS가 일반 주문을 막고, 워처의 일괄 취소(W5)도 나갈 수 없음\n할 일: 키와 IP 목록을 확인하고 워처를 다시 시작한다(런북 7.17)";
 
 fn chars(text: &str, max: usize) -> String {
     text.chars().take(max).collect()
@@ -882,18 +941,18 @@ fn chars(text: &str, max: usize) -> String {
 pub fn auth_text(s: &AuthStop) -> String {
     let text = chars(&s.text, 200);
     if s.code == OWN_RULE_CODE {
-        format!("워처 키가 시작 규칙을 더는 지키지 않음({text}). {KEY_TAIL}")
+        format!("워처 키가 시작 규칙을 더는 지키지 않음\n{KEY_TAIL}\n상세: {text}")
     } else if s.http {
-        format!("워처 키가 거부됨(HTTP {}: {text}). {KEY_TAIL}", s.code)
+        format!("워처 키가 거부됨\n{KEY_TAIL}\n상세: HTTP {}: {text}", s.code)
     } else {
-        format!("워처 키가 거부됨(retCode {}: {text}). {KEY_TAIL}", s.code)
+        format!("워처 키가 거부됨\n{KEY_TAIL}\n상세: retCode {}: {text}", s.code)
     }
 }
 
 /// The body of the `public_ip` P1; `why` as the start checks give it.
 pub fn public_ip_text(why: &str) -> String {
     format!(
-        "워처의 공인 IP가 키의 IP 목록에 없음({why}). Bybit가 10010으로 거부할 수 있음(그러면 워처 키 거부 P1이 따름). 이 호스트의 공인 IP와 키 설정을 확인"
+        "워처의 공인 IP가 키의 IP 목록에 없음\n영향: Bybit가 10010으로 거부할 수 있음(그러면 워처 키 거부 알림이 따름)\n할 일: 이 PC의 공인 IP와 키의 IP 목록을 확인한다(런북 7.17)\n상세: {why}"
     )
 }
 
@@ -901,7 +960,7 @@ pub fn public_ip_text(why: &str) -> String {
 /// reads none) and the watcher's.
 pub fn marker_path_text(oms: Option<&str>, ours: &std::path::Path) -> String {
     format!(
-        "OMS가 읽는 킬 마커 경로가 워처의 경로와 다름(OMS: {}, 워처: {}). 킬 마커가 OMS를 래치하지 못함: OMS 설정의 [kill] marker를 맞출 것",
+        "OMS가 읽는 킬 마커 경로가 워처의 경로와 다름\n영향: 킬 마커가 OMS를 래치하지 못함\n할 일: OMS 설정의 [kill] marker를 워처와 맞춘다\n상세: OMS: {}, 워처: {}",
         oms.map_or("없음".to_string(), |p| chars(p, 200)),
         ours.display()
     )
@@ -910,7 +969,7 @@ pub fn marker_path_text(oms: Option<&str>, ours: &std::path::Path) -> String {
 /// The body of the start-refusal P1 (sent once, before exit 2).
 pub fn refusal_text(reason: &str) -> String {
     format!(
-        "워처 시작 거부: {}. 워처가 꺼짐: W1~W4와 W5가 돌지 않음",
+        "워처 시작 거부\n영향: 워처가 꺼짐, 대사(W1~W4)와 킬(W5)이 돌지 않음\n할 일: 이유를 고친 뒤 워처를 다시 시작한다(런북 7.17)\n상세: {}",
         chars(reason, 200)
     )
 }
@@ -959,9 +1018,18 @@ impl Alerts {
 
     /// One message now.
     pub fn once(&mut self, body: &str) {
+        self.send(Look::Critical, body);
+    }
+
+    /// The same for something that ended as it should.
+    pub fn done(&mut self, body: &str) {
+        self.send(Look::Done, body);
+    }
+
+    fn send(&mut self, look: Look, body: &str) {
         match &self.out {
-            Out::Telegram(h) => h.once(body),
-            Out::Log { log, .. } => log_p1(log, body),
+            Out::Telegram(h) => h.send(look, body),
+            Out::Log { log, .. } => log_p1(log, look, body),
         }
     }
 
@@ -971,8 +1039,8 @@ impl Alerts {
         match &mut self.out {
             Out::Telegram(h) => h.set(key, text),
             Out::Log { log, clock, repeat } => {
-                if let Some(body) = repeat.set(key, text, clock.now_ms()) {
-                    log_p1(log, &body);
+                if let Some((look, body)) = repeat.set(key, text, clock.now_ms()) {
+                    log_p1(log, look, &body);
                 }
             }
         }
@@ -1011,9 +1079,15 @@ impl Alerts {
     }
 }
 
-fn log_p1(log: &Log, body: &str) {
+/// One line: the sentences of the body, joined.
+fn log_p1(log: &Log, look: Look, body: &str) {
+    // As on Telegram, the end of a condition is its title only.
+    let (end, lines) = match look {
+        Look::Clear(_) => ("해소: ", 1),
+        _ => ("", usize::MAX),
+    };
     log(&format!(
-        "warn: {PREFIX} (no [telegram]: not sent) {}",
-        body.lines().next().unwrap_or("")
+        "warn: {PREFIX} (no [telegram]: not sent) {end}{}",
+        body.lines().take(lines).collect::<Vec<_>>().join(". ")
     ));
 }

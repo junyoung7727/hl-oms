@@ -446,7 +446,7 @@ fn outbox_bound_holds_and_drops_are_counted() {
     for t in &last[..50] {
         assert!(t.contains(HALT_TEXT) && t.contains("bound-note"), "{t}");
     }
-    assert_eq!(*last[50], "[OMS P1] 전송 실패로 알림 10개를 버림");
+    assert!(last[50].starts_with("🟠 주의 | 전송 실패로 알림 10개를 버림\n") && last[50].ends_with(alerts::PREFIX), "{}", last[50]);
     assert_eq!(s.failing_since_ms, None);
 }
 
@@ -461,8 +461,10 @@ fn repeat_rule_with_an_injected_clock() {
     let start = texts(&f);
     assert_eq!(start.len(), 1, "{start:?}");
     assert!(
-        start[0].starts_with("[OMS P1] sim ")
-            && start[0].contains("OMS 시작 (boot 1, config 1). 활성 조건 0개"),
+        start[0].starts_with("🔵 알림 | OMS 시작\nOMS · sim\n")
+            && start[0].contains("걸린 조건 0개, ")
+            && start[0].contains("boot 1, config 1")
+            && start[0].ends_with(alerts::PREFIX),
         "{}",
         start[0]
     );
@@ -485,7 +487,7 @@ fn repeat_rule_with_an_injected_clock() {
     );
     let seq = rig.durable_seq();
     assert!(
-        got[0].ends_with(&format!("근거: 저널 seq {seq}")),
+        got[0].contains(&format!("근거: 저널 seq {seq}\n")),
         "{}",
         got[0]
     );
@@ -511,7 +513,7 @@ fn repeat_rule_with_an_injected_clock() {
     rig.wait(|p| p.core.halt_account.is_none());
     let got = next(1, "resume");
     assert!(
-        got[0].contains("해소: ") && got[0].contains("메모: first-note"),
+        got[0].starts_with(&format!("🟢 해소 | {HALT_TEXT}\n")) && got[0].contains("⏱ 지속: "),
         "{}",
         got[0]
     );
@@ -574,7 +576,7 @@ fn telegram_failing_over_60s_notifies_the_second_channel() {
     f.set_default(ok());
     assert!(bell.alerts.flush_for(Duration::from_secs(5)));
     let last = second.texts().pop().unwrap();
-    assert!(last.contains("해소: Telegram 전송이"), "{last}");
+    assert!(last.starts_with("🟢 해소 | Telegram 전송이"), "{last}");
     let st = alerts::status_json(Some(&bell.alerts));
     assert_eq!(st["second"]["name"], "fake", "{st}");
     assert_eq!(st["second"]["queued"], 0, "{st}");
@@ -624,7 +626,8 @@ fn grace_hides_a_short_link_down_and_reports_a_long_one() {
     let got = since(&f, n);
     assert_eq!(got.len(), 2, "{got:?}");
     assert!(
-        got[1].contains("해소: ") && got[1].contains(LINK_TEXT),
+        got[1].starts_with(&format!("🟢 해소 | {LINK_TEXT}\n"))
+            && got[1].contains("⏱ 지속: 31초\n"),
         "{}",
         got[1]
     );
@@ -686,7 +689,7 @@ fn a_storage_low_that_lasts_past_the_grace_sends_one_start() {
     let got = since(&f, n);
     assert_eq!(got.len(), 1, "{got:?}");
     assert!(
-        got[0].contains(STORAGE_TEXT) && !got[0].contains("해소: "),
+        got[0].starts_with(&format!("🔴 긴급 | {STORAGE_TEXT}\n")),
         "{}",
         got[0]
     );
@@ -695,7 +698,7 @@ fn a_storage_low_that_lasts_past_the_grace_sends_one_start() {
     let got = since(&f, n);
     assert_eq!(got.len(), 2, "{got:?}");
     assert!(
-        got[1].contains("해소: ") && got[1].contains(STORAGE_TEXT),
+        got[1].starts_with(&format!("🟢 해소 | {STORAGE_TEXT}\n")),
         "{}",
         got[1]
     );
@@ -716,7 +719,7 @@ fn the_start_notice_counts_sent_and_pending_conditions_apart() {
     let got = texts(&f);
     assert_eq!(got.len(), 2, "{got:?}");
     assert!(
-        got[0].ends_with("\nOMS 시작 (boot 1, config 1). 활성 조건 1개(유예 중 1개)"),
+        got[0].contains("걸린 조건 1개, 30초 안에 풀리는지 보는 조건 1개\n"),
         "{}",
         got[0]
     );
@@ -738,15 +741,15 @@ fn a_kill_latch_is_told_at_once_and_a_notice_goes_out_once() {
     bell.delivered();
     let got = texts(&f);
     assert_eq!(got.len(), 2, "{got:?}");
-    assert!(got[0].contains("활성 조건 1개(유예 중 0개)"), "{}", got[0]);
+    assert!(got[0].contains("걸린 조건 1개, 30초 안에 풀리는지 보는 조건 0개\n"), "{}", got[0]);
     let t = &got[1];
-    assert!(t.starts_with(alerts::PREFIX), "{t}");
+    assert!(t.ends_with(alerts::PREFIX), "{t}");
     for part in [
-        "킬 래치(watcher, ",
-        "모든 주문 거절(감소 전용 포함)",
+        "| 킬 래치가 걸림\n",
+        "모든 주문을 거절(감소 전용 포함)",
         "omsctl clear-hold --reason kill",
         "메모: W5: the OMS is silent",
-        "확인: 킬 루프가 아직 0건을 확인하지 않음",
+        "상세: 킬 루프가 아직 0건을 확인하지 않음",
     ] {
         assert!(t.contains(part), "{part}: {t}");
     }
@@ -754,10 +757,13 @@ fn a_kill_latch_is_told_at_once_and_a_notice_goes_out_once() {
     bell.delivered();
     let got = since(&f, 2);
     assert_eq!(got.len(), 1, "{got:?}");
-    assert!(got[0].starts_with(alerts::PREFIX) && got[0].contains("킬 루프 시작(watcher: W5). 시험"), "{}", got[0]);
+    assert!(got[0].ends_with(alerts::PREFIX) && got[0].contains("킬 루프 시작(watcher: W5). 시험"), "{}", got[0]);
+    bell.alerts.notice("킬 루프 정리 완료\n상세: 시험");
+    bell.delivered();
+    assert!(since(&f, 3)[0].starts_with("✅ 완료 | 킬 루프 정리 완료\n"));
     bell.advance(60_000);
     bell.delivered();
-    assert!(since(&f, 3).iter().all(|t| !t.contains("킬 루프 시작")), "a notice is sent once");
+    assert!(since(&f, 4).iter().all(|t| !t.contains("킬 루프 시작")), "a notice is sent once");
 }
 
 /// Telegram that never answers does not slow the commit stage: 1,000
@@ -873,12 +879,10 @@ fn after_a_fatal_stop_only_the_fatal_message_is_sent() {
     assert!(bell.alerts.flush_for(Duration::from_secs(2)));
     let got = since(&f, n);
     assert_eq!(got.len(), 1, "{got:?}");
-    assert!(got[0].starts_with("[OMS P1] sim "), "{}", got[0]);
+    assert!(got[0].starts_with("🔴 긴급 | OMS가 치명 오류로 멈춤\nOMS · sim\n"), "{}", got[0]);
     assert!(
-        got[0].ends_with(&alerts::fatal_text(
-            "commit failed: fdatasync (injected failure): injected",
-            seq
-        )),
+        got[0].contains("상세: commit failed: fdatasync (injected failure): injected\n")
+            && got[0].contains(&format!("근거: 종료 코드 2, 마지막 저널 seq {seq}\n")),
         "{}",
         got[0]
     );
@@ -904,7 +908,7 @@ fn finish_sends_the_fatal_message_whatever_the_code() {
     let got = since(&f, n);
     assert_eq!(got.len(), 1, "{got:?}");
     assert!(
-        got[0].contains("치명 종료: commit failed: injected"),
+        got[0].contains("OMS가 치명 오류로 멈춤\n") && got[0].contains("상세: commit failed: injected\n"),
         "{}",
         got[0]
     );

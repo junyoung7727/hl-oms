@@ -15,7 +15,7 @@ use std::sync::{Arc, Mutex};
 use common::kill_rig::{self as rig, KillRig, at_once, cancel_ok as ok_n, http, open_orders};
 use http_fake::{Answer, FakeHttp};
 use serde_json::{Value, json};
-use watcher::alert::{MSG_LIMIT, message, split};
+use watcher::alert::{MSG_LIMIT, Look, render, split};
 use watcher::clock::{Clock, ManualClock};
 use watcher::config::Kill;
 use watcher::kill::{
@@ -164,7 +164,7 @@ fn a_notice_fits_one_part_with_50_positions() {
         last_error: Some(LastError::Failed(long)),
     };
     let body = format!("{}\n{block}", notice_text(&progress, ""));
-    let msg = message(&"나".repeat(64), T0, &body);
+    let msg = render(Look::Critical, &"나".repeat(64), T0, &body);
     let units = msg.encode_utf16().count();
     assert!(units <= MSG_LIMIT, "{units} units");
     assert_eq!(split(&msg, MSG_LIMIT).len(), 1);
@@ -173,31 +173,31 @@ fn a_notice_fits_one_part_with_50_positions() {
 #[test]
 fn the_final_notice_names_the_stop_outcome() {
     let head =
-        "워처 킬 정리 완료: 미체결 0건 확인 뒤 30초 동안 늦은 접수 없음(7회차, 일괄 취소 8회). ";
+        "워처 킬 정리 완료\n상세: 미체결 0건 확인 뒤 30초 동안 늦은 접수 없음(7회차, 일괄 취소 8회)\n";
     for (outcome, line, clear) in [
         (
             StopOutcome::Latched,
-            "OMS는 래치됨(watcher_kill). 해제는 운영자만: omsctl clear-hold --reason kill --note …",
+            "영향: OMS는 래치됨(watcher_kill), 모든 주문을 거절\n할 일: 원인을 확인한 뒤 omsctl clear-hold --reason kill --note …. 운영자만 푼다",
             true,
         ),
         (
             StopOutcome::StoppedMarked,
-            "OMS는 멈춤(systemctl stop). 다음 시작은 킬 마커로 래치됨. 해제는 운영자만: omsctl clear-hold --reason kill --note …",
+            "영향: OMS는 멈춤(systemctl stop), 다음 시작은 킬 마커로 래치됨\n할 일: 원인을 확인한 뒤 OMS를 띄우고 omsctl clear-hold --reason kill --note …. 운영자만 푼다",
             true,
         ),
         (
             StopOutcome::StoppedUncheckedMarker,
-            "OMS는 멈춤(systemctl stop). 킬 마커는 OMS가 읽는 경로인지 확인 못 함: 워처는 OMS가 다시 답하면 watcher_kill을 보냄",
+            "영향: OMS는 멈춤(systemctl stop). 킬 마커는 OMS가 읽는 경로인지 확인 못 함\n할 일: OMS를 띄우기 전에 킬 마커와 OMS 설정의 [kill] marker를 본다. 띄우면 워처가 watcher_kill을 보낸다(런북 7.18)",
             false,
         ),
         (
             StopOutcome::StoppedUnmarked,
-            "OMS는 멈춤(systemctl stop). 킬 마커가 없어 다음 시작은 래치 없이 시작함: 워처는 OMS가 다시 답하면 watcher_kill을 보냄",
+            "영향: OMS는 멈춤(systemctl stop). 킬 마커가 없어 다음 시작은 래치 없이 시작함\n할 일: OMS를 띄우기 전에 킬 마커와 OMS 설정의 [kill] marker를 본다. 띄우면 워처가 watcher_kill을 보낸다(런북 7.18)",
             false,
         ),
         (
             StopOutcome::Unconfirmed,
-            "OMS 정지 미확인: OMS가 살아 있으면 래치 없이 주문을 낼 수 있음. 마커는 다음 시작에만 걸림. 워처는 OMS가 다시 답하면 watcher_kill을 보냄",
+            "영향: OMS 정지 미확인. OMS가 살아 있으면 래치 없이 주문을 낼 수 있음\n할 일: systemctl status oms-node로 멈췄는지 바로 확인한다(런북 7.18)\n상세: 마커는 다음 시작에만 걸림. 워처는 OMS가 다시 답하면 watcher_kill을 보냄",
             false,
         ),
     ] {
@@ -222,10 +222,10 @@ fn the_final_notice_names_the_stop_outcome() {
     assert!(notice_text(&n, "").contains(" 12.5초 동안 "));
     // The start notice: the header, the round in seconds, the scope.
     assert_eq!(
-        notice_text(&Notice::Start { round_ms: 1000 }, "H"),
-        "워처 킬 시작(H). 워처 키로 미체결 0건 확인까지 1초마다 일괄 취소(linear, USDT 정산). 포지션은 닫지 않음."
+        notice_text(&Notice::Start { round_ms: 1000, outcome: StopOutcome::Latched }, "H"),
+        "워처 킬 시작\n영향: OMS는 래치되어 모든 주문을 거절. 걸린 주문을 모두 취소, 포지션은 닫지 않음\n할 일: 정리 완료 알림을 기다린 뒤 원인을 확인한다(런북 7.18)\n진행: 미체결 0건 확인까지 1초마다 일괄 취소(linear, USDT 정산)\n상세: H"
     );
-    assert!(notice_text(&Notice::Start { round_ms: 2500 }, "H").contains(" 2.5초마다 "));
+    assert!(notice_text(&Notice::Start { round_ms: 2500, outcome: StopOutcome::Latched }, "H").contains(" 2.5초마다 "));
 }
 
 #[test]
@@ -255,30 +255,30 @@ fn a_latched_key_says_the_watcher_must_restart() {
             Some(LastError::NotSent(NotSent::Latched))
         ),
         format!(
-            "워처 킬 4회차: 남은 미체결 모름: no answer before the deadline, 일괄 취소 3회. {LATCHED_LINE}"
+            "워처 킬 4회차: 남은 미체결 모름: no answer before the deadline, 일괄 취소 3회\n상세: {LATCHED_LINE}"
         )
     );
     assert_eq!(
         progress(Ok(2), Some(LastError::NotSent(NotSent::Paused))),
-        format!("워처 킬 4회차: 남은 미체결 2건, 일괄 취소 3회. {PAUSED_LINE}")
+        format!("워처 킬 4회차: 남은 미체결 2건, 일괄 취소 3회\n상세: {PAUSED_LINE}")
     );
     assert_eq!(
         progress(Ok(1), None),
-        "워처 킬 4회차: 남은 미체결 1건, 일괄 취소 3회."
+        "워처 킬 4회차: 남은 미체결 1건, 일괄 취소 3회"
     );
     assert_eq!(
         progress(
             Ok(1),
             Some(LastError::Failed("no answer: HTTP 503\nbusy".into()))
         ),
-        "워처 킬 4회차: 남은 미체결 1건, 일괄 취소 3회. 마지막 일괄 취소 실패: no answer: HTTP 503 busy"
+        "워처 킬 4회차: 남은 미체결 1건, 일괄 취소 3회\n상세: 마지막 일괄 취소 실패: no answer: HTTP 503 busy"
     );
     assert_eq!(
         progress(
             Ok(1),
             Some(LastError::NotSent(NotSent::Local("poisoned".into())))
         ),
-        "워처 킬 4회차: 남은 미체결 1건, 일괄 취소 3회. 일괄 취소를 보내지 못함(로컬 오류: poisoned)"
+        "워처 킬 4회차: 남은 미체결 1건, 일괄 취소 3회\n상세: 일괄 취소를 보내지 못함(로컬 오류: poisoned)"
     );
 }
 
@@ -302,7 +302,7 @@ fn the_abort_notice_says_positions_were_not_read() {
     assert_eq!(
         abort(AbortWhy::Shutdown, Some(2)),
         format!(
-            "워처 종료로 워처 킬 중단(9회차, 남은 미체결 2건, 일괄 취소 9회). OMS의 래치·마커는 그대로.\n{NOT_READ_ON_ABORT}"
+            "워처 종료로 워처 킬 중단\n영향: 남은 미체결 2건. OMS의 래치와 마커는 그대로\n할 일: 거래소의 걸린 주문을 확인하고 워처를 다시 시작한다\n상세: 9회차, 일괄 취소 9회\n상세: {NOT_READ_ON_ABORT}"
         )
     );
     // The refusal's reason is cut to 200 characters.
@@ -312,7 +312,7 @@ fn the_abort_notice_says_positions_were_not_read() {
     assert_eq!(
         text,
         format!(
-            "워처 시작 거부: {kept}로 워처 킬 중단(9회차, 남은 미체결 모름, 일괄 취소 9회). OMS의 래치·마커는 그대로.\n{NOT_READ_ON_ABORT}"
+            "워처 시작 거부로 워처 킬 중단\n영향: 남은 미체결 모름. OMS의 래치와 마커는 그대로\n할 일: 거래소의 걸린 주문을 확인하고 워처를 다시 시작한다\n상세: {kept}\n상세: 9회차, 일괄 취소 9회\n상세: {NOT_READ_ON_ABORT}"
         )
     );
     for t in [text, abort(AbortWhy::Shutdown, None)] {
@@ -542,7 +542,7 @@ fn the_loop_cancels_counts_and_ends_after_the_watch() {
     assert_eq!(l.phase(), Phase::Idle);
     assert_eq!(l.next_wake(), None);
     let acts = l.start(T0, "h", StopOutcome::Latched);
-    assert_eq!(acts[0], Action::Notice(Notice::Start { round_ms: 1000 }));
+    assert_eq!(acts[0], Action::Notice(Notice::Start { round_ms: 1000, outcome: StopOutcome::Latched }));
     assert_eq!(l.header(), "h");
     let c = cancel_id(&acts);
     assert_eq!((l.phase(), l.round()), (Phase::Cancel, 1));
@@ -1234,7 +1234,7 @@ fn the_notice_rule_sends_no_change_notice() {
     });
     let got = notices_at(&log);
     assert_eq!(got.len(), 3, "start, one progress, final: {got:?}");
-    assert_eq!(got[0], (T0, Notice::Start { round_ms: 1000 }));
+    assert_eq!(got[0], (T0, Notice::Start { round_ms: 1000, outcome: StopOutcome::Latched }));
     assert_eq!(
         got[1],
         (
@@ -1749,7 +1749,7 @@ async fn an_aborted_task_sends_no_answer_to_the_loop() {
     assert!(inf.start(&Action::Count { req_id: 99 }, T0));
     assert_eq!((inf.open(), inf.aborted()), (1, 2));
     // Only requests start a task.
-    assert!(!inf.start(&Action::Notice(Notice::Start { round_ms: 1000 }), T0));
+    assert!(!inf.start(&Action::Notice(Notice::Start { round_ms: 1000, outcome: StopOutcome::Latched }), T0));
     assert_eq!(inf.open(), 1);
 }
 

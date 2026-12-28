@@ -102,23 +102,27 @@ pub fn hold_condition(
     let c = match h {
         HoldReason::NoConfig => (
             "hold:no_config".to_string(),
-            "설정이 아직 활성화되지 않음. 모든 신규 주문 거절".to_string(),
+            "설정이 아직 활성화되지 않음\n영향: 새 주문을 모두 거절\n할 일: OMS의 시작 로그를 본다".to_string(),
             Grace::Passing,
         ),
         HoldReason::LinkDown => {
+            let action = match gateway_block {
+                None => "다시 붙으면 저절로 풀린다. 5분 넘게 이어지면 런북 7.5",
+                Some(_) => "게이트웨이가 막은 이유를 런북 7.5의 표에서 찾는다. 저절로 풀리지 않을 수 있다",
+            };
             let mut text = format!(
-                "거래소 연결 끊김(세션 {}). 모든 신규 주문 거절",
+                "거래소 연결 끊김\n영향: 새 주문을 모두 거절\n할 일: {action}\n상세: 세션 {}",
                 core.link.session
             );
             if let Some(b) = gateway_block {
-                text.push_str(&format!(". 게이트웨이가 연결을 막음: {b}"));
+                text.push_str(&format!(", 게이트웨이가 연결을 막음: {b}"));
             }
             ("hold:link_down".to_string(), text, Grace::Passing)
         }
         HoldReason::Resync => (
             "hold:resync".to_string(),
             format!(
-                "재연결 뒤 거래소 상태를 아직 다시 확인하지 않음(세션 {}). 일반 주문 거절",
+                "재연결 뒤 거래소 상태를 아직 다시 확인하지 않음\n영향: 일반 주문을 거절\n할 일: 확인이 끝나면 저절로 풀린다. 5분 넘게 이어지면 런북 7.5\n상세: 세션 {}",
                 core.link.session
             ),
             Grace::Passing,
@@ -134,7 +138,7 @@ pub fn hold_condition(
             (
                 "hold:in_doubt".to_string(),
                 format!(
-                    "결과를 모르는 주문이 {}개 있음(가장 오래된 것 {}초 전, {}부터). 일반 주문 거절",
+                    "결과를 모르는 주문이 {}개 있음\n영향: 일반 주문을 거절\n할 일: 거래소에 물어 스스로 푼다. 5분 넘게 이어지면 런북 7.1\n상세: 가장 오래된 것 {}초 전, {}부터",
                     since.len(),
                     secs_between(oldest, now),
                     kst_us(oldest)
@@ -152,7 +156,7 @@ pub fn hold_condition(
                 .unwrap_or("");
             (
                 "hold:operator_account".to_string(),
-                format!("운영자가 계좌를 중지함. 모든 신규 주문 거절. 메모: {note}"),
+                format!("운영자가 계좌를 중지함\n영향: 새 주문을 모두 거절\n할 일: 다시 거래하려면 omsctl resume\n상세: 메모: {note}"),
                 Grace::None,
             )
         }
@@ -162,13 +166,13 @@ pub fn hold_condition(
         // threshold, so it waits like a passing state (review S2).
         HoldReason::StorageLow => (
             "hold:storage_low".to_string(),
-            "저널 저장 공간 부족. 모든 신규 주문 거절".to_string(),
+            "저널 저장 공간 부족\n영향: 새 주문을 모두 거절\n할 일: 저널 디스크의 공간을 늘린다. 저널 파일은 지우지 않는다. 공간이 생기면 5초 안에 풀린다".to_string(),
             Grace::Passing,
         ),
         HoldReason::Reducing => {
             let detail = match &core.margin.reducing {
                 Some(r) => format!(
-                    ". 규칙 {}: {}. {}부터",
+                    "\n상세: 규칙 {}: {}, {}부터",
                     snake(&r.rule),
                     r.detail,
                     kst_us(r.since)
@@ -177,7 +181,7 @@ pub fn hold_condition(
             };
             (
                 "hold:reducing".to_string(),
-                format!("감소 전용(REDUCING). 일반 주문 거절, 운영자만 해제(clear-reduce){detail}"),
+                format!("감소 전용(REDUCING) 상태가 됨\n영향: 포지션을 줄이는 주문만 받음\n할 일: 원인을 확인한 뒤 omsctl clear-reduce(런북 7.8). 운영자만 푼다{detail}"),
                 Grace::None,
             )
         }
@@ -201,7 +205,7 @@ pub fn hold_condition(
             (
                 format!("hold:venue_setting:{i}"),
                 format!(
-                    "{i}의 거래소 증거금 설정을 모르거나 정책과 다름({seen}; {wanted}). {i} 일반 주문 거절"
+                    "{i}의 거래소 증거금 설정을 모르거나 정책과 다름\n영향: {i}의 일반 주문을 거절\n할 일: 거래소의 설정을 정책에 맞춘다(런북 7.10)\n상세: {seen}; {wanted}"
                 ),
                 Grace::Passing,
             )
@@ -215,7 +219,7 @@ pub fn hold_condition(
             (
                 "hold:account_mode".to_string(),
                 format!(
-                    "거래소 계정 모드를 모르거나 허용 목록에 없음(모드: {mode}). 일반 주문 거절"
+                    "거래소 계정 모드를 모르거나 허용 목록에 없음\n영향: 일반 주문을 거절\n할 일: 거래소의 계정 모드를 확인한다(런북 7.10)\n상세: 모드: {mode}"
                 ),
                 Grace::Passing,
             )
@@ -227,11 +231,11 @@ pub fn hold_condition(
                     format!("{}, {}", snake(&k.source), kst_us(k.since)),
                     match (k.confirmed_at, k.outcome) {
                         (Some(at), Some(KillOutcome::Unsupported)) => format!(
-                            "확인: 이 게이트웨이에는 일괄 취소가 없음({}). 걸린 주문은 운영자가 취소해야 함(omsctl cancel-all). 장부에 미체결이 남아 있으면 해제는 거절됨(kill_orders_open)",
+                            "이 게이트웨이에는 일괄 취소가 없음({}). 걸린 주문은 운영자가 취소해야 함(omsctl cancel-all). 장부에 미체결이 남아 있으면 해제는 거절됨(kill_orders_open)",
                             kst_us(at)
                         ),
-                        (Some(at), _) => format!("확인: 킬 루프가 0건을 확인함 {}", kst_us(at)),
-                        (None, _) => "확인: 킬 루프가 아직 0건을 확인하지 않음".to_string(),
+                        (Some(at), _) => format!("킬 루프가 0건을 확인함 {}", kst_us(at)),
+                        (None, _) => "킬 루프가 아직 0건을 확인하지 않음".to_string(),
                     },
                 ),
                 None => (String::new(), String::new()),
@@ -240,7 +244,7 @@ pub fn hold_condition(
             (
                 "hold:kill_latched".to_string(),
                 format!(
-                    "킬 래치({head}). 모든 주문 거절(감소 전용 포함). 포지션은 닫지 않음. 운영자만 해제: omsctl clear-hold --reason kill. 메모: {note}\n{confirmation}"
+                    "킬 래치가 걸림\n영향: 모든 주문을 거절(감소 전용 포함), 포지션은 닫지 않음\n할 일: 원인을 확인한 뒤 omsctl clear-hold --reason kill(런북 7.12). 운영자만 푼다\n상세: {head}, 메모: {note}\n상세: {confirmation}"
                 ),
                 Grace::None,
             )
@@ -254,7 +258,7 @@ pub fn hold_condition(
             (
                 "hold:watcher_mismatch".to_string(),
                 format!(
-                    "워처가 불일치를 확정함({check}, {since}). 일반 주문 거절, {reduce_only}. 운영자 해제: clear-hold --reason watcher_mismatch. 내용: {note}"
+                    "워처가 장부와 거래소의 차이를 확정함\n영향: 일반 주문 거절, {reduce_only}\n할 일: 원인을 고친 뒤 omsctl clear-hold --reason watcher_mismatch(런북 7.13)\n상세: {check}, {since}, {note}"
                 ),
                 Grace::None,
             )
@@ -268,7 +272,7 @@ pub fn hold_condition(
             (
                 "hold:venue_change".to_string(),
                 format!(
-                    "거래소가 포지션을 바꿈 또는 분류표에 없는 체결({since}). 일반 주문 거절, {reduce_only}. 해제: ack + clear-hold --reason venue_change. 내용: {note}"
+                    "거래소가 포지션을 바꿈 또는 분류표에 없는 체결\n영향: 일반 주문 거절, {reduce_only}\n할 일: 내용을 확인한 뒤 ack와 omsctl clear-hold --reason venue_change(런북 7.14)\n상세: {since}, {note}"
                 ),
                 Grace::None,
             )
@@ -294,7 +298,7 @@ pub fn hold_condition(
             (
                 "hold:unmonitored".to_string(),
                 format!(
-                    "모니터링 상실({reason}, {since}). 포지션을 늘리는 일반 주문 거절, {reduce_only}. {stage}"
+                    "워처의 신호가 끊김\n영향: 포지션을 늘리는 일반 주문 거절, {reduce_only}\n할 일: systemctl status watcher와 journalctl -u watcher를 본다(런북 7.16)\n진행: {stage}\n상세: {reason}, {since}"
                 ),
                 Grace::Passing,
             )
@@ -323,7 +327,7 @@ pub fn conditions(
         out.push((
             format!("halt_strategy:{s}"),
             format!(
-                "운영자가 전략 {s}를 중지함. 그 전략의 신규 주문 거절. 메모: {}",
+                "운영자가 전략 {s}를 중지함\n영향: 그 전략의 새 주문을 거절\n할 일: 다시 거래하려면 omsctl resume --target-strategy {s}\n상세: 메모: {}",
                 halt.note
             ),
             Grace::None,
@@ -334,7 +338,7 @@ pub fn conditions(
         out.push((
             format!("strategy_link:{s}"),
             format!(
-                "전략 {s} 연결 상실({}, {}). 그 전략의 걸린 일반 주문 취소 요청, 그 전략의 신규 일반 주문 거절({}). 걸린 감소 전용 주문은 유지. 그 전략이 다시 hello하면 풀림",
+                "전략 {s}의 연결이 끊김\n영향: 그 전략의 걸린 일반 주문의 취소를 요청하고 새 일반 주문을 거절({2}). 걸린 감소 전용 주문은 유지. 다른 전략은 그대로\n할 일: 그 전략이 다시 붙어 hello를 보내면 풀린다. 붙지 않으면 journalctl -u se-strategy@{s}(런북 7.15)\n상세: {0}, {1}",
                 loss.why,
                 kst_us(loss.since),
                 reduce_only_clause(core)
@@ -349,7 +353,7 @@ pub fn conditions(
     for (kind, mut ms) in by_kind {
         ms.sort_by_key(|m| std::cmp::Reverse(m.id));
         let mut text = format!(
-            "확인하지 않은 불일치 {kind} {}개. 일반 주문 거절, 운영자가 확인(ack)해야 풀림. 최근 {}개:",
+            "확인하지 않은 불일치 {kind} {}개\n영향: 일반 주문을 거절\n할 일: 원인을 확인하고 omsctl ack --id N(런북 7.2)\n상세: 최근 {}개",
             ms.len(),
             ms.len().min(MISMATCHES_LISTED)
         );
@@ -375,7 +379,7 @@ pub fn conditions(
             out.push((
                 "margin_stale".to_string(),
                 format!(
-                    "{seen}(신선도 한도 {}초). 일반 주문 거절, {}초가 지나면 걸린 일반 주문 취소",
+                    "신선한 증거금 보고가 없음\n영향: 일반 주문 거절, {1}초가 지나면 걸린 일반 주문 취소\n할 일: 보고가 다시 오면 풀린다. 이어지면 런북 7.10\n상세: {seen}, 신선도 한도 {0}초",
                     p.margin_max_age_us / 1_000_000,
                     p.stale_cancel_us / 1_000_000
                 ),
@@ -396,7 +400,7 @@ pub fn conditions(
         v.push(Cond {
             key: "gateway_block".to_string(),
             text: format!(
-                "게이트웨이가 주문을 보내지 않음: {b}\n근거: 게이트웨이 프로세스 상태(저널에 없음), 저널 seq {durable_seq}"
+                "게이트웨이가 주문을 보내지 않음\n영향: 주문이 거래소로 나가지 않음\n할 일: 이유에 맞는 조치는 런북 7.5의 표\n상세: {b}\n근거: 게이트웨이 프로세스 상태(저널에 없음), 저널 seq {durable_seq}"
             ),
             grace_ms: Grace::Passing.ms(passing_ms),
         });
@@ -408,7 +412,7 @@ pub fn conditions(
 /// the batch that failed.
 pub fn fatal_text(reason: &str, durable_seq: u64) -> String {
     format!(
-        "치명 종료: {reason}. 노드가 멈춤(exit 2). 마지막 내구 seq {durable_seq}. 걸린 주문은 거래소에 남아 있음, 워처와 운영자가 확인해야 함"
+        "OMS가 치명 오류로 멈춤\n영향: 새 주문을 받지 않음, 걸린 주문은 거래소에 남아 있음\n할 일: 거래소의 주문과 포지션을 확인한 뒤 런북 7.3\n상세: {reason}\n근거: 종료 코드 2, 마지막 저널 seq {durable_seq}"
     )
 }
 
@@ -429,7 +433,7 @@ pub fn test_build_route(test_api: Option<&str>) -> Result<&str, String> {
 /// The start-failure notice (exit 3 after the configuration is active): the
 /// error kind only, no path and no token.
 pub fn start_failure_text(kind: &str) -> String {
-    format!("OMS 시작 실패(exit 3): {kind}")
+    format!("OMS 시작 실패\n영향: 새 주문을 받지 않음\n할 일: journalctl -u oms-node에서 cannot으로 시작하는 줄을 본다\n상세: {kind}, 종료 코드 3")
 }
 
 /// The evaluator's pace and the exit flush.
@@ -481,7 +485,7 @@ impl Common {
         if !self.fatal_sent.swap(true, Ordering::SeqCst) {
             let seq = self.published.read().durable_seq;
             let reason = self.fatal.reason().unwrap_or_default();
-            self.handle.once(&fatal_text(&reason, seq));
+            self.handle.once_critical(&fatal_text(&reason, seq));
         }
         true
     }
@@ -552,7 +556,7 @@ impl Evaluator {
         for c in conds {
             let since = *self.since.entry(c.key.clone()).or_insert(now_ms);
             if now_ms - since >= c.grace_ms {
-                starts.push((c.key.clone(), c.text));
+                starts.push((c.key.clone(), c.text, since));
             } else {
                 pending += 1;
             }
@@ -563,12 +567,13 @@ impl Evaluator {
         if !self.started {
             self.started = true;
             handle.once(&format!(
-                "OMS 시작 (boot {boot}, config {version}). 활성 조건 {}개(유예 중 {pending}개)",
-                starts.len()
+                "OMS 시작\n상세: 걸린 조건 {}개, {}초 안에 풀리는지 보는 조건 {pending}개\n근거: boot {boot}, config {version}",
+                starts.len(),
+                self.settings.grace_ms / 1_000
             ));
         }
-        for (key, text) in starts {
-            handle.set(&key, Some(text));
+        for (key, text, since) in starts {
+            handle.set_since(&key, Some(text), since);
         }
         let gone: Vec<String> = self
             .since
@@ -678,7 +683,11 @@ impl Alerts {
     /// loop's notices (C-KILL, U18b2). The caller sends it only for what is
     /// durable.
     pub fn notice(&self, text: &str) {
-        self.common.handle.once(text);
+        if text.starts_with(crate::venue::bybit::kill::FINAL_TITLE) {
+            self.common.handle.once_done(text);
+        } else {
+            self.common.handle.once_critical(text);
+        }
     }
 
     /// Evaluations made so far (tests wait on it).
@@ -718,7 +727,7 @@ impl Alerts {
             0 => {
                 let open = self.common.published.read().core.open.len();
                 self.common.handle.once(&format!(
-                    "OMS 정상 종료. 걸린 주문 {open}개는 거래소에 남음"
+                    "OMS 정상 종료\n상세: 걸린 주문 {open}개는 거래소에 남음"
                 ));
             }
             3 if self.common.active.load(Ordering::SeqCst) => {
@@ -729,7 +738,7 @@ impl Alerts {
                     .ok()
                     .and_then(|k| *k)
                     .unwrap_or("unknown");
-                self.common.handle.once(&start_failure_text(kind));
+                self.common.handle.once_critical(&start_failure_text(kind));
             }
             _ => return false,
         }
@@ -947,11 +956,12 @@ mod tests {
         let got = conditions(&c, 2, T0 + 1_000_000, None, 30_000);
         let u = got.iter().find(|g| g.key == "hold:unmonitored").expect("hold:unmonitored");
         assert_eq!(u.grace_ms, 30_000);
-        assert!(u.text.starts_with("모니터링 상실(no heartbeat since the gate came on, "), "{}", u.text);
-        assert!(u.text.contains("포지션을 늘리는 일반 주문 거절, 감소 전용은 받음. 59초 뒤 걸린 일반 주문 취소"), "{}", u.text);
+        assert!(u.text.starts_with("워처의 신호가 끊김\n") && u.text.contains("\n상세: no heartbeat since the gate came on, "), "{}", u.text);
+        assert!(u.text.contains("\n영향: 포지션을 늘리는 일반 주문 거절, 감소 전용은 받음\n"), "{}", u.text);
+        assert!(u.text.contains("\n진행: 59초 뒤 걸린 일반 주문 취소\n"), "{}", u.text);
         let got = conditions(&c, 2, T0 + 60_000_001, None, 30_000);
         let u = got.iter().find(|g| g.key == "hold:unmonitored").unwrap();
-        assert!(u.text.contains(". 걸린 일반 주문 취소 중"), "{}", u.text);
+        assert!(u.text.contains("\n진행: 걸린 일반 주문 취소 중\n"), "{}", u.text);
         let t = T0 + 61_000_000;
         let checks = [("W1".to_string(), Some(t)), ("W2".to_string(), Some(t))].into_iter().collect();
         c.handle(t, &Input::Watcher(WatcherInput::Heartbeat { watcher: "w".into(), checks })).unwrap();
@@ -985,7 +995,7 @@ mod tests {
             assert_eq!(
                 cond.text,
                 format!(
-                    "전략 a 연결 상실(last trading connection closed, {}). 그 전략의 걸린 일반 주문 취소 요청, 그 전략의 신규 일반 주문 거절({clause}). 걸린 감소 전용 주문은 유지. 그 전략이 다시 hello하면 풀림\n근거: 저널 seq 3",
+                    "전략 a의 연결이 끊김\n영향: 그 전략의 걸린 일반 주문의 취소를 요청하고 새 일반 주문을 거절({clause}). 걸린 감소 전용 주문은 유지. 다른 전략은 그대로\n할 일: 그 전략이 다시 붙어 hello를 보내면 풀린다. 붙지 않으면 journalctl -u se-strategy@a(런북 7.15)\n상세: last trading connection closed, {}\n근거: 저널 seq 3",
                     kst_us(T0)
                 )
             );
@@ -1327,7 +1337,7 @@ mod tests {
         let t = fatal_text("commit failed: fdatasync (injected failure): injected", 41);
         assert_eq!(
             t,
-            "치명 종료: commit failed: fdatasync (injected failure): injected. 노드가 멈춤(exit 2). 마지막 내구 seq 41. 걸린 주문은 거래소에 남아 있음, 워처와 운영자가 확인해야 함"
+            "OMS가 치명 오류로 멈춤\n영향: 새 주문을 받지 않음, 걸린 주문은 거래소에 남아 있음\n할 일: 거래소의 주문과 포지션을 확인한 뒤 런북 7.3\n상세: commit failed: fdatasync (injected failure): injected\n근거: 종료 코드 2, 마지막 저널 seq 41"
         );
     }
 }

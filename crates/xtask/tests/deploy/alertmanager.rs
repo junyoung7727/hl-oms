@@ -58,13 +58,13 @@ const CHILD_KEYS: &[&str] = &[
     "group_interval",
     "repeat_interval",
 ];
-/// R10: the Telegram receivers: message prefix, silent (P2,
+/// R10: the Telegram receivers: tag, first words of a firing message, silent (P2,
 /// `disable_notifications`), resolved message. Each has one Telegram
 /// config, in plain text (`parse_mode` empty: no HTML from label values).
-const TELEGRAM: &[(&str, &str, bool, bool)] = &[
-    ("telegram-p1", "[MON P1] ", false, true),
-    ("telegram-p2", "[MON P2] ", true, true),
-    ("telegram-p2-noresolve", "[MON P2] ", true, false),
+const TELEGRAM: &[(&str, &str, &str, bool, bool)] = &[
+    ("telegram-p1", "· [MON P1] {{ .GroupLabels.alertname }}", "{{ if $f }}🔴 긴급{{ else }}🟢 해소{{ end }} | ", false, true),
+    ("telegram-p2", "· [MON P2] {{ .GroupLabels.alertname }}", "{{ if $f }}🟠 주의{{ else }}🟢 해소{{ end }} | ", true, true),
+    ("telegram-p2-noresolve", "· [MON P2] {{ .GroupLabels.alertname }}", "{{ if $f }}🟠 주의{{ else }}🟢 해소{{ end }} | ", true, false),
 ];
 /// R10: the inhibit rules, in this order (design §8.3 B3), each with
 /// `equal: ["venue", "account"]` (a label that neither has counts as equal): (source, targets). A dead collector holds back the
@@ -617,7 +617,7 @@ fn r10_routes(doc: &Value, out: &mut Vec<Finding>) {
             }
         }
     }
-    for &(name, prefix, silent, resolved) in TELEGRAM {
+    for &(name, tag, first, silent, resolved) in TELEGRAM {
         let Some(r) = receiver(name) else {
             finding(out, AM, "R10", format!("receiver {name} is missing"));
             continue;
@@ -654,7 +654,9 @@ fn r10_routes(doc: &Value, out: &mut Vec<Finding>) {
         let got_silent = c.get("disable_notifications").map(Value::as_bool);
         let got_resolved = c.get("send_resolved").map_or(Some(true), Value::as_bool);
         let plain = c.get("parse_mode").and_then(Value::as_str) == Some("");
-        if !message.starts_with(prefix)
+        if !message.ends_with(tag)
+            || !message.contains(first)
+            || !["impact", "action", "detail"].iter().all(|a| message.contains(&format!("{{{{ with .Annotations.{a} }}}}")))
             || got_silent.unwrap_or(Some(false)) != Some(silent)
             || got_resolved != Some(resolved)
             || !plain
@@ -664,7 +666,7 @@ fn r10_routes(doc: &Value, out: &mut Vec<Finding>) {
                 AM,
                 "R10",
                 format!(
-                    "{name}: message must start with {prefix:?}, disable_notifications {silent}, send_resolved {resolved}, parse_mode \"\""
+                    "{name}: message must hold {first:?}, the annotations impact, action and detail, and end with {tag:?}; disable_notifications {silent}, send_resolved {resolved}, parse_mode \"\""
                 ),
             );
         }
@@ -809,7 +811,7 @@ fn the_routes_send_watchdog_p1_p2_where_they_belong() {
             let m = telegram_mut(v, "telegram-p1")["message"]
                 .as_str()
                 .unwrap()
-                .replacen("[MON P1] ", "[MON P2] ", 1);
+                .replacen("🔴 긴급", "🟠 주의", 1);
             telegram_mut(v, "telegram-p1")["message"] = json!(m);
         },
         &["R10"],
@@ -1081,7 +1083,7 @@ fn with_md_alert(e: &str) -> Tree {
             "alert": "MdPlanted",
             "expr": e,
             "labels": {"severity": "P2"},
-            "annotations": {"summary": "x"}
+            "annotations": {"summary": "x", "action": "y"}
         }));
     });
     t

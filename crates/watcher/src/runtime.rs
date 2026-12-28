@@ -1377,7 +1377,11 @@ impl Runtime {
         }
         self.log_owed(&r);
         if let Some(text) = self.w5.owed_halt_done(now, r) {
-            self.alerts.once(&text);
+            if self.w5.halt_owed() {
+                self.alerts.once(&text);
+            } else {
+                self.alerts.done(&text);
+            }
         }
     }
 
@@ -1451,7 +1455,7 @@ impl Runtime {
         self.abort_kill(AbortWhy::StartRefused(reason.to_string()));
         let mut text = alert::refusal_text(reason);
         if let Some(r) = &halt {
-            text.push_str(". 늦은 정지: ");
+            text.push_str("\n상세: 늦은 정지: ");
             text.push_str(&halt_outcome(r));
         }
         self.alerts.once(&text);
@@ -1532,7 +1536,11 @@ impl Runtime {
             kill::notice_text(&w.notice, &w.header),
             kill::position_block(p, &kst(self.clock.now_ms()))
         );
-        self.alerts.once(&body);
+        if kill::done(&w.notice) {
+            self.alerts.done(&body);
+        } else {
+            self.alerts.once(&body);
+        }
     }
 
     /// Shutdown (SIGTERM, SIGINT) during a kill (U19b3d): during K1 the
@@ -1731,7 +1739,7 @@ mod tests {
     #[test]
     fn a_full_notice_queue_drops_the_oldest_progress_notice_never_a_start_or_a_final() {
         let mut q = Notices::default();
-        assert!(!q.push(waiting(Notice::Start { round_ms: 1_000 })));
+        assert!(!q.push(waiting(Notice::Start { round_ms: 1_000, outcome: kill::StopOutcome::Latched })));
         for r in 1..NOTICES_MAX as u64 {
             assert!(!q.push(progress(r)), "round {r}");
         }

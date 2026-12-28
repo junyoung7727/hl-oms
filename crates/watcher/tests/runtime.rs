@@ -647,7 +647,7 @@ fn a_recheck_that_fails_a_start_rule_stops_every_bybit_request() {
     // Without [telegram] the auth P1 is one warn line (U19b1c).
     assert_eq!(
         w.lines_with(
-            "warn: [WATCH P1] (no [telegram]: not sent) 워처 키가 시작 규칙을 더는 지키지 않음(the key no longer passes the start check: query-api"
+            "(런북 7.17). 상세: the key no longer passes the start check: query-api"
         ),
         1
     );
@@ -911,7 +911,9 @@ fn telegram_section(name: &str) -> (std::path::PathBuf, String) {
     (dir, section)
 }
 
-const KEY_TAIL: &str = "워처의 Bybit 요청이 모두 멈춤(재시작 전까지): W1~W4는 성공하지 않아 OMS가 일반 주문을 막고, 워처의 일괄 취소(W5)도 나갈 수 없음. 키·IP 목록을 확인하고 워처를 다시 시작";
+/// The second line of every message of these worlds.
+const WHO: &str = "워처 · bybit-testnet main w-rt\n";
+const KEY_LINES: &str = "⚠️ 영향: 재시작 전까지 워처의 Bybit 요청이 모두 멈춤. OMS가 일반 주문을 막고, 워처의 일괄 취소(W5)도 나갈 수 없음\n🔧 할 일: 키와 IP 목록을 확인하고 워처를 다시 시작한다(런북 7.17)";
 
 #[test]
 fn a_key_rejected_at_start_is_told_on_telegram() {
@@ -934,10 +936,12 @@ fn a_key_rejected_at_start_is_told_on_telegram() {
     let clock = Arc::new(ManualClock::new(T0));
     let mut run = w.start(clock.clone());
     assert!(until(10, || !w.sent().is_empty()), "{:?}", w.lines.lock().unwrap());
-    let body = format!(
-        "워처 키가 거부됨(retCode 10010: Unmatched IP, please check your API key's bound IP addresses.). {KEY_TAIL}"
+    // The venue's message as a detail line, then the time and the tag.
+    let who = "워처 · bybit-testnet main w-rt";
+    let detail = "🔎 상세: retCode 10010: Unmatched IP, please check your API key's bound IP addresses.";
+    let first = format!(
+        "🔴 긴급 | 워처 키가 거부됨\n{who}\n\n{KEY_LINES}\n{detail}\n\n🕒 11-15 07:13:20 KST · [WATCH P1]"
     );
-    let first = format!("[WATCH P1] bybit-testnet main w-rt 11-15 07:13:20 KST\n{body}");
     assert_eq!(w.sent(), vec![first.clone()]);
     // The retry is due 5,000 ms later on the injected clock; the runtime's
     // tick wakes the sender for it, not real time.
@@ -956,7 +960,8 @@ fn a_key_rejected_at_start_is_told_on_telegram() {
     // 5 min after the first: the repeat, from the runtime's tick.
     clock.advance(300_000);
     assert!(until(10, || w.sent().len() == 3));
-    assert!(w.sent()[2].ends_with(&format!("\n{body}")));
+    let again = &w.sent()[2];
+    assert!(again.starts_with(&format!("🔴 5분째 | 워처 키가 거부됨\n{who}\n\n{KEY_LINES}\n{detail}\n")), "{again}");
     // Shutdown flushes the sender after U19a's steps.
     assert_eq!(run.shutdown(), 0);
     assert_eq!(w.lines_with("alert sender stopped: nothing left to send"), 1);
@@ -970,7 +975,7 @@ fn a_start_refusal_after_the_sender_is_up_sends_one_watch_p1() {
     let master = || {
         ok(json!({"isMaster": true, "userID": 1, "ips": ["127.0.0.1"]}))
     };
-    let body = "워처 시작 거부: query-api: the API key is the master account's; the watcher needs a sub-account key. 워처가 꺼짐: W1~W4와 W5가 돌지 않음";
+    let reason = "query-api: the API key is the master account's; the watcher needs a sub-account key";
     let (dir, tg) = telegram_section("rt-refusal-tg-t");
     let w = World::new("rt-refusal-tg", &tg);
     w.bybit.route("/v5/user/query-api", [master()]);
@@ -980,8 +985,8 @@ fn a_start_refusal_after_the_sender_is_up_sends_one_watch_p1() {
     // One message reached the fake before the exit.
     let sent = w.sent();
     assert_eq!(sent.len(), 1, "{sent:?}");
-    assert!(sent[0].starts_with("[WATCH P1] bybit-testnet main w-rt "), "{}", sent[0]);
-    assert!(sent[0].ends_with(&format!("\n{body}")), "{}", sent[0]);
+    assert!(sent[0].starts_with(&format!("🔴 긴급 | 워처 시작 거부\n{WHO}")), "{}", sent[0]);
+    assert!(sent[0].contains(&format!("\n🔎 상세: {reason}\n\n🕒 ")), "{}", sent[0]);
     assert_eq!(w.lines_with("error: start refused: query-api"), 1);
     assert_eq!(w.lines_with("alert sender stopped: nothing left to send"), 1);
 
@@ -1011,7 +1016,7 @@ fn a_start_refusal_after_the_sender_is_up_sends_one_watch_p1() {
     assert!(until(10, || !run.running()));
     assert_eq!(run.shutdown(), 2);
     assert_eq!(
-        w.lines_with(&format!("warn: [WATCH P1] (no [telegram]: not sent) {body}")),
+        w.lines_with(&format!("(런북 7.17). 상세: {reason}")),
         1
     );
     assert!(w.telegram.requests().is_empty());
@@ -1053,13 +1058,12 @@ fn a_confirmed_mismatch_is_told_on_telegram_once() {
     std::thread::sleep(Duration::from_secs(3));
     let sent = w.sent();
     assert_eq!(sent.len(), 1, "{sent:?}");
-    assert!(sent[0].starts_with("[WATCH P1] bybit-testnet main w-rt "), "{}", sent[0]);
     assert!(
-        sent[0].contains("\n워처 W1 불일치 확정 1건. OMS에 일반 주문 차단(watcher_mismatch)을 보내기 시작함"),
+        sent[0].starts_with(&format!("🔴 긴급 | 워처 W1 불일치 확정 1건\n{WHO}")),
         "{}",
         sent[0]
     );
-    assert!(sent[0].ends_with(&detail), "{}", sent[0]);
+    assert!(sent[0].contains(&format!("{detail}\n\n🕒 ")), "{}", sent[0]);
     assert_eq!(run.shutdown(), 0);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -1071,7 +1075,7 @@ fn a_mismatch_collected_inside_the_pace_is_sent_at_shutdown() {
     // before the sender's last flush. Review 1 S1: without [telegram] the
     // same two P1s are one warn line each.
     let (dir, tg) = telegram_section("rt-mm-drain-t");
-    let log_head = "warn: [WATCH P1] (no [telegram]: not sent) 워처 W1 불일치 확정 1건. OMS에 일반 주문 차단(watcher_mismatch)을 보내기 시작함(실패하면 다시 보냄; 결과는 OMS의 hold 알림).";
+    let log_head = "warn: [WATCH P1] (no [telegram]: not sent) 워처 W1 불일치 확정 1건. 영향: OMS에 일반 주문 차단(watcher_mismatch)을 보내기 시작함";
     for with_tg in [true, false] {
         let mut w = World::new(
             if with_tg { "rt-mm-drain-tg" } else { "rt-mm-drain-log" },
@@ -1120,7 +1124,7 @@ fn a_mismatch_collected_inside_the_pace_is_sent_at_shutdown() {
             let sent = w.sent();
             assert!(sent[0].contains("W1 foreign v900: "), "{}", sent[0]);
             assert!(
-                sent[1].contains("\n워처 W1 불일치 확정 1건. OMS에 일반 주문 차단(watcher_mismatch)을 보내기 시작함"),
+                sent[1].contains("| 워처 W1 불일치 확정 1건\n"),
                 "{}",
                 sent[1]
             );
@@ -1128,8 +1132,8 @@ fn a_mismatch_collected_inside_the_pace_is_sent_at_shutdown() {
             assert_eq!(w.lines_with("alert sender stopped: nothing left to send"), 1);
             assert_eq!(w.lines_with("no [telegram]"), 0);
         } else {
-            assert_eq!(w.lines_with(&format!("{log_head} W1 foreign v900: ")), 1);
-            assert_eq!(w.lines_with(&format!("{log_head} W1 foreign v901: ")), 1);
+            assert_eq!(w.lines_with("(런북 7.13). 상세: W1 foreign v900: "), 1);
+            assert_eq!(w.lines_with("(런북 7.13). 상세: W1 foreign v901: "), 1);
             assert!(w.telegram.requests().is_empty());
         }
     }
@@ -1300,7 +1304,7 @@ fn a_status_with_another_marker_path_refuses_the_start() {
         let cut: String = reason.chars().take(200).collect();
         assert_eq!(
             w.lines_with(&format!(
-                "warn: [WATCH P1] (no [telegram]: not sent) 워처 시작 거부: {cut}. 워처가 꺼짐"
+                "(런북 7.17). 상세: {cut}"
             )),
             1,
             "{case}"
@@ -1361,7 +1365,7 @@ fn sent_with(w: &World, pat: &str) -> Vec<String> {
     w.sent().into_iter().filter(|t| t.contains(pat)).collect()
 }
 
-const START_NOTICE: &str = "워처 킬 시작(W5: OMS /api/status 무응답 ";
+const START_NOTICE: &str = "| 워처 킬 시작\n";
 
 #[test]
 fn oms_silence_writes_the_marker_and_halts_the_oms_before_the_first_cancel_all() {
@@ -1404,13 +1408,14 @@ fn oms_silence_writes_the_marker_and_halts_the_oms_before_the_first_cancel_all()
     assert!(detail.ends_with(" s; watcher w-rt"), "{detail}");
     walk_kill(&clock, "the start notice", || !sent_with(&w, START_NOTICE).is_empty());
     let start = &sent_with(&w, START_NOTICE)[0];
-    assert!(start.starts_with("[WATCH P1] bybit-testnet main w-rt "), "{start}");
+    assert!(start.starts_with(&format!("🔴 긴급 | 워처 킬 시작\n{WHO}")) && start.contains("상세: W5: OMS /api/status 무응답 "), "{start}");
     assert!(
-        start.contains("킬 마커: 씀. OMS 정지: admin.sock watcher_kill → latched). 워처 키로 미체결 0건 확인까지 1초마다 일괄 취소"),
+        start.contains("상세: 킬 마커: 씀\n🔎 상세: OMS 정지: admin.sock watcher_kill → latched\n")
+            && start.contains("진행: 미체결 0건 확인까지 1초마다 일괄 취소"),
         "{start}"
     );
     assert!(start.contains("\n포지션(거래소 /v5/position/list, "), "{start}");
-    assert!(start.ends_with("\n포지션 없음"), "{start}");
+    assert!(start.contains("\n포지션 없음\n\n🕒 "), "{start}");
     assert_eq!(run.shutdown(), 0);
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&tg_dir);
@@ -1449,8 +1454,8 @@ fn when_watcher_kill_fails_the_oms_unit_is_stopped_before_the_first_cancel_all()
     );
     walk_kill(&clock, "the start notice", || !sent_with(&w, START_NOTICE).is_empty());
     let start = &sent_with(&w, START_NOTICE)[0];
-    assert!(start.contains("킬 마커: 씀. OMS 정지: watcher_kill 실패(not sent: "), "{start}");
-    assert!(start.contains(&format!("→ systemctl stop {UNIT}: 정지됨). ")), "{start}");
+    assert!(start.contains("상세: 킬 마커: 씀\n🔎 상세: OMS 정지: watcher_kill 실패(not sent: "), "{start}");
+    assert!(start.contains(&format!("→ systemctl stop {UNIT}: 정지됨\n")), "{start}");
     assert!(!start.contains("X8"), "{start}");
     assert_eq!(run.shutdown(), 0);
     let _ = std::fs::remove_dir_all(&dir);
@@ -1488,7 +1493,7 @@ fn a_watcher_started_with_the_oms_down_kills_after_the_silence() {
     walk_kill(&clock, "the start notice", || !sent_with(&w, START_NOTICE).is_empty());
     let start = &sent_with(&w, START_NOTICE)[0];
     assert!(
-        start.contains("초, 마지막 정상 응답 이 프로세스에서 없음. 킬 마커: 씀(OMS가 읽는 경로인지 확인 못 함). OMS 정지: admin.sock watcher_kill → latched)"),
+        start.contains("초, 마지막 정상 응답 이 프로세스에서 없음\n🔎 상세: 킬 마커: 씀(OMS가 읽는 경로인지 확인 못 함)\n🔎 상세: OMS 정지: admin.sock watcher_kill → latched\n"),
         "{start}"
     );
     // The OMS never answered: no replay, no check, no heartbeat.
@@ -1619,7 +1624,7 @@ fn kill_after_silence(
     (w, dir, tg_dir, clock, run, seen)
 }
 
-const FINAL_NOTICE: &str = "워처 킬 정리 완료: 미체결 0건 확인 뒤 30초 동안 늦은 접수 없음(";
+const FINAL_NOTICE: &str = "| 워처 킬 정리 완료\n";
 
 #[test]
 fn the_engine_is_paused_during_a_kill_and_resumes_after() {
@@ -1717,7 +1722,8 @@ fn the_watchers_loop_repeats_until_zero_at_no_more_than_2_cancel_alls_per_second
     assert_eq!(watch, 6);
     let fin = &sent_with(&w, FINAL_NOTICE)[0];
     assert!(
-        fin.contains("(3회차, 일괄 취소 3회). OMS는 래치됨(watcher_kill)."),
+        fin.starts_with("✅ 완료 | ") && fin.contains("상세: 미체결 0건 확인 뒤 30초 동안 늦은 접수 없음(3회차, 일괄 취소 3회)\n")
+            && fin.contains("영향: OMS는 래치됨(watcher_kill), "),
         "{fin}"
     );
     assert!(fin.contains("\n포지션(거래소 /v5/position/list, "), "{fin}");
@@ -1727,7 +1733,7 @@ fn the_watchers_loop_repeats_until_zero_at_no_more_than_2_cancel_alls_per_second
     let _ = std::fs::remove_dir_all(&tg_dir);
 }
 
-const LATE_HALT: &str = "늦은 정지: OMS가 다시 답해 watcher_kill로 래치함(latched)";
+const LATE_HALT: &str = "| 늦은 정지: OMS가 다시 답해 watcher_kill로 래치함\n";
 
 /// A kill whose halt and stop both fail: no `admin.sock` at the configured
 /// path and a `systemctl` that exits 1; one order stays open at the fake.
@@ -1756,7 +1762,7 @@ fn kill_unhalted(
     walk_kill(&clock, "the start notice", || !sent_with(&w, START_NOTICE).is_empty());
     let start = &sent_with(&w, START_NOTICE)[0];
     assert!(
-        start.contains(&format!("→ systemctl stop {UNIT}: 실패(exit 1). OMS 정지 실패: OMS가 새 주문을 낼 수 있음. OMS 키 폐기(X8 절차)를 검토). 워처 키로")),
+        start.contains(&format!("→ systemctl stop {UNIT}: 실패(exit 1)\n🔎 상세: OMS 정지 실패: OMS가 새 주문을 낼 수 있음. OMS 키 폐기(X8 절차)를 검토\n")),
         "{start}"
     );
     (w, dir, tg_dir, clock, run, sock)
@@ -1786,7 +1792,7 @@ fn an_oms_that_comes_back_during_the_loop_is_latched_before_the_loop_ends() {
     w.bybit.route("/v5/order/realtime", [empty_page()]);
     walk_until(&clock, 60_000, "the final notice", || !sent_with(&w, FINAL_NOTICE).is_empty());
     let fin = &sent_with(&w, FINAL_NOTICE)[0];
-    assert!(fin.contains("OMS는 래치됨(watcher_kill)."), "{fin}");
+    assert!(fin.contains("영향: OMS는 래치됨(watcher_kill), "), "{fin}");
     walk(&clock, 10_000);
     assert_eq!(kill_lines(&admin).len(), 1);
     assert_eq!(sent_with(&w, LATE_HALT).len(), 1);
@@ -1804,7 +1810,7 @@ fn an_oms_that_comes_back_during_the_loop_is_latched_before_the_loop_ends() {
             [Answer::Reply(200, r#"{"retCode":10010,"retMsg":"Unmatched IP"}"#.into())],
         );
         walk_until(clock, 10_000, "the key's latch", || {
-            !sent_with(w, "워처 키가 거부됨(retCode 10010").is_empty()
+            !sent_with(w, "상세: retCode 10010").is_empty()
         });
     });
     walk(&clock, 5000);
@@ -1821,7 +1827,7 @@ fn an_oms_that_comes_back_during_the_loop_is_latched_before_the_loop_ends() {
     assert_eq!(run.shutdown(), 0);
     assert_eq!(kill_lines(&admin).len(), 1);
     assert_eq!(sent_with(&w, LATE_HALT).len(), 1);
-    assert_eq!(sent_with(&w, "워처 종료로 워처 킬 중단(").len(), 1);
+    assert_eq!(sent_with(&w, "| 워처 종료로 워처 킬 중단").len(), 1);
     assert!(w.requests(CANCEL_ALL).is_empty());
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&tg_dir);
@@ -1903,7 +1909,7 @@ fn a_halt_without_a_reply_is_aborted_at_its_deadline() {
     walk_kill(&clock, "the start notice", || !sent_with(&w, START_NOTICE).is_empty());
     let start = &sent_with(&w, START_NOTICE)[0];
     assert!(
-        start.contains(&format!("OMS 정지: watcher_kill 실패(정지 응답 없음(시간 초과)) → systemctl stop {UNIT}: 정지됨). ")),
+        start.contains(&format!("OMS 정지: watcher_kill 실패(정지 응답 없음(시간 초과)) → systemctl stop {UNIT}: 정지됨\n")),
         "{start}"
     );
     assert!(dir.join("argv").exists());
@@ -2039,7 +2045,7 @@ fn a_stop_that_ended_before_the_k3_deadline_tick_is_reported_as_stopped() {
     clock.advance(10_100);
     walk_kill(&clock, "the start notice", || !sent_with(&w, START_NOTICE).is_empty());
     let start = &sent_with(&w, START_NOTICE)[0];
-    assert!(start.contains(&format!("→ systemctl stop {UNIT}: 정지됨). ")), "{start}");
+    assert!(start.contains(&format!("→ systemctl stop {UNIT}: 정지됨\n")), "{start}");
     assert_eq!(run.shutdown(), 0);
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&tg_dir);
@@ -2088,7 +2094,7 @@ fn an_oms_that_comes_back_after_an_unconfirmed_stop_is_latched() {
     let (w, dir, tg_dir, clock, mut run, sock) = kill_unconfirmed("rt-k-owed", "", |_| {});
     walk_until(&clock, 60_000, "the final notice", || !sent_with(&w, FINAL_NOTICE).is_empty());
     let fin = &sent_with(&w, FINAL_NOTICE)[0];
-    assert!(fin.contains("OMS 정지 미확인: OMS가 살아 있으면 래치 없이 주문을 낼 수 있음"), "{fin}");
+    assert!(fin.starts_with("🔴 긴급 | ") && fin.contains("영향: OMS 정지 미확인. OMS가 살아 있으면 래치 없이 주문을 낼 수 있음"), "{fin}");
     assert!(!fin.contains("clear-hold"), "{fin}");
     assert_eq!(w.lines_with("the halt is owed"), 1, "{:?}", w.log());
     walk(&clock, 2000);
@@ -2112,15 +2118,16 @@ fn an_oms_that_comes_back_after_an_unconfirmed_stop_is_latched() {
         }
     });
     w.status_marked();
-    let failed = "\n늦은 정지 실패: OMS가 답하지만 watcher_kill이 안 됨(정지 응답 없음(시간 초과)). OMS가 래치 없이 주문을 낼 수 있음";
+    let failed = "| 늦은 정지 실패: OMS가 답하지만 watcher_kill이 안 됨\n";
     walk_until(&clock, 20_000, "the late halt failure P1", || !sent_with(&w, failed).is_empty());
+    assert!(sent_with(&w, failed)[0].contains("상세: 정지 응답 없음(시간 초과)\n"), "{:?}", w.sent());
     assert_eq!(kill_lines(&admin)[0]["detail"], LATE_DETAIL);
     walk_until(&clock, 20_000, "a second owed watcher_kill", || kill_lines(&admin).len() >= 2);
     assert_eq!(w.pushed("watcher_w5_armed"), Some(0.0));
     latch.store(true, Ordering::SeqCst);
     walk_until(&clock, 20_000, "the late halt P1", || !sent_with(&w, LATE_HALT).is_empty());
     let late = &sent_with(&w, LATE_HALT)[0];
-    assert!(late.ends_with(&format!("\n해소: {}", &failed[1..])), "{late}");
+    assert!(late.starts_with("✅ 완료 | ") && late.contains("\n해소: 늦은 정지 실패: OMS가 답하지만 watcher_kill이 안 됨\n"), "{late}");
     walk_until(&clock, 10_000, "W5 armed", || w.pushed("watcher_w5_armed") == Some(1.0));
     assert_eq!(w.pushed("watcher_kill_halt_owed"), Some(0.0));
     // Once latched: no further watcher_kill, no second P1, no new kill.
@@ -2128,7 +2135,7 @@ fn an_oms_that_comes_back_after_an_unconfirmed_stop_is_latched() {
     walk(&clock, 10_000);
     assert_eq!(kill_lines(&admin).len(), n);
     assert_eq!(sent_with(&w, LATE_HALT).len(), 1);
-    assert_eq!(sent_with(&w, "\n늦은 정지 실패:").len(), 1);
+    assert_eq!(sent_with(&w, failed).len(), 1);
     assert_eq!(w.lines_with(FIRED), 1);
     assert_eq!(run.shutdown(), 0);
     let _ = std::fs::remove_dir_all(&dir);
@@ -2152,7 +2159,7 @@ fn a_marker_path_change_after_the_boot_is_told() {
     assert!(until(10, || !heartbeats(&w.monitor).is_empty()), "{:?}", w.log());
     walk(&clock, 2000);
     let p1 = format!(
-        "OMS가 읽는 킬 마커 경로가 워처의 경로와 다름(OMS: /elsewhere/kill.marker, 워처: {}). 킬 마커가 OMS를 래치하지 못함: OMS 설정의 [kill] marker를 맞출 것",
+        "상세: OMS: /elsewhere/kill.marker, 워처: {}\n",
         marker.display()
     );
     assert!(sent_with(&w, "킬 마커 경로").is_empty());
@@ -2164,9 +2171,9 @@ fn a_marker_path_change_after_the_boot_is_told() {
     // An answer that passes the rule clears it (repeat rule: once at the
     // clear); another path later starts it again.
     w.status_marked();
-    walk_until(&clock, 10_000, "the clear", || !sent_with(&w, &format!("해소: {p1}")).is_empty());
+    walk_until(&clock, 10_000, "the clear", || !sent_with(&w, "🟢 해소 | OMS가 읽는 킬 마커 경로가 워처의 경로와 다름\n").is_empty());
     w.status_with(marker_node(Some(std::path::Path::new("/elsewhere/kill.marker"))));
-    walk_until(&clock, 10_000, "the P1 again", || sent_with(&w, &p1).len() == 3);
+    walk_until(&clock, 10_000, "the P1 again", || sent_with(&w, &p1).len() == 2);
     walk(&clock, 3000);
     assert_eq!(sent_with(&w, "킬 마커 경로").len(), 3, "{:?}", w.sent());
     // The OMS goes silent: the kill writes the marker but cannot count it
@@ -2176,7 +2183,7 @@ fn a_marker_path_change_after_the_boot_is_told() {
     walk_kill(&clock, "the fake systemctl", || dir.join("argv").exists());
     walk_kill(&clock, "the start notice", || !sent_with(&w, START_NOTICE).is_empty());
     let start = &sent_with(&w, START_NOTICE)[0];
-    assert!(start.contains("킬 마커: 씀(OMS가 읽는 경로인지 확인 못 함). OMS 정지: watcher_kill 실패("), "{start}");
+    assert!(start.contains("상세: 킬 마커: 씀(OMS가 읽는 경로인지 확인 못 함)\n🔎 상세: OMS 정지: watcher_kill 실패("), "{start}");
     walk_until(&clock, 60_000, "the final notice", || !sent_with(&w, FINAL_NOTICE).is_empty());
     let fin = &sent_with(&w, FINAL_NOTICE)[0];
     assert!(fin.contains("OMS는 멈춤(systemctl stop). 킬 마커는 OMS가 읽는 경로인지 확인 못 함"), "{fin}");
@@ -2212,15 +2219,15 @@ fn shutdown_during_a_kill_sends_one_abort_notice() {
     std::thread::sleep(Duration::from_millis(300));
     assert!(!since(&seen, CANCEL_ALL, 0).is_empty());
     assert_eq!(run.shutdown(), 0);
-    let aborts = sent_with(&w, "워처 종료로 워처 킬 중단(");
+    let aborts = sent_with(&w, "| 워처 종료로 워처 킬 중단");
     assert_eq!(aborts.len(), 1, "{:?}", w.sent());
-    assert!(aborts[0].contains("회차, 남은 미체결 1건, 일괄 취소 "), "{}", aborts[0]);
-    assert!(aborts[0].ends_with(&format!("OMS의 래치·마커는 그대로.\n{NOT_READ}")), "{}", aborts[0]);
+    assert!(aborts[0].contains("영향: 남은 미체결 1건. OMS의 래치와 마커는 그대로\n") && aborts[0].contains("회차, 일괄 취소 "), "{}", aborts[0]);
+    assert!(aborts[0].contains(&format!("상세: {NOT_READ}\n\n🕒 ")), "{}", aborts[0]);
     let at = seen
         .lock()
         .unwrap()
         .iter()
-        .position(|(_, p)| p.starts_with("tg:") && p.contains("워처 종료로 워처 킬 중단("))
+        .position(|(_, p)| p.starts_with("tg:") && p.contains("워처 종료로 워처 킬 중단\n"))
         .unwrap();
     assert!(since(&seen, CANCEL_ALL, at).is_empty(), "a cancel-all after the abort notice");
     assert_eq!(w.lines_with("the kill ended: aborted"), 1, "{:?}", w.log());
@@ -2254,11 +2261,11 @@ fn shutdown_during_a_kill_sends_one_abort_notice() {
     walk_kill(&clock, "the fake systemctl", || dir.join("argv").exists());
     assert!(!dir.join("done").exists());
     assert_eq!(run.shutdown(), 0);
-    let aborts = sent_with(&w, "워처 종료로 워처 킬 중단(일괄 취소 전). OMS가 아직 주문을 낼 수 있음");
+    let aborts = sent_with(&w, "| 워처 종료로 워처 킬 중단(일괄 취소 전)\n");
     assert_eq!(aborts.len(), 1, "{:?}", w.sent());
-    assert!(aborts[0].contains("킬 마커: 씀. OMS 정지: watcher_kill 실패("), "{}", aborts[0]);
-    assert!(aborts[0].contains(&format!("→ systemctl stop {UNIT}: 진행 중.\n")), "{}", aborts[0]);
-    assert!(aborts[0].ends_with(NOT_READ), "{}", aborts[0]);
+    assert!(aborts[0].contains("영향: OMS가 아직 주문을 낼 수 있음\n") && aborts[0].contains("상세: 킬 마커: 씀\n🔎 상세: OMS 정지: watcher_kill 실패("), "{}", aborts[0]);
+    assert!(aborts[0].contains(&format!("→ systemctl stop {UNIT}: 진행 중\n")), "{}", aborts[0]);
+    assert!(aborts[0].contains(&format!("{NOT_READ}\n\n🕒 ")), "{}", aborts[0]);
     assert_eq!(w.sent().len(), 1, "{:?}", w.sent());
     assert!(w.requests(CANCEL_ALL).is_empty());
     assert!(until(5, || dir.join("done").exists()), "the systemctl client was killed");
@@ -2286,15 +2293,15 @@ fn shutdown_right_after_the_kill_ended_sends_the_final_notice() {
     assert_eq!(run.shutdown(), 0);
     let fin = sent_with(&w, FINAL_NOTICE);
     assert_eq!(fin.len(), 1, "the final notice was lost at shutdown: {:?}", w.sent());
-    assert!(fin[0].ends_with("\n포지션 조회 안 함(워처 종료 중). 수량·손익 모름"), "{}", fin[0]);
-    assert!(sent_with(&w, "로 워처 킬 중단(").is_empty(), "{:?}", w.sent());
+    assert!(fin[0].contains("\n포지션 조회 안 함(워처 종료 중). 수량·손익 모름\n\n🕒 "), "{}", fin[0]);
+    assert!(sent_with(&w, "로 워처 킬 중단").is_empty(), "{:?}", w.sent());
     assert_eq!(w.sent().len(), 2, "start and final notice: {:?}", w.sent());
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&tg_dir);
 }
 
 /// The start-refusal P1's head for a status that names `/elsewhere`.
-const REFUSED_ELSEWHERE: &str = "워처 시작 거부: the OMS reads its kill marker at /elsewhere/kill.marker; the watcher writes ";
+const REFUSED_ELSEWHERE: &str = "상세: the OMS reads its kill marker at /elsewhere/kill.marker; the watcher writes ";
 
 /// The position in `seen` of the first entry that starts with `head` and
 /// holds `pat`.
@@ -2317,13 +2324,13 @@ fn a_start_refusal_during_a_kill_sends_the_abort_notice_first() {
     w.status_with(marker_node(Some(std::path::Path::new("/elsewhere/kill.marker"))));
     walk_until(&clock, 10_000, "the exit", || !run.running());
     assert_eq!(run.shutdown(), 2);
-    let abort = first(&seen, "tg:", "로 워처 킬 중단(").expect("no abort notice");
-    let refusal = first(&seen, "tg:", ". 워처가 꺼짐: W1~W4와 W5가 돌지 않음").expect("no refusal P1");
+    let abort = first(&seen, "tg:", "로 워처 킬 중단").expect("no abort notice");
+    let refusal = first(&seen, "tg:", "워처가 꺼짐, 대사(W1~W4)와 킬(W5)이 돌지 않음").expect("no refusal P1");
     assert!(abort < refusal, "{:?}", w.sent());
     let texts = w.sent();
-    let a = texts.iter().find(|t| t.contains("로 워처 킬 중단(")).unwrap();
+    let a = texts.iter().find(|t| t.contains("로 워처 킬 중단")).unwrap();
     assert!(a.contains(REFUSED_ELSEWHERE), "{a}");
-    assert!(a.ends_with(&format!("OMS의 래치·마커는 그대로.\n{NOT_READ}")), "{a}");
+    assert!(a.contains(&format!("상세: {NOT_READ}\n\n🕒 ")), "{a}");
     let r = texts.iter().find(|t| t.contains("워처가 꺼짐")).unwrap();
     assert!(r.contains(REFUSED_ELSEWHERE), "{r}");
     assert!(!r.contains("늦은 정지"), "the halt latched: nothing owed: {r}");
@@ -2386,12 +2393,12 @@ fn a_marker_path_refusal_sends_the_owed_halt_first() {
         .iter()
         .rposition(|(_, p)| p == "watcher_kill")
         .unwrap();
-    let refusal = first(&seen, "tg:", ". 워처가 꺼짐: W1~W4와 W5가 돌지 않음").expect("no refusal P1");
-    let abort = first(&seen, "tg:", "로 워처 킬 중단(").expect("no abort notice");
+    let refusal = first(&seen, "tg:", "워처가 꺼짐, 대사(W1~W4)와 킬(W5)이 돌지 않음").expect("no refusal P1");
+    let abort = first(&seen, "tg:", "로 워처 킬 중단").expect("no abort notice");
     assert!(last_kill < abort && abort < refusal, "{:?}", seen.lock().unwrap());
     let r = w.sent().into_iter().find(|t| t.contains("워처가 꺼짐")).unwrap();
     assert!(r.contains(REFUSED_ELSEWHERE), "{r}");
-    assert!(r.ends_with("워처가 꺼짐: W1~W4와 W5가 돌지 않음. 늦은 정지: latched"), "{r}");
+    assert!(r.contains("상세: 늦은 정지: latched\n\n🕒 "), "{r}");
     assert_eq!(w.lines_with("the owed watcher_kill latched the OMS: latched"), 1, "{:?}", w.log());
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&tg_dir);
@@ -2452,10 +2459,10 @@ fn a_marker_path_refusal_before_the_kill_loop_sends_the_halt_first() {
         .rposition(|(_, p)| p == "watcher_kill")
         .unwrap();
     let abort = first(&seen, "tg:", "로 워처 킬 중단(일괄 취소 전)").expect("no abort notice");
-    let refusal = first(&seen, "tg:", ". 워처가 꺼짐: W1~W4와 W5가 돌지 않음").expect("no refusal P1");
+    let refusal = first(&seen, "tg:", "워처가 꺼짐, 대사(W1~W4)와 킬(W5)이 돌지 않음").expect("no refusal P1");
     assert!(last_kill < abort && abort < refusal, "{:?}", seen.lock().unwrap());
     let r = w.sent().into_iter().find(|t| t.contains("워처가 꺼짐")).unwrap();
-    assert!(r.ends_with("워처가 꺼짐: W1~W4와 W5가 돌지 않음. 늦은 정지: latched"), "{r}");
+    assert!(r.contains("상세: 늦은 정지: latched\n\n🕒 "), "{r}");
     assert!(w.requests(CANCEL_ALL).is_empty());
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&tg_dir);
@@ -2517,11 +2524,11 @@ fn a_marker_path_refusal_during_k2_waits_for_the_kills_own_watcher_kill() {
     assert_eq!(run.shutdown(), 2);
     assert_eq!(kill_lines(&w.admin).len(), 1);
     let abort = first(&seen, "tg:", "로 워처 킬 중단(일괄 취소 전)").expect("no abort notice");
-    let refusal = first(&seen, "tg:", ". 워처가 꺼짐: W1~W4와 W5가 돌지 않음").expect("no refusal P1");
+    let refusal = first(&seen, "tg:", "워처가 꺼짐, 대사(W1~W4)와 킬(W5)이 돌지 않음").expect("no refusal P1");
     assert!(abort < refusal, "{:?}", seen.lock().unwrap());
     let r = w.sent().into_iter().find(|t| t.contains("워처가 꺼짐")).unwrap();
     assert!(r.contains(REFUSED_ELSEWHERE), "{r}");
-    assert!(r.ends_with(". 늦은 정지: latched"), "{r}");
+    assert!(r.contains("상세: 늦은 정지: latched\n\n🕒 "), "{r}");
     assert_eq!(w.lines_with("the owed watcher_kill latched the OMS: latched"), 1, "{:?}", w.log());
     assert!(w.requests(CANCEL_ALL).is_empty());
     assert!(!dir.join("argv").exists(), "K3 ran");
@@ -2538,10 +2545,10 @@ fn a_shutdown_while_a_refusal_waits_sends_the_abort_notice() {
     assert_eq!(run.shutdown(), 0);
     release.store(true, Ordering::SeqCst);
     let texts = w.sent();
-    let aborts: Vec<_> = texts.iter().filter(|t| t.contains("로 워처 킬 중단(")).collect();
+    let aborts: Vec<_> = texts.iter().filter(|t| t.contains("로 워처 킬 중단")).collect();
     assert_eq!(aborts.len(), 1, "{texts:?}");
     assert!(aborts[0].contains("워처 종료로 워처 킬 중단(일괄 취소 전)"), "{}", aborts[0]);
-    assert!(aborts[0].ends_with(NOT_READ), "{}", aborts[0]);
+    assert!(aborts[0].contains(&format!("{NOT_READ}\n\n🕒 ")), "{}", aborts[0]);
     assert!(sent_with(&w, "워처가 꺼짐").is_empty(), "{texts:?}");
     assert_eq!(kill_lines(&w.admin).len(), 1);
     assert_eq!(w.lines_with("the kill ended: aborted; the halt is owed"), 1, "{:?}", w.log());
@@ -2561,7 +2568,7 @@ fn a_refusal_waiting_for_k2_ends_at_k2s_deadline() {
     release.store(true, Ordering::SeqCst);
     assert_eq!(kill_lines(&w.admin).len(), 1);
     let r = w.sent().into_iter().find(|t| t.contains("워처가 꺼짐")).unwrap();
-    assert!(r.ends_with(". 늦은 정지: 실패(정지 응답 없음(시간 초과))"), "{r}");
+    assert!(r.contains("상세: 늦은 정지: 실패(정지 응답 없음(시간 초과))\n\n🕒 "), "{r}");
     assert_eq!(sent_with(&w, "로 워처 킬 중단(일괄 취소 전)").len(), 1, "{:?}", w.sent());
     assert!(w.requests(CANCEL_ALL).is_empty());
     let _ = std::fs::remove_dir_all(&dir);
@@ -2644,7 +2651,7 @@ fn a_loop_answer_during_a_refusals_wait_does_not_spin_the_runtime() {
     assert!(until(3, || !run.running()), "{:?}", w.log());
     assert_eq!(run.shutdown(), 2);
     let r = w.sent().into_iter().find(|t| t.contains("워처가 꺼짐")).unwrap();
-    assert!(r.ends_with(". 늦은 정지: latched"), "{r}");
+    assert!(r.contains("상세: 늦은 정지: latched\n\n🕒 "), "{r}");
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&tg_dir);
 }
@@ -2702,7 +2709,7 @@ fn ten_minutes_of_failing_queries_send_at_most_12_p1_messages() {
     assert!(in_window <= 12, "{in_window} messages in [s, s + 600 s]: {:?}", w.sent());
     assert!(in_window >= 10, "{in_window} messages in [s, s + 600 s]: {:?}", w.sent());
     let sent = w.sent();
-    assert!(sent.iter().all(|t| t.starts_with("[WATCH P1] bybit-testnet main w-rt ")), "{sent:?}");
+    assert!(sent.iter().all(|t| t.contains(&format!("\n{WHO}")) && t.ends_with("[WATCH P1]")), "{sent:?}");
     assert!(sent.last().unwrap().contains(FINAL_NOTICE), "{sent:?}");
     assert_eq!(sent_with(&w, START_NOTICE).len(), 1);
     assert_eq!(run.shutdown(), 0);
@@ -2751,20 +2758,20 @@ fn every_kill_notice_carries_the_position_block() {
     let sent = w.sent();
     assert_eq!(sent.len(), 4, "start, progress, progress, abort: {sent:?}");
     assert!(sent[2].contains("회차: 남은 미체결 1건"), "{}", sent[2]);
-    assert!(sent[2].ends_with("\n포지션 조회 안 함(워처 종료 중). 수량·손익 모름"), "{}", sent[2]);
+    assert!(sent[2].contains("\n포지션 조회 안 함(워처 종료 중). 수량·손익 모름\n\n🕒 "), "{}", sent[2]);
     assert!(sent[1].contains("회차: 남은 미체결 1건"), "{}", sent[1]);
     assert!(
-        sent[1].ends_with(&format!("\n포지션 조회 실패({FAILED_503}). 수량·손익·마크·강제청산가 모름")),
+        sent[1].contains(&format!("\n포지션 조회 실패({FAILED_503}). 수량·손익·마크·강제청산가 모름\n\n🕒 ")),
         "{}",
         sent[1]
     );
-    assert!(sent[3].contains("워처 종료로 워처 킬 중단("), "{}", sent[3]);
-    assert!(sent[3].ends_with(NOT_READ), "{}", sent[3]);
+    assert!(sent[3].contains("| 워처 종료로 워처 킬 중단\n"), "{}", sent[3]);
+    assert!(sent[3].contains(&format!("{NOT_READ}\n\n🕒 ")), "{}", sent[3]);
     for t in &sent {
         assert!(
             t.contains("\n포지션(거래소 /v5/position/list, ")
                 || t.contains("\n포지션 조회 실패(")
-                || t.contains("\n포지션 조회 안 함("),
+                || t.contains("포지션 조회 안 함("),
             "{t}"
         );
     }
@@ -2824,7 +2831,7 @@ fn a_slow_position_read_sends_the_notice_with_unknown_positions() {
     let start = &sent_with(&w, START_NOTICE)[0];
     assert!(jumped.load(Ordering::SeqCst));
     assert!(
-        start.ends_with("\n포지션 조회 실패(시간 초과). 수량·손익·마크·강제청산가 모름"),
+        start.contains("\n포지션 조회 실패(시간 초과). 수량·손익·마크·강제청산가 모름\n\n🕒 "),
         "{start}"
     );
     std::thread::sleep(Duration::from_millis(300));
@@ -2887,9 +2894,9 @@ fn a_marker_path_refusal_after_the_kill_waits_for_the_owed_halt_in_flight() {
     assert_eq!(kill_lines(&w.admin).len(), before + 1);
     let r = w.sent().into_iter().find(|t| t.contains("워처가 꺼짐")).unwrap();
     assert!(r.contains(REFUSED_ELSEWHERE), "{r}");
-    assert!(r.ends_with(". 늦은 정지: latched"), "{r}");
+    assert!(r.contains("상세: 늦은 정지: latched\n\n🕒 "), "{r}");
     // The kill had ended: no abort notice.
-    assert!(sent_with(&w, "로 워처 킬 중단(").is_empty(), "{:?}", w.sent());
+    assert!(sent_with(&w, "로 워처 킬 중단").is_empty(), "{:?}", w.sent());
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&tg_dir);
 }

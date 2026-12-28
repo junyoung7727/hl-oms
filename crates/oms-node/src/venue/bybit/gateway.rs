@@ -3759,7 +3759,7 @@ mod tests {
         assert_eq!((s["kill_loop"]["phase"].clone(), s["kill_loop"]["remaining"].clone()), (json!("done"), json!(0)));
         let notices = r.notices.lock().unwrap().clone();
         assert_eq!(notices.len(), 2, "start and final: {notices:#?}");
-        assert!(notices[0].starts_with("킬 루프 시작(개인 스트림 끊김: private stream down)"), "{}", notices[0]);
+        assert!(notices[0].starts_with("킬 루프 시작\n") && notices[0].contains("\n상세: 개인 스트림 끊김: private stream down\n"), "{}", notices[0]);
     }
 
     /// C2 under a block: no cancel-all leaves, no count follows, and the
