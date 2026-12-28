@@ -258,7 +258,7 @@ pub fn notice_text(n: &Notice, header: &str) -> String {
             )
         }
         Notice::LateHalt { reply } => format!(
-            "늦은 정지: OMS가 다시 답해 watcher_kill로 래치함\n상세: {}",
+            "늦은 정지: OMS가 다시 답해 watcher_kill로 래치함\n할 일: 정리 완료 알림을 기다린다. 그 전에는 해제하지 않는다(런북 7.18)\n진행: 워처의 일괄 취소가 계속됨\n상세: {}",
             cut(reply, TEXT_MAX)
         ),
         // Before the loop no step halted or stopped the OMS: a halt that
@@ -291,15 +291,15 @@ fn start_impact(o: StopOutcome) -> &'static str {
 }
 
 /// Whether the notice says that the kill ended with the OMS held: the final
-/// one with a latch or a checked marker, and the late latch.
+/// one with a latch or a checked marker. A latch during the loop is not the
+/// end: the cancel-alls go on, and a hold cleared now would lose its orders.
 pub fn done(n: &Notice) -> bool {
     matches!(
         n,
-        Notice::LateHalt { .. }
-            | Notice::Final {
-                outcome: StopOutcome::Latched | StopOutcome::StoppedMarked,
-                ..
-            }
+        Notice::Final {
+            outcome: StopOutcome::Latched | StopOutcome::StoppedMarked,
+            ..
+        }
     )
 }
 

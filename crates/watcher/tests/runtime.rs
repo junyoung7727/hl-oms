@@ -1733,7 +1733,7 @@ fn the_watchers_loop_repeats_until_zero_at_no_more_than_2_cancel_alls_per_second
     let _ = std::fs::remove_dir_all(&tg_dir);
 }
 
-const LATE_HALT: &str = "✅ 완료 | 늦은 정지: OMS가 다시 답해 watcher_kill로 래치함\n";
+const LATE_HALT: &str = "| 늦은 정지: OMS가 다시 답해 watcher_kill로 래치함\n";
 
 /// A kill whose halt and stop both fail: no `admin.sock` at the configured
 /// path and a `systemctl` that exits 1; one order stays open at the fake.
@@ -2127,7 +2127,7 @@ fn an_oms_that_comes_back_after_an_unconfirmed_stop_is_latched() {
     latch.store(true, Ordering::SeqCst);
     walk_until(&clock, 20_000, "the late halt P1", || !sent_with(&w, LATE_HALT).is_empty());
     let late = &sent_with(&w, LATE_HALT)[0];
-    assert!(late.contains("\n해소: 늦은 정지 실패: OMS가 답하지만 watcher_kill이 안 됨\n"), "{late}");
+    assert!(late.starts_with("✅ 완료 | ") && late.contains("\n해소: 늦은 정지 실패: OMS가 답하지만 watcher_kill이 안 됨\n"), "{late}");
     walk_until(&clock, 10_000, "W5 armed", || w.pushed("watcher_w5_armed") == Some(1.0));
     assert_eq!(w.pushed("watcher_kill_halt_owed"), Some(0.0));
     // Once latched: no further watcher_kill, no second P1, no new kill.

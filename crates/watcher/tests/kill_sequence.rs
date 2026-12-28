@@ -854,7 +854,7 @@ fn an_oms_that_answers_during_the_loop_is_latched_at_once() {
     );
     assert_eq!(
         notice_text(&late[0], ""),
-        "늦은 정지: OMS가 다시 답해 watcher_kill로 래치함\n상세: latched"
+        "늦은 정지: OMS가 다시 답해 watcher_kill로 래치함\n할 일: 정리 완료 알림을 기다린다. 그 전에는 해제하지 않는다(런북 7.18)\n진행: 워처의 일괄 취소가 계속됨\n상세: latched"
     );
     // No further halt, however long the loop runs; no cancel-all left.
     let now = r.drive(now, now + 60_000, latched, 1, Err("unexpected"));
