@@ -140,7 +140,7 @@ flock /mnt/nvme/gitproject/.gh-runner/locks/bybit-testnet.lock \
 - 키 파일은 `api_key`와 `api_secret`이 든 TOML이고 권한은 0600이다. 환경 변수가 없으면 시험은 통과하지 않고 실패한다.
 - 이 묶음은 계좌의 모든 주문을 취소한다. 그래서 CI와 같은 잠금을 먼저 잡는다. 잠금 경로는 소유자의 PC에만 있다.
 - `verify --bybit-testnet`은 같은 시험을 수용 시험에 더한다. 이 경우에도 잠금은 직접 잡아야 한다.
-- 녹화한 응답을 다시 만들 때는 `OMS_BYBIT_TESTNET_RECORD=1`을 주고 `the_venue_answers` 시험을 돌린다. 파일은 `crates/http-fake/recorded/bybit-testnet/`에 생긴다. 공개 저장소이므로 계좌나 키를 가리키는 값이 없는지 확인하고 커밋한다.
+- 녹화한 응답을 다시 만들 때는 `OMS_BYBIT_TESTNET_RECORD=1`을 주고 `the_venue_answers` 시험을 돌린다. 파일은 `crates/http-fake/recorded/bybit-testnet/`에 생긴다. `retCode`가 이전 녹화와 다르면 덮어쓰지 않고 실패한다. 거래소가 `retCode`를 정말 바꿨다면 그 파일을 지우고 다시 녹화한다. 공개 저장소이므로 계좌나 키를 가리키는 값이 없는지 확인하고 커밋한다.
 - CI의 `bybit-testnet` 작업은 소유자 PC의 실행기에서 main의 코드만 돌린다. 매주 월요일 09:17 KST, 관련 코드가 main에 들어올 때, 수동으로 시작할 때 돈다.
 - 실패하면 가짜 Bybit의 응답이나 게이트웨이가 실제 거래소와 다르다는 뜻이다.
 

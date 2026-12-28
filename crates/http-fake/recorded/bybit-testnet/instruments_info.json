@@ -18,6 +18,7 @@
           "forbidUplWithdrawal": false,
           "fullName": "Bitcoin",
           "fundingInterval": 480,
+          "isPLP": false,
           "isPreListing": false,
           "launchTime": "1585526400000",
           "leverageFilter": {
@@ -48,6 +49,7 @@
             "priceLimitRatioY": "0.02"
           },
           "settleCoin": "USDT",
+          "speedBumpMs": "",
           "status": "Trading",
           "symbol": "BTCUSDT",
           "symbolId": 5,
@@ -63,6 +65,6 @@
     "retCode": 0,
     "retExtInfo": {},
     "retMsg": "OK",
-    "time": 1795535958277
+    "time": 1798414149446
   }
 }
