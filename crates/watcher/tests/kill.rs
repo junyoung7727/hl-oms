@@ -187,12 +187,12 @@ fn the_final_notice_names_the_stop_outcome() {
         ),
         (
             StopOutcome::StoppedUncheckedMarker,
-            "영향: OMS는 멈춤(systemctl stop). 킬 마커는 OMS가 읽는 경로인지 확인 못 함\n할 일: OMS를 띄우면 워처가 watcher_kill을 보낸다. 래치됐는지 본다(런북 7.18)",
+            "영향: OMS는 멈춤(systemctl stop). 킬 마커는 OMS가 읽는 경로인지 확인 못 함\n할 일: OMS를 띄우기 전에 킬 마커와 OMS 설정의 [kill] marker를 본다. 띄우면 워처가 watcher_kill을 보낸다(런북 7.18)",
             false,
         ),
         (
             StopOutcome::StoppedUnmarked,
-            "영향: OMS는 멈춤(systemctl stop). 킬 마커가 없어 다음 시작은 래치 없이 시작함\n할 일: OMS를 띄우면 워처가 watcher_kill을 보낸다. 래치됐는지 본다(런북 7.18)",
+            "영향: OMS는 멈춤(systemctl stop). 킬 마커가 없어 다음 시작은 래치 없이 시작함\n할 일: OMS를 띄우기 전에 킬 마커와 OMS 설정의 [kill] marker를 본다. 띄우면 워처가 watcher_kill을 보낸다(런북 7.18)",
             false,
         ),
         (
@@ -222,10 +222,10 @@ fn the_final_notice_names_the_stop_outcome() {
     assert!(notice_text(&n, "").contains(" 12.5초 동안 "));
     // The start notice: the header, the round in seconds, the scope.
     assert_eq!(
-        notice_text(&Notice::Start { round_ms: 1000 }, "H"),
-        "워처 킬 시작\n영향: OMS를 멈추고 걸린 주문을 모두 취소, 포지션은 닫지 않음\n할 일: 정리 완료 알림을 기다린 뒤 원인을 확인한다(런북 7.18)\n진행: 미체결 0건 확인까지 1초마다 일괄 취소(linear, USDT 정산)\n상세: H"
+        notice_text(&Notice::Start { round_ms: 1000, outcome: StopOutcome::Latched }, "H"),
+        "워처 킬 시작\n영향: OMS는 래치되어 모든 주문을 거절. 걸린 주문을 모두 취소, 포지션은 닫지 않음\n할 일: 정리 완료 알림을 기다린 뒤 원인을 확인한다(런북 7.18)\n진행: 미체결 0건 확인까지 1초마다 일괄 취소(linear, USDT 정산)\n상세: H"
     );
-    assert!(notice_text(&Notice::Start { round_ms: 2500 }, "H").contains(" 2.5초마다 "));
+    assert!(notice_text(&Notice::Start { round_ms: 2500, outcome: StopOutcome::Latched }, "H").contains(" 2.5초마다 "));
 }
 
 #[test]
@@ -542,7 +542,7 @@ fn the_loop_cancels_counts_and_ends_after_the_watch() {
     assert_eq!(l.phase(), Phase::Idle);
     assert_eq!(l.next_wake(), None);
     let acts = l.start(T0, "h", StopOutcome::Latched);
-    assert_eq!(acts[0], Action::Notice(Notice::Start { round_ms: 1000 }));
+    assert_eq!(acts[0], Action::Notice(Notice::Start { round_ms: 1000, outcome: StopOutcome::Latched }));
     assert_eq!(l.header(), "h");
     let c = cancel_id(&acts);
     assert_eq!((l.phase(), l.round()), (Phase::Cancel, 1));
@@ -1234,7 +1234,7 @@ fn the_notice_rule_sends_no_change_notice() {
     });
     let got = notices_at(&log);
     assert_eq!(got.len(), 3, "start, one progress, final: {got:?}");
-    assert_eq!(got[0], (T0, Notice::Start { round_ms: 1000 }));
+    assert_eq!(got[0], (T0, Notice::Start { round_ms: 1000, outcome: StopOutcome::Latched }));
     assert_eq!(
         got[1],
         (
@@ -1749,7 +1749,7 @@ async fn an_aborted_task_sends_no_answer_to_the_loop() {
     assert!(inf.start(&Action::Count { req_id: 99 }, T0));
     assert_eq!((inf.open(), inf.aborted()), (1, 2));
     // Only requests start a task.
-    assert!(!inf.start(&Action::Notice(Notice::Start { round_ms: 1000 }), T0));
+    assert!(!inf.start(&Action::Notice(Notice::Start { round_ms: 1000, outcome: StopOutcome::Latched }), T0));
     assert_eq!(inf.open(), 1);
 }
 

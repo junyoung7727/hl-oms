@@ -63,7 +63,7 @@
           },
           "annotations": {
             "summary": "OMS가 30초 넘게 답하지 않는다",
-            "impact": "새 주문이 나가지 않는다",
+            "impact": "OMS의 상태를 알 수 없다. 멈췄으면 새 주문이 나가지 않는다",
             "action": "계획된 정지(런북 3.3)나 재부팅 뒤(3.2)가 아니면 systemctl status oms-node와 journalctl -u oms-node로 원인을 보고 사람이 다시 띄운다"
           }
         },

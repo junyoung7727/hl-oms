@@ -383,13 +383,25 @@ impl Repeat {
     /// The condition `key` holds (`Some(text)`) or not (`None`) at `now_ms`;
     /// returns the message to send now, if any.
     pub fn set(&mut self, key: &str, text: Option<&str>, now_ms: i64) -> Option<(Look, String)> {
+        self.set_since(key, text, now_ms, now_ms)
+    }
+
+    /// The same for a condition that began at `since_ms`, before its first
+    /// message (a grace): the durations count from there.
+    pub fn set_since(
+        &mut self,
+        key: &str,
+        text: Option<&str>,
+        since_ms: i64,
+        now_ms: i64,
+    ) -> Option<(Look, String)> {
         match (text, self.conds.get_mut(key)) {
             (Some(t), None) => {
                 self.conds.insert(
                     key.to_string(),
                     Cond {
                         first_text: t.to_string(),
-                        started_ms: now_ms,
+                        started_ms: since_ms,
                         last_sent_ms: now_ms,
                     },
                 );
@@ -888,6 +900,8 @@ pub enum Look {
     Info,
     /// One message that asks for a person.
     Critical,
+    /// One message: what was running ended as it should.
+    Done,
 }
 
 /// `48초`, `12분`, `3시간 5분`.
@@ -914,6 +928,7 @@ pub fn render(look: Look, tag: &str, who: &str, now_ms: i64, body: &str) -> Stri
         Look::Lasting(ms) => format!("🔴 {}째 | {title}", lasted(ms)),
         Look::Clear(_) => format!("🟢 해소 | {title}"),
         Look::Info => format!("🔵 알림 | {title}"),
+        Look::Done => format!("✅ 완료 | {title}"),
     };
     let program = tag.trim_matches(['[', ']']).split(' ').next().unwrap_or(tag);
     out.push_str(&format!("\n{program} · {who}\n"));
@@ -955,6 +970,11 @@ impl AlertHandle {
         self.queue(Look::Critical, body);
     }
 
+    /// The same for something that ended as it should.
+    pub fn once_done(&self, body: &str) {
+        self.queue(Look::Done, body);
+    }
+
     fn queue(&self, look: Look, body: &str) {
         let msg = self.message(look, body);
         if let Ok(mut i) = self.shared.inner.lock() {
@@ -966,10 +986,15 @@ impl AlertHandle {
     /// The condition `key` holds (`Some`) or not (`None`); call it on every
     /// check, the repeat rule decides what is sent.
     pub fn set(&self, key: &str, text: Option<String>) {
+        self.set_since(key, text, self.clock.now_ms());
+    }
+
+    /// The same for a condition that began at `since_ms`.
+    pub fn set_since(&self, key: &str, text: Option<String>, since_ms: i64) {
         let now = self.clock.now_ms();
         let mut changed = None;
         if let Ok(mut i) = self.shared.inner.lock() {
-            if let Some((look, body)) = i.repeat.set(key, text.as_deref(), now) {
+            if let Some((look, body)) = i.repeat.set_since(key, text.as_deref(), since_ms, now) {
                 let msg = self.message(look, &body);
                 i.add(&msg);
                 self.wake(&mut i);

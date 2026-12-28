@@ -97,7 +97,7 @@ pub enum LastError {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Notice {
     /// At the start of the loop.
-    Start { round_ms: u64 },
+    Start { round_ms: u64, outcome: StopOutcome },
     /// Once per `notice_ms` while the loop runs: the latest round, the
     /// open-order count (or why it is unknown) and the last error.
     Progress {
@@ -180,10 +180,10 @@ fn outcome_line(o: StopOutcome) -> &'static str {
             "영향: OMS는 멈춤(systemctl stop), 다음 시작은 킬 마커로 래치됨\n할 일: 원인을 확인한 뒤 OMS를 띄우고 omsctl clear-hold --reason kill --note …. 운영자만 푼다"
         }
         StopOutcome::StoppedUncheckedMarker => {
-            "영향: OMS는 멈춤(systemctl stop). 킬 마커는 OMS가 읽는 경로인지 확인 못 함\n할 일: OMS를 띄우면 워처가 watcher_kill을 보낸다. 래치됐는지 본다(런북 7.18)"
+            "영향: OMS는 멈춤(systemctl stop). 킬 마커는 OMS가 읽는 경로인지 확인 못 함\n할 일: OMS를 띄우기 전에 킬 마커와 OMS 설정의 [kill] marker를 본다. 띄우면 워처가 watcher_kill을 보낸다(런북 7.18)"
         }
         StopOutcome::StoppedUnmarked => {
-            "영향: OMS는 멈춤(systemctl stop). 킬 마커가 없어 다음 시작은 래치 없이 시작함\n할 일: OMS를 띄우면 워처가 watcher_kill을 보낸다. 래치됐는지 본다(런북 7.18)"
+            "영향: OMS는 멈춤(systemctl stop). 킬 마커가 없어 다음 시작은 래치 없이 시작함\n할 일: OMS를 띄우기 전에 킬 마커와 OMS 설정의 [kill] marker를 본다. 띄우면 워처가 watcher_kill을 보낸다(런북 7.18)"
         }
         StopOutcome::Unconfirmed => {
             "영향: OMS 정지 미확인. OMS가 살아 있으면 래치 없이 주문을 낼 수 있음\n할 일: systemctl status oms-node로 멈췄는지 바로 확인한다(런북 7.18)\n상세: 마커는 다음 시작에만 걸림. 워처는 OMS가 다시 답하면 watcher_kill을 보냄"
@@ -208,8 +208,9 @@ fn last_error_text(e: &LastError) -> String {
 /// notices, whose texts already end with [`NOT_READ_ON_ABORT`].
 pub fn notice_text(n: &Notice, header: &str) -> String {
     match n {
-        Notice::Start { round_ms } => format!(
-            "워처 킬 시작\n영향: OMS를 멈추고 걸린 주문을 모두 취소, 포지션은 닫지 않음\n할 일: 정리 완료 알림을 기다린 뒤 원인을 확인한다(런북 7.18)\n진행: 미체결 0건 확인까지 {}초마다 일괄 취소(linear, USDT 정산)\n{}",
+        Notice::Start { round_ms, outcome } => format!(
+            "워처 킬 시작\n{}\n진행: 미체결 0건 확인까지 {}초마다 일괄 취소(linear, USDT 정산)\n{}",
+            start_impact(*outcome),
             seconds(*round_ms),
             steps(header)
         ),
@@ -272,12 +273,42 @@ pub fn notice_text(n: &Notice, header: &str) -> String {
     }
 }
 
+/// Whether the OMS is halted when the loop starts, and what to do about it.
+fn start_impact(o: StopOutcome) -> &'static str {
+    match o {
+        StopOutcome::Latched => {
+            "영향: OMS는 래치되어 모든 주문을 거절. 걸린 주문을 모두 취소, 포지션은 닫지 않음\n할 일: 정리 완료 알림을 기다린 뒤 원인을 확인한다(런북 7.18)"
+        }
+        StopOutcome::StoppedMarked
+        | StopOutcome::StoppedUncheckedMarker
+        | StopOutcome::StoppedUnmarked => {
+            "영향: OMS는 멈춤. 걸린 주문을 모두 취소, 포지션은 닫지 않음\n할 일: 정리 완료 알림을 기다린 뒤 원인을 확인한다(런북 7.18)"
+        }
+        StopOutcome::Unconfirmed => {
+            "영향: OMS를 멈추지 못함. 걸린 주문을 취소하는 동안에도 OMS가 새 주문을 낼 수 있음\n할 일: OMS를 바로 손으로 멈춘다(런북 7.18)"
+        }
+    }
+}
+
+/// Whether the notice says that the kill ended with the OMS held: the final
+/// one with a latch or a checked marker, and the late latch.
+pub fn done(n: &Notice) -> bool {
+    matches!(
+        n,
+        Notice::LateHalt { .. }
+            | Notice::Final {
+                outcome: StopOutcome::Latched | StopOutcome::StoppedMarked,
+                ..
+            }
+    )
+}
+
 /// The header of the kill sequence, a line for each step.
 fn steps(header: &str) -> String {
     let text = format!("상세: {header}");
     text.replacen(". 킬 마커: ", "\n상세: 킬 마커: ", 1)
         .replacen(". OMS 정지: ", "\n상세: OMS 정지: ", 1)
-        .replacen(". OMS 정지 실패: ", "\n할 일: OMS 정지 실패: ", 1)
+        .replacen(". OMS 정지 실패: ", "\n상세: OMS 정지 실패: ", 1)
 }
 
 /// What ended the kill, for the title, and its reason as a line of its
@@ -826,6 +857,7 @@ impl KillLoop {
         self.next_mark = now.saturating_add(self.t.notice_ms);
         let mut out = vec![Action::Notice(Notice::Start {
             round_ms: self.t.round_ms,
+            outcome,
         })];
         self.advance(now, &mut out);
         out

@@ -626,7 +626,8 @@ fn grace_hides_a_short_link_down_and_reports_a_long_one() {
     let got = since(&f, n);
     assert_eq!(got.len(), 2, "{got:?}");
     assert!(
-        got[1].starts_with(&format!("🟢 해소 | {LINK_TEXT}\n")),
+        got[1].starts_with(&format!("🟢 해소 | {LINK_TEXT}\n"))
+            && got[1].contains("⏱ 지속: 31초\n"),
         "{}",
         got[1]
     );
@@ -757,9 +758,12 @@ fn a_kill_latch_is_told_at_once_and_a_notice_goes_out_once() {
     let got = since(&f, 2);
     assert_eq!(got.len(), 1, "{got:?}");
     assert!(got[0].ends_with(alerts::PREFIX) && got[0].contains("킬 루프 시작(watcher: W5). 시험"), "{}", got[0]);
+    bell.alerts.notice("킬 루프 정리 완료\n상세: 시험");
+    bell.delivered();
+    assert!(since(&f, 3)[0].starts_with("✅ 완료 | 킬 루프 정리 완료\n"));
     bell.advance(60_000);
     bell.delivered();
-    assert!(since(&f, 3).iter().all(|t| !t.contains("킬 루프 시작")), "a notice is sent once");
+    assert!(since(&f, 4).iter().all(|t| !t.contains("킬 루프 시작")), "a notice is sent once");
 }
 
 /// Telegram that never answers does not slow the commit stage: 1,000

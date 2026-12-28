@@ -1722,7 +1722,7 @@ fn the_watchers_loop_repeats_until_zero_at_no_more_than_2_cancel_alls_per_second
     assert_eq!(watch, 6);
     let fin = &sent_with(&w, FINAL_NOTICE)[0];
     assert!(
-        fin.contains("상세: 미체결 0건 확인 뒤 30초 동안 늦은 접수 없음(3회차, 일괄 취소 3회)\n")
+        fin.starts_with("✅ 완료 | ") && fin.contains("상세: 미체결 0건 확인 뒤 30초 동안 늦은 접수 없음(3회차, 일괄 취소 3회)\n")
             && fin.contains("영향: OMS는 래치됨(watcher_kill), "),
         "{fin}"
     );
@@ -1733,7 +1733,7 @@ fn the_watchers_loop_repeats_until_zero_at_no_more_than_2_cancel_alls_per_second
     let _ = std::fs::remove_dir_all(&tg_dir);
 }
 
-const LATE_HALT: &str = "| 늦은 정지: OMS가 다시 답해 watcher_kill로 래치함\n";
+const LATE_HALT: &str = "✅ 완료 | 늦은 정지: OMS가 다시 답해 watcher_kill로 래치함\n";
 
 /// A kill whose halt and stop both fail: no `admin.sock` at the configured
 /// path and a `systemctl` that exits 1; one order stays open at the fake.
@@ -1762,7 +1762,7 @@ fn kill_unhalted(
     walk_kill(&clock, "the start notice", || !sent_with(&w, START_NOTICE).is_empty());
     let start = &sent_with(&w, START_NOTICE)[0];
     assert!(
-        start.contains(&format!("→ systemctl stop {UNIT}: 실패(exit 1)\n🔧 할 일: OMS 정지 실패: OMS가 새 주문을 낼 수 있음. OMS 키 폐기(X8 절차)를 검토\n")),
+        start.contains(&format!("→ systemctl stop {UNIT}: 실패(exit 1)\n🔎 상세: OMS 정지 실패: OMS가 새 주문을 낼 수 있음. OMS 키 폐기(X8 절차)를 검토\n")),
         "{start}"
     );
     (w, dir, tg_dir, clock, run, sock)
@@ -2094,7 +2094,7 @@ fn an_oms_that_comes_back_after_an_unconfirmed_stop_is_latched() {
     let (w, dir, tg_dir, clock, mut run, sock) = kill_unconfirmed("rt-k-owed", "", |_| {});
     walk_until(&clock, 60_000, "the final notice", || !sent_with(&w, FINAL_NOTICE).is_empty());
     let fin = &sent_with(&w, FINAL_NOTICE)[0];
-    assert!(fin.contains("영향: OMS 정지 미확인. OMS가 살아 있으면 래치 없이 주문을 낼 수 있음"), "{fin}");
+    assert!(fin.starts_with("🔴 긴급 | ") && fin.contains("영향: OMS 정지 미확인. OMS가 살아 있으면 래치 없이 주문을 낼 수 있음"), "{fin}");
     assert!(!fin.contains("clear-hold"), "{fin}");
     assert_eq!(w.lines_with("the halt is owed"), 1, "{:?}", w.log());
     walk(&clock, 2000);

@@ -64,6 +64,9 @@ pub enum Phase {
     Stopped,
 }
 
+/// The title of the final notice; the direct alert shows it as done.
+pub const FINAL_TITLE: &str = "킬 루프 정리 완료";
+
 /// Why a notice goes out (C4 rule).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NoticeKind {
@@ -403,7 +406,7 @@ impl Notice {
             ),
             NoticeKind::Change | NoticeKind::Repeat => progress(),
             NoticeKind::Final => format!(
-                "킬 루프 정리 완료\n할 일: 원인을 확인한 뒤 omsctl clear-hold --reason kill --note …. 운영자만 푼다\n상세: 미체결 0건 확인 뒤 {}초 동안 늦은 접수 없음({r}회차, 일괄 취소 {k}회)",
+                "{FINAL_TITLE}\n할 일: 원인을 확인한 뒤 omsctl clear-hold --reason kill --note …. 운영자만 푼다\n상세: 미체결 0건 확인 뒤 {}초 동안 늦은 접수 없음({r}회차, 일괄 취소 {k}회)",
                 secs(ctx.timing.watch_ms)
             ),
         }

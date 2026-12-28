@@ -658,7 +658,7 @@ fn both_failed_says_oms_stop_failed_in_the_start_notice() {
     );
     let start = notice_text(&r.notices()[0], &header);
     assert!(
-        start.starts_with("워처 킬 시작\n") && start.ends_with("\n할 일: OMS 정지 실패: OMS가 새 주문을 낼 수 있음. OMS 키 폐기(X8 절차)를 검토"),
+        start.starts_with("워처 킬 시작\n영향: OMS를 멈추지 못함. ") && start.contains("\n할 일: OMS를 바로 손으로 멈춘다(런북 7.18)\n") && start.ends_with("\n상세: OMS 정지 실패: OMS가 새 주문을 낼 수 있음. OMS 키 폐기(X8 절차)를 검토"),
         "{start}"
     );
 

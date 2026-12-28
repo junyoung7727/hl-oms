@@ -106,8 +106,12 @@ pub fn hold_condition(
             Grace::Passing,
         ),
         HoldReason::LinkDown => {
+            let action = match gateway_block {
+                None => "다시 붙으면 저절로 풀린다. 5분 넘게 이어지면 런북 7.5",
+                Some(_) => "게이트웨이가 막은 이유를 런북 7.5의 표에서 찾는다. 저절로 풀리지 않을 수 있다",
+            };
             let mut text = format!(
-                "거래소 연결 끊김\n영향: 새 주문을 모두 거절\n할 일: 다시 붙으면 저절로 풀린다. 5분 넘게 이어지면 런북 7.5\n상세: 세션 {}",
+                "거래소 연결 끊김\n영향: 새 주문을 모두 거절\n할 일: {action}\n상세: 세션 {}",
                 core.link.session
             );
             if let Some(b) = gateway_block {
@@ -334,7 +338,7 @@ pub fn conditions(
         out.push((
             format!("strategy_link:{s}"),
             format!(
-                "전략 {s}의 연결이 끊김\n영향: 그 전략의 걸린 일반 주문을 취소하고 새 일반 주문을 거절({2}). 걸린 감소 전용 주문은 유지. 다른 전략은 그대로\n할 일: 그 전략이 다시 붙으면 풀린다. 붙지 않으면 journalctl -u se-strategy@{s}(런북 7.15)\n상세: {0}, {1}",
+                "전략 {s}의 연결이 끊김\n영향: 그 전략의 걸린 일반 주문의 취소를 요청하고 새 일반 주문을 거절({2}). 걸린 감소 전용 주문은 유지. 다른 전략은 그대로\n할 일: 그 전략이 다시 붙어 hello를 보내면 풀린다. 붙지 않으면 journalctl -u se-strategy@{s}(런북 7.15)\n상세: {0}, {1}",
                 loss.why,
                 kst_us(loss.since),
                 reduce_only_clause(core)
@@ -375,7 +379,7 @@ pub fn conditions(
             out.push((
                 "margin_stale".to_string(),
                 format!(
-                    "{seen}\n영향: 일반 주문 거절, {1}초가 지나면 걸린 일반 주문 취소\n할 일: 보고가 다시 오면 풀린다. 이어지면 런북 7.10\n상세: 신선도 한도 {0}초",
+                    "신선한 증거금 보고가 없음\n영향: 일반 주문 거절, {1}초가 지나면 걸린 일반 주문 취소\n할 일: 보고가 다시 오면 풀린다. 이어지면 런북 7.10\n상세: {seen}, 신선도 한도 {0}초",
                     p.margin_max_age_us / 1_000_000,
                     p.stale_cancel_us / 1_000_000
                 ),
@@ -552,7 +556,7 @@ impl Evaluator {
         for c in conds {
             let since = *self.since.entry(c.key.clone()).or_insert(now_ms);
             if now_ms - since >= c.grace_ms {
-                starts.push((c.key.clone(), c.text));
+                starts.push((c.key.clone(), c.text, since));
             } else {
                 pending += 1;
             }
@@ -563,12 +567,13 @@ impl Evaluator {
         if !self.started {
             self.started = true;
             handle.once(&format!(
-                "OMS 시작\n상세: 걸린 조건 {}개, 30초 안에 풀리는지 보는 조건 {pending}개\n근거: boot {boot}, config {version}",
-                starts.len()
+                "OMS 시작\n상세: 걸린 조건 {}개, {}초 안에 풀리는지 보는 조건 {pending}개\n근거: boot {boot}, config {version}",
+                starts.len(),
+                self.settings.grace_ms / 1_000
             ));
         }
-        for (key, text) in starts {
-            handle.set(&key, Some(text));
+        for (key, text, since) in starts {
+            handle.set_since(&key, Some(text), since);
         }
         let gone: Vec<String> = self
             .since
@@ -678,7 +683,11 @@ impl Alerts {
     /// loop's notices (C-KILL, U18b2). The caller sends it only for what is
     /// durable.
     pub fn notice(&self, text: &str) {
-        self.common.handle.once_critical(text);
+        if text.starts_with(crate::venue::bybit::kill::FINAL_TITLE) {
+            self.common.handle.once_done(text);
+        } else {
+            self.common.handle.once_critical(text);
+        }
     }
 
     /// Evaluations made so far (tests wait on it).
@@ -986,7 +995,7 @@ mod tests {
             assert_eq!(
                 cond.text,
                 format!(
-                    "전략 a의 연결이 끊김\n영향: 그 전략의 걸린 일반 주문을 취소하고 새 일반 주문을 거절({clause}). 걸린 감소 전용 주문은 유지. 다른 전략은 그대로\n할 일: 그 전략이 다시 붙으면 풀린다. 붙지 않으면 journalctl -u se-strategy@a(런북 7.15)\n상세: last trading connection closed, {}\n근거: 저널 seq 3",
+                    "전략 a의 연결이 끊김\n영향: 그 전략의 걸린 일반 주문의 취소를 요청하고 새 일반 주문을 거절({clause}). 걸린 감소 전용 주문은 유지. 다른 전략은 그대로\n할 일: 그 전략이 다시 붙어 hello를 보내면 풀린다. 붙지 않으면 journalctl -u se-strategy@a(런북 7.15)\n상세: last trading connection closed, {}\n근거: 저널 seq 3",
                     kst_us(T0)
                 )
             );

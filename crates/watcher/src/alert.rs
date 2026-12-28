@@ -126,8 +126,10 @@ pub enum Look {
     Lasting(u64),
     /// It ended after this many ms.
     Clear(u64),
-    /// One message; every one of the watcher asks for a person.
+    /// One message that asks for a person.
     Critical,
+    /// One message: what was running ended as it should.
+    Done,
 }
 
 /// `48초`, `12분`, `3시간 5분`.
@@ -154,6 +156,7 @@ pub fn render(look: Look, who: &str, now_ms: u64, body: &str) -> String {
         Look::Start | Look::Critical => format!("🔴 긴급 | {title}"),
         Look::Lasting(ms) => format!("🔴 {}째 | {title}", lasted(ms)),
         Look::Clear(_) => format!("🟢 해소 | {title}"),
+        Look::Done => format!("✅ 완료 | {title}"),
     };
     out.push_str(&format!("\n워처 · {who}\n"));
     if let Look::Clear(ms) = look {
@@ -540,8 +543,13 @@ impl Handle {
     /// Queues one message with the `[WATCH P1]` header and wakes the
     /// sender.
     pub fn once(&self, body: &str) {
+        self.send(Look::Critical, body);
+    }
+
+    /// One message with this look, without a condition key.
+    pub fn send(&self, look: Look, body: &str) {
         if let Ok(mut i) = self.0.inner.lock() {
-            self.0.add(&mut i, Look::Critical, body);
+            self.0.add(&mut i, look, body);
         }
     }
 
@@ -1010,9 +1018,18 @@ impl Alerts {
 
     /// One message now.
     pub fn once(&mut self, body: &str) {
+        self.send(Look::Critical, body);
+    }
+
+    /// The same for something that ended as it should.
+    pub fn done(&mut self, body: &str) {
+        self.send(Look::Done, body);
+    }
+
+    fn send(&mut self, look: Look, body: &str) {
         match &self.out {
-            Out::Telegram(h) => h.once(body),
-            Out::Log { log, .. } => log_p1(log, Look::Critical, body),
+            Out::Telegram(h) => h.send(look, body),
+            Out::Log { log, .. } => log_p1(log, look, body),
         }
     }
 
@@ -1064,9 +1081,13 @@ impl Alerts {
 
 /// One line: the sentences of the body, joined.
 fn log_p1(log: &Log, look: Look, body: &str) {
-    let end = if matches!(look, Look::Clear(_)) { "해소: " } else { "" };
+    // As on Telegram, the end of a condition is its title only.
+    let (end, lines) = match look {
+        Look::Clear(_) => ("해소: ", 1),
+        _ => ("", usize::MAX),
+    };
     log(&format!(
         "warn: {PREFIX} (no [telegram]: not sent) {end}{}",
-        body.lines().collect::<Vec<_>>().join(". ")
+        body.lines().take(lines).collect::<Vec<_>>().join(". ")
     ));
 }
