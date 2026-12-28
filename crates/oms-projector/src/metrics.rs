@@ -15,6 +15,7 @@
 //! | `oms_open_orders`, `oms_in_doubt_orders`, `oms_parked_fills` | counts |
 //! | `oms_position_qty{symbol}` | account book position |
 //! | `oms_realized_pnl{symbol}`, `oms_upnl{symbol}` | average-cost method ([`crate::pnl`]); `oms_upnl` at the reference price, absent without one |
+//! | `oms_strategy_position_usdt{strategy,symbol}` | what the strategy holds by the journal, at the reference price or the last trade; a short is negative, a closed position 0 |
 //! | `oms_strategy_pnl_usdt{strategy,kind}` | the result since the journal began ([`crate::strategy_pnl`]): `kind` is `price`, `funding` or `fee`; every configured strategy and `unattributed` |
 //! | `oms_open_order_count`, `oms_open_order_notional_usdt`, `oms_open_order_age_s` `{strategy,symbol,side,state}` | open orders ([`open_order_groups`]): how many, their unfilled quantity × limit price, the age of the oldest; a group that emptied is pushed as 0 once |
 //! | `oms_account_value` | of the last margin report |
@@ -250,12 +251,15 @@ pub fn samples(v: &View<'_>) -> Vec<Sample> {
             o.push("oms_upnl", &[("symbol", sym)], u);
         }
     }
-    let mut results = v.strategy_pnl.totals(|sym| {
-        core.ref_px
-            .iter()
-            .find(|(i, _)| i.as_str() == sym)
-            .map(|(_, r)| dec(r.px.0))
-    });
+    let mark = |sym: &str| {
+        let r = core.ref_px.iter().find(|(i, _)| i.as_str() == sym);
+        r.map(|(_, r)| dec(r.px.0))
+    };
+    // From the journal, so a strategy that is not running still shows what it holds.
+    for (strategy, sym, value) in v.strategy_pnl.notionals(mark) {
+        o.push("oms_strategy_position_usdt", &[("strategy", strategy), ("symbol", sym)], value);
+    }
+    let mut results = v.strategy_pnl.totals(mark);
     results.entry(UNATTRIBUTED.to_string()).or_default();
     for s in core.config.strategies.keys() {
         results.entry(s.to_string()).or_default();

@@ -9,7 +9,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "watcher_up{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\"}",
+     "series": "watcher_up{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\"}",
      "values": "1x12"
     }
    ],
@@ -28,11 +28,11 @@
       {
        "exp_labels": {
         "severity": "P1",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main"
        },
        "exp_annotations": {
-        "summary": "bybit 워처가 1분 동안 값을 보내지 않았다(watcher_up 없음). 워처가 죽었거나 VictoriaMetrics에 쓰지 못한다. 그동안 대사(W1~W4)도 OMS가 조용할 때의 킬(W5)도 없다. systemctl status watcher와 journalctl -u watcher로 원인을 찾고 다시 띄운다. 재부팅 뒤라면 먼저 findmnt /mnt/nvme/hl-oms-journal(런북 3.2)."
+        "summary": "bybit-testnet 워처가 1분 동안 값을 보내지 않았다(watcher_up 없음). 워처가 죽었거나 VictoriaMetrics에 쓰지 못한다. 그동안 대사(W1~W4)도 OMS가 조용할 때의 킬(W5)도 없다. systemctl status watcher와 journalctl -u watcher로 원인을 찾고 다시 띄운다. 재부팅 뒤라면 먼저 findmnt /mnt/nvme/hl-oms-journal(런북 3.2)."
        }
       }
      ]
@@ -44,7 +44,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "watcher_up{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\"}",
+     "series": "watcher_up{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\"}",
      "values": "1x60"
     },
     {
@@ -79,11 +79,11 @@
       {
        "exp_labels": {
         "severity": "P1",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main"
        },
        "exp_annotations": {
-        "summary": "bybit 워처가 1분 동안 값을 보내지 않았다(watcher_up 없음). 워처가 죽었거나 VictoriaMetrics에 쓰지 못한다. 그동안 대사(W1~W4)도 OMS가 조용할 때의 킬(W5)도 없다. systemctl status watcher와 journalctl -u watcher로 원인을 찾고 다시 띄운다. 재부팅 뒤라면 먼저 findmnt /mnt/nvme/hl-oms-journal(런북 3.2)."
+        "summary": "bybit-testnet 워처가 1분 동안 값을 보내지 않았다(watcher_up 없음). 워처가 죽었거나 VictoriaMetrics에 쓰지 못한다. 그동안 대사(W1~W4)도 OMS가 조용할 때의 킬(W5)도 없다. systemctl status watcher와 journalctl -u watcher로 원인을 찾고 다시 띄운다. 재부팅 뒤라면 먼저 findmnt /mnt/nvme/hl-oms-journal(런북 3.2)."
        }
       }
      ]
@@ -95,7 +95,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "watcher_kill_active{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\"}",
+     "series": "watcher_kill_active{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\"}",
      "values": "0x3 1x20"
     }
    ],
@@ -114,7 +114,7 @@
       {
        "exp_labels": {
         "severity": "P1",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main"
        },
        "exp_annotations": {
@@ -130,7 +130,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "watcher_kill_active{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\"}",
+     "series": "watcher_kill_active{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\"}",
      "values": "0x60"
     }
    ],
@@ -148,7 +148,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "watcher_kill_halt_owed{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\"}",
+     "series": "watcher_kill_halt_owed{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\"}",
      "values": "0x3 1x20"
     }
    ],
@@ -167,7 +167,7 @@
       {
        "exp_labels": {
         "severity": "P1",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main"
        },
        "exp_annotations": {
@@ -183,7 +183,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "watcher_kill_halt_owed{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\"}",
+     "series": "watcher_kill_halt_owed{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\"}",
      "values": "0x60"
     }
    ],
@@ -201,7 +201,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "watcher_auth_rejected{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\"}",
+     "series": "watcher_auth_rejected{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\"}",
      "values": "0x3 1x20"
     }
    ],
@@ -220,7 +220,7 @@
       {
        "exp_labels": {
         "severity": "P1",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main"
        },
        "exp_annotations": {
@@ -236,7 +236,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "watcher_auth_rejected{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\"}",
+     "series": "watcher_auth_rejected{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\"}",
      "values": "0x60"
     }
    ],
@@ -254,7 +254,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "watcher_journal_error{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\"}",
+     "series": "watcher_journal_error{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\"}",
      "values": "0x3 1x20"
     }
    ],
@@ -273,7 +273,7 @@
       {
        "exp_labels": {
         "severity": "P2",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main"
        },
        "exp_annotations": {
@@ -289,7 +289,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "watcher_journal_error{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\"}",
+     "series": "watcher_journal_error{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\"}",
      "values": "0x60"
     }
    ],
@@ -307,15 +307,15 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "watcher_kill_halt_owed{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\"}",
+     "series": "watcher_kill_halt_owed{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\"}",
      "values": "1x30"
     },
     {
-     "series": "watcher_kill_active{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\"}",
+     "series": "watcher_kill_active{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\"}",
      "values": "0x30"
     },
     {
-     "series": "watcher_w5_armed{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\"}",
+     "series": "watcher_w5_armed{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\"}",
      "values": "0x30"
     }
    ],
@@ -328,7 +328,7 @@
       {
        "exp_labels": {
         "severity": "P1",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main"
        },
        "exp_annotations": {
@@ -344,11 +344,11 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "watcher_mismatch_active{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\",check=\"W2\"}",
+     "series": "watcher_mismatch_active{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\",check=\"W2\"}",
      "values": "0x3 1x20"
     },
     {
-     "series": "watcher_mismatch_active{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\",check=\"W1\"}",
+     "series": "watcher_mismatch_active{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\",check=\"W1\"}",
      "values": "0x23"
     }
    ],
@@ -367,7 +367,7 @@
       {
        "exp_labels": {
         "severity": "P1",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main",
         "check": "W2"
        },
@@ -384,7 +384,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "watcher_mismatch_active{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\",check=\"W1\"}",
+     "series": "watcher_mismatch_active{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\",check=\"W1\"}",
      "values": "0x60"
     }
    ],
@@ -402,7 +402,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "watcher_api_key_days_left{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\"}",
+     "series": "watcher_api_key_days_left{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\"}",
      "values": "30x30 13x30"
     }
    ],
@@ -421,7 +421,7 @@
       {
        "exp_labels": {
         "severity": "P2",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main"
        },
        "exp_annotations": {
@@ -437,7 +437,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "watcher_api_key_days_left{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\"}",
+     "series": "watcher_api_key_days_left{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\"}",
      "values": "14x60"
     }
    ],
@@ -455,7 +455,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "watcher_public_ip_ok{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\"}",
+     "series": "watcher_public_ip_ok{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\"}",
      "values": "1x5 0x30"
     }
    ],
@@ -474,7 +474,7 @@
       {
        "exp_labels": {
         "severity": "P2",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main"
        },
        "exp_annotations": {
@@ -490,7 +490,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "watcher_public_ip_ok{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\"}",
+     "series": "watcher_public_ip_ok{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\"}",
      "values": "1x60"
     }
    ],
@@ -508,11 +508,11 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "watcher_check_age_s{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\",check=\"W1\"}",
+     "series": "watcher_check_age_s{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\",check=\"W1\"}",
      "values": "5x5 40x30"
     },
     {
-     "series": "watcher_check_age_s{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\",check=\"W2\"}",
+     "series": "watcher_check_age_s{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\",check=\"W2\"}",
      "values": "5x35"
     }
    ],
@@ -531,7 +531,7 @@
       {
        "exp_labels": {
         "severity": "P2",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main",
         "check": "W1"
        },
@@ -548,7 +548,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "watcher_check_age_s{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\",check=\"W3\"}",
+     "series": "watcher_check_age_s{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\",check=\"W3\"}",
      "values": "30x60"
     }
    ],
@@ -566,7 +566,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "watcher_heartbeat_ok_ts{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\"}",
+     "series": "watcher_heartbeat_ok_ts{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\"}",
      "values": "946684800+10x6 946684860x30"
     }
    ],
@@ -585,7 +585,7 @@
       {
        "exp_labels": {
         "severity": "P2",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main"
        },
        "exp_annotations": {
@@ -601,7 +601,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "watcher_heartbeat_ok_ts{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\"}",
+     "series": "watcher_heartbeat_ok_ts{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\"}",
      "values": "946684800+10x60"
     }
    ],
@@ -619,11 +619,11 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "watcher_w5_armed{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\"}",
+     "series": "watcher_w5_armed{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\"}",
      "values": "0x60"
     },
     {
-     "series": "watcher_kill_active{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\"}",
+     "series": "watcher_kill_active{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\"}",
      "values": "0x60"
     }
    ],
@@ -642,7 +642,7 @@
       {
        "exp_labels": {
         "severity": "P2",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main"
        },
        "exp_annotations": {
@@ -658,11 +658,11 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "watcher_w5_armed{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\"}",
+     "series": "watcher_w5_armed{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\"}",
      "values": "0x80"
     },
     {
-     "series": "watcher_kill_active{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\"}",
+     "series": "watcher_kill_active{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\"}",
      "values": "1x80"
     }
    ],
@@ -680,7 +680,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "watcher_w5_armed{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\"}",
+     "series": "watcher_w5_armed{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\"}",
      "values": "0x80"
     }
    ],
@@ -698,11 +698,11 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "watcher_w5_armed{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\"}",
+     "series": "watcher_w5_armed{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\"}",
      "values": "1x80"
     },
     {
-     "series": "watcher_kill_active{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\"}",
+     "series": "watcher_kill_active{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\"}",
      "values": "0x80"
     }
    ],
@@ -720,7 +720,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "watcher_alert_failures_total{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\"}",
+     "series": "watcher_alert_failures_total{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\"}",
      "values": "0x5 1x30"
     }
    ],
@@ -739,7 +739,7 @@
       {
        "exp_labels": {
         "severity": "P2",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main"
        },
        "exp_annotations": {
@@ -755,7 +755,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "watcher_alert_failures_total{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\"}",
+     "series": "watcher_alert_failures_total{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\"}",
      "values": "5x120"
     }
    ],
@@ -773,7 +773,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "watcher_alerts_dropped_total{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\"}",
+     "series": "watcher_alerts_dropped_total{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\"}",
      "values": "0x5 1x30"
     }
    ],
@@ -792,7 +792,7 @@
       {
        "exp_labels": {
         "severity": "P2",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main"
        },
        "exp_annotations": {
@@ -808,7 +808,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "watcher_alerts_dropped_total{venue=\"bybit\",account=\"main\",host=\"pc\",watcher=\"main\"}",
+     "series": "watcher_alerts_dropped_total{venue=\"bybit-testnet\",account=\"main\",host=\"pc\",watcher=\"main\"}",
      "values": "5x120"
     }
    ],

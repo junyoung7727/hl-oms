@@ -38,38 +38,38 @@
         },
         {
           "alert": "JournalDiskGaugeMissing",
-          "expr": "absent_over_time(journal_disk_free_bytes{venue=\"bybit\",account=\"main\"}[5m])",
+          "expr": "absent_over_time(journal_disk_free_bytes{venue=\"bybit-testnet\",account=\"main\"}[5m])",
           "labels": {
             "severity": "P2",
-            "venue": "bybit",
+            "venue": "bybit-testnet",
             "account": "main"
           },
           "annotations": {
-            "summary": "bybit 프로젝터가 5분 동안 저널 디스크 여유(journal_disk_free_bytes)를 보내지 않았다. 그동안 저널 남은 일수 알림은 울릴 수 없다. journalctl -u oms-projector에서 statvfs 경고를 본다."
+            "summary": "bybit-testnet 프로젝터가 5분 동안 저널 디스크 여유(journal_disk_free_bytes)를 보내지 않았다. 그동안 저널 남은 일수 알림은 울릴 수 없다. journalctl -u oms-projector에서 statvfs 경고를 본다."
           }
         },
         {
           "alert": "OmsDown",
-          "expr": "max by (venue, account) (max_over_time(oms_up{venue=\"bybit\",account=\"main\"}[30s])) == 0",
+          "expr": "max by (venue, account) (max_over_time(oms_up{venue=\"bybit-testnet\",account=\"main\"}[30s])) == 0",
           "labels": {
             "severity": "P1",
-            "venue": "bybit",
+            "venue": "bybit-testnet",
             "account": "main"
           },
           "annotations": {
-            "summary": "bybit OMS가 30초 넘게 상태 API에 답하지 않는다. 계획된 정지(런북 3.3)나 재부팅 뒤(3.2)가 아니면 systemctl status oms-node와 journalctl -u oms-node로 종료 원인을 보고 사람이 다시 띄운다(런북 1)."
+            "summary": "bybit-testnet OMS가 30초 넘게 상태 API에 답하지 않는다. 계획된 정지(런북 3.3)나 재부팅 뒤(3.2)가 아니면 systemctl status oms-node와 journalctl -u oms-node로 종료 원인을 보고 사람이 다시 띄운다(런북 1)."
           }
         },
         {
           "alert": "ProjectorDown",
-          "expr": "absent_over_time(projector_caught_up{venue=\"bybit\",account=\"main\"}[2m])",
+          "expr": "absent_over_time(projector_caught_up{venue=\"bybit-testnet\",account=\"main\"}[2m])",
           "labels": {
             "severity": "P2",
-            "venue": "bybit",
+            "venue": "bybit-testnet",
             "account": "main"
           },
           "annotations": {
-            "summary": "bybit 프로젝터의 값이 2분 동안 없다. 그동안 OMS 지표와 oms_* 알림(OmsDown 포함)이 모두 조용하고 OMS·워처의 직접 알림만 남는다. systemctl status oms-projector와 journalctl -u oms-projector를 본다."
+            "summary": "bybit-testnet 프로젝터의 값이 2분 동안 없다. 그동안 OMS 지표와 oms_* 알림(OmsDown 포함)이 모두 조용하고 OMS·워처의 직접 알림만 남는다. systemctl status oms-projector와 journalctl -u oms-projector를 본다."
           }
         },
         {

@@ -141,6 +141,8 @@ target/install/release/watcher --version         # 정확히 watcher <버전>
 
 비밀 파일은 링크가 아닌 일반 파일이고, 데이터 디렉터리와 git 저장소 밖에 둔다. 어기면 프로그램이 시작하지 않는다. 저장소, 로그, 메시지에 붙이지 않는다.
 
+**거래소와 계좌의 이름은 네 곳이 같아야 한다.** 프로젝터의 `venue`와 `account`, 워처의 `network`(지표에서는 testnet이 `bybit-testnet`, mainnet이 `bybit`)와 `account`, `deploy/observability/venues.toml`, 그 계좌의 생존 알림 네 개(`OmsDown`, `ProjectorDown`, `JournalDiskGaugeMissing`, `WatcherDown`)다. 예제와 알림은 testnet의 `main` 계좌로 되어 있다. mainnet으로 옮기거나 계좌를 더하기 전에 `venues.toml`, 알림, 알림 시험을 함께 고친다. 다르면 배치 검사(`cargo test -p xtask --test deploy`)가 실패한다. 설정 파일은 검사가 보지 못하므로 켠 뒤 `oms_up`과 `watcher_up`의 이름표가 같은지 본다.
+
 ### 2.5 Bybit 키
 
 OMS와 워처는 같은 하위 계정의 **서로 다른 키**를 쓴다. 두 키 모두 이 PC의 공인 IP에 묶고 출금 권한을 주지 않는다. 워처의 키도 읽기·쓰기이고 `ContractTrade`의 `Order` 권한이 있어야 한다(킬 때 일괄 취소를 보낸다).
@@ -210,7 +212,7 @@ OMS는 스스로 뜨지 않고 워처는 뜬다. 그래서 워처가 꺼진 OMS�
 2. `$A halt --note "정지 준비"`, `$A cancel-all --note "정지 준비"`, `$A status`에서 `open_orders`가 0이 될 때까지 본다. 이것을 하지 않으면 거래소의 주문이 그대로 남는다.
 3. `systemctl stop oms-node`. 큐의 입력까지 기록하고 스냅샷을 쓴 뒤 끝난다.
 
-멈춘 동안 `OmsDown`이 온다. 미리 막으려면 `amtool silence add alertname=OmsDown venue=bybit --duration=<시간> --comment=planned-stop`. 다시 띄운 뒤 `$A resume --note …`로 운영자 중지를 푼다.
+멈춘 동안 `OmsDown`이 온다. 미리 막으려면 `amtool silence add alertname=OmsDown venue=<거래소> account=<계좌> --duration=<시간> --comment=planned-stop`. 다시 띄운 뒤 `$A resume --note …`로 운영자 중지를 푼다.
 
 ## 4. 가상 거래소로 연습
 
@@ -442,7 +444,7 @@ OMS는 입출금을 모른다. 계좌 가치만 본다. 노드가 도는 동안�
 
 ### 7.11 알림(`[OMS P1]`)
 
-노드는 거래 안전 조건을 내구화된 상태에서 계산해 텔레그램으로 직접 보낸다(C-ALERT). 같은 봇을 쓰는 프로그램은 접두어로 구분한다. 토큰 파일은 2.4, `[alert]`의 값은 `config/oms-bybit-testnet.example.toml`에 있다.
+노드는 거래 안전 조건을 내구화된 상태에서 계산해 텔레그램으로 직접 보낸다(C-ALERT). 같은 봇을 쓰는 프로그램은 접두어로 구분한다. 메시지에는 거래소와 네트워크만 있고 계좌 이름은 없으므로, OMS를 둘 이상 띄우기 전에 계좌 이름을 더해야 한다. 토큰 파일은 2.4, `[alert]`의 값은 `config/oms-bybit-testnet.example.toml`에 있다.
 
 노드를 띄우면 설정이 활성화된 뒤 `OMS 시작 (boot n, config v). 활성 조건 k개(유예 중 m개)`가 온다. k는 이 메시지와 함께 시작 알림이 나간 조건의 수이고, m은 아직 유예(30초) 안이라 보내지 않은 조건의 수다. 거래소에 연결되기 전에 평가되면 연결 끊김이 `유예 중`으로 세어지고, 30초 안에 연결되면 그 조건은 아무것도 보내지 않는다. 오지 않으면 `status`의 `alerts`(`failures`, `last_errors`, `failing_since_ms`)를 본다. 정상 종료하면 `OMS 정상 종료. 걸린 주문 n개는 거래소에 남음`이 온다.
 
@@ -583,7 +585,7 @@ mainnet은 이 표 없이 시작하지 않는다. testnet과 가상 거래소에
 
 ### 7.17 워처 자신의 상태
 
-워처는 지표와 로그, 자기 텔레그램 알림 `[WATCH P1]`(`[telegram]`이 있을 때, C-WATCH 10부)으로도 자기 상태를 알린다. 지표에는 모두 `venue`(테스트넷은 `bybit-testnet`), `account`, `host`, `watcher` 이름표가 붙는다. `[WATCH P1]` 메시지의 첫 줄은 `[WATCH P1] bybit <워처 이름> <KST>`다.
+워처는 지표와 로그, 자기 텔레그램 알림 `[WATCH P1]`(`[telegram]`이 있을 때, C-WATCH 10부)으로도 자기 상태를 알린다. 지표에는 모두 `venue`(테스트넷은 `bybit-testnet`), `account`, `host`, `watcher` 이름표가 붙는다. `[WATCH P1]` 메시지의 첫 줄은 `[WATCH P1] <venue> <account> <워처 이름> <KST>`다.
 
 | 보이는 것 | 뜻 | 할 일 |
 |---|---|---|

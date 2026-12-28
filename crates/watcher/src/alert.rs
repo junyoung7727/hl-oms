@@ -31,8 +31,6 @@ use crate::start::PublicIp;
 /// The prefix of every message of the watcher (design §7.7, Q18: the
 /// same bot as the OMS, told apart by the prefix).
 pub const PREFIX: &str = "[WATCH P1]";
-/// The venue label of the header; the watcher watches Bybit only.
-pub const VENUE: &str = "bybit";
 /// Telegram's limit is 4,096 UTF-16 units per message; this leaves room
 /// (PR #3).
 pub const MSG_LIMIT: usize = 3500;
@@ -118,10 +116,10 @@ pub fn kst(ms: u64) -> String {
     )
 }
 
-/// `[WATCH P1] bybit {name} {MM-DD HH:MM:SS KST}\n{body}`: `name` is the
-/// watcher's config name, the time the injected clock's.
+/// `[WATCH P1] {name} {MM-DD HH:MM:SS KST}\n{body}`: `name` is
+/// `Config::header`, the time the injected clock's.
 pub fn message(name: &str, now_ms: u64, body: &str) -> String {
-    format!("{PREFIX} {VENUE} {name} {}\n{body}", kst(now_ms))
+    format!("{PREFIX} {name} {}\n{body}", kst(now_ms))
 }
 
 fn units(s: &str) -> usize {
@@ -571,7 +569,7 @@ impl Task {
 }
 
 /// Builds one client per route and starts the sender task on the current
-/// tokio runtime. `name` is the watcher's config name (the header).
+/// tokio runtime. `name` is `Config::header`.
 pub fn spawn(
     name: &str,
     routes: Vec<Route>,

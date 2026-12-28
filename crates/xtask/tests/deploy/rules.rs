@@ -1348,9 +1348,9 @@ fn log_rules_are_vlogs_and_metric_rules_are_not() {
     assert!(crate::check(&t).iter().all(|x| x.rule != "R5"));
 }
 
-/// Copies the bybit rule `name` as a rule for venue `v`, into the group
-/// that holds it.
-fn copy_for(t: &mut Tree, name: &str, v: &str) {
+/// Copies the real rule `name` for the account `a` of the same venue, into
+/// the group that holds it.
+fn copy_for(t: &mut Tree, name: &str, a: &str) {
     let file = match name {
         n if n.starts_with("Watcher") => WATCHER,
         _ => OMS,
@@ -1367,61 +1367,58 @@ fn copy_for(t: &mut Tree, name: &str, v: &str) {
         let e = r["expr"]
             .as_str()
             .unwrap()
-            .replace("\"bybit\"", &format!("\"{v}\""));
+            .replace("\"main\"", &format!("\"{a}\""));
         r["expr"] = Value::String(e);
-        r["labels"]["venue"] = Value::String(v.into());
+        r["labels"]["account"] = Value::String(a.into());
         rules.push(r);
     });
 }
 
-const ONE_ACCOUNT: &str = "trading = [{ venue = \"bybit\", account = \"main\" }]";
+const ONE_ACCOUNT: &str = "trading = [{ venue = \"bybit-testnet\", account = \"main\" }]";
 
-/// The real tree with a second trading account at a venue the watcher labels.
-fn with_trading_okx() -> Tree {
+/// The real tree with a second trading account at the same venue.
+fn with_second_account() -> Tree {
     let mut t = Tree::real();
-    t.replace(VENUES, ONE_ACCOUNT, "trading = [{ venue = \"bybit\", account = \"main\" }, { venue = \"okx\", account = \"main\" }]");
-    let w = WATCHER_VENUES;
-    let text = format!("{}\n// Network::Okx => \"okx\",\n", t.files[w]);
-    t.set(w, &text);
+    t.replace(VENUES, ONE_ACCOUNT, "trading = [{ venue = \"bybit-testnet\", account = \"main\" }, { venue = \"bybit-testnet\", account = \"b\" }]");
     t
 }
 
 #[test]
-fn every_trading_venue_has_its_liveness_rules() {
+fn every_trading_account_has_its_liveness_rules() {
     const LIVENESS: [&str; 4] = [
         "JournalDiskGaugeMissing",
         "OmsDown",
         "ProjectorDown",
         "WatcherDown",
     ];
-    let f = crate::check(&with_trading_okx());
+    let f = crate::check(&with_second_account());
     assert_rules(&f, &["R6"]);
     for name in LIVENESS {
-        let want = format!("okx main needs exactly one {name}");
+        let want = format!("bybit-testnet b needs exactly one {name}");
         assert!(f.iter().any(|x| x.text.contains(&want)), "{name}: {f:?}");
     }
     // OmsDown alone is not enough: the journal gauge, the projector and
     // the watcher.
-    let mut t = with_trading_okx();
-    copy_for(&mut t, "OmsDown", "okx");
+    let mut t = with_second_account();
+    copy_for(&mut t, "OmsDown", "b");
     let f = crate::check(&t);
     assert_rules(&f, &["R6"]);
     assert_eq!(f.len(), 3, "{f:?}");
-    // Without WatcherDown: a dead watcher of that venue (no W5 kill, no
+    // Without WatcherDown: a dead watcher of that account (no W5 kill, no
     // reconciliation) pages nobody.
-    let mut t = with_trading_okx();
+    let mut t = with_second_account();
     for name in &LIVENESS[..3] {
-        copy_for(&mut t, name, "okx");
+        copy_for(&mut t, name, "b");
     }
     let f = crate::check(&t);
     assert_rules(&f, &["R6"]);
-    assert!(f.len() == 1 && f[0].text.contains("okx main needs exactly one WatcherDown"), "{f:?}");
-    let mut t = with_trading_okx();
+    assert!(f.len() == 1 && f[0].text.contains("bybit-testnet b needs exactly one WatcherDown"), "{f:?}");
+    let mut t = with_second_account();
     for name in LIVENESS {
-        copy_for(&mut t, name, "okx");
+        copy_for(&mut t, name, "b");
     }
     assert_rules(&crate::check(&t), &[]);
-    // A trading venue the watcher does not label; the bybit rules are then
+    // A trading venue the watcher does not label; the real rules are then
     // for a venue the list does not hold.
     let mut t = Tree::real();
     t.replace(VENUES, ONE_ACCOUNT, "trading = [{ venue = \"okx\", account = \"main\" }]");
@@ -1442,26 +1439,26 @@ fn every_trading_venue_has_its_liveness_rules() {
     for (name, e) in [
         (
             "OmsDown",
-            "max by (venue, account) (max_over_time(oms_up{venue=\"bybit\",account=\"main\"}[5m])) == 0",
+            "max by (venue, account) (max_over_time(oms_up{venue=\"bybit-testnet\",account=\"main\"}[5m])) == 0",
         ),
         (
             "OmsDown",
-            "max by (venue, account) (oms_up{venue=\"bybit\",account=\"main\"}) == 0",
+            "max by (venue, account) (oms_up{venue=\"bybit-testnet\",account=\"main\"}) == 0",
         ),
         (
             "ProjectorDown",
-            "absent_over_time(projector_caught_up{venue=\"bybit\",account=\"main\"}[1h])",
+            "absent_over_time(projector_caught_up{venue=\"bybit-testnet\",account=\"main\"}[1h])",
         ),
         (
             "JournalDiskGaugeMissing",
-            "absent_over_time(journal_disk_free_bytes{venue=\"bybit\",account=\"main\"}[1h])",
+            "absent_over_time(journal_disk_free_bytes{venue=\"bybit-testnet\",account=\"main\"}[1h])",
         ),
     ] {
         set_expr(OMS, name, e, &["R6"]);
     }
     for e in [
-        "absent_over_time(watcher_up{venue=\"bybit\",account=\"main\"}[10m])",
-        "max by (venue, account) (watcher_up{venue=\"bybit\",account=\"main\"}) == 0",
+        "absent_over_time(watcher_up{venue=\"bybit-testnet\",account=\"main\"}[10m])",
+        "max by (venue, account) (watcher_up{venue=\"bybit-testnet\",account=\"main\"}) == 0",
     ] {
         set_expr(WATCHER, "WatcherDown", e, &["R6"]);
     }
@@ -1485,7 +1482,7 @@ fn every_trading_venue_has_its_liveness_rules() {
     );
     // A rule for a venue that the trading list does not hold.
     let mut t = Tree::real();
-    copy_for(&mut t, "OmsDown", "okx");
+    copy_for(&mut t, "OmsDown", "b");
     let f = crate::check(&t);
     assert_rules(&f, &["R6"]);
     assert!(f[0].text.contains("does not list"), "{f:?}");

@@ -408,6 +408,7 @@ const PROJECTOR: &[(&str, &[&str])] = &[
     ("oms_limit_distance", &["venue", "account", "kind", "symbol"]),
     ("journal_disk_free_bytes", &["venue", "account"]),
     ("oms_strategy_pnl_usdt", &["venue", "account", "strategy", "kind"]),
+    ("oms_strategy_position_usdt", &["venue", "account", "strategy", "symbol"]),
     ("oms_open_order_count", &["venue", "account", "strategy", "symbol", "side", "state"]),
     ("oms_open_order_notional_usdt", &["venue", "account", "strategy", "symbol", "side", "state"]),
     ("oms_open_order_age_s", &["venue", "account", "strategy", "symbol", "side", "state"]),

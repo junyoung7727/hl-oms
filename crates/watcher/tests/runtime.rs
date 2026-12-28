@@ -937,7 +937,7 @@ fn a_key_rejected_at_start_is_told_on_telegram() {
     let body = format!(
         "워처 키가 거부됨(retCode 10010: Unmatched IP, please check your API key's bound IP addresses.). {KEY_TAIL}"
     );
-    let first = format!("[WATCH P1] bybit w-rt 11-15 07:13:20 KST\n{body}");
+    let first = format!("[WATCH P1] bybit-testnet main w-rt 11-15 07:13:20 KST\n{body}");
     assert_eq!(w.sent(), vec![first.clone()]);
     // The retry is due 5,000 ms later on the injected clock; the runtime's
     // tick wakes the sender for it, not real time.
@@ -980,7 +980,7 @@ fn a_start_refusal_after_the_sender_is_up_sends_one_watch_p1() {
     // One message reached the fake before the exit.
     let sent = w.sent();
     assert_eq!(sent.len(), 1, "{sent:?}");
-    assert!(sent[0].starts_with("[WATCH P1] bybit w-rt "), "{}", sent[0]);
+    assert!(sent[0].starts_with("[WATCH P1] bybit-testnet main w-rt "), "{}", sent[0]);
     assert!(sent[0].ends_with(&format!("\n{body}")), "{}", sent[0]);
     assert_eq!(w.lines_with("error: start refused: query-api"), 1);
     assert_eq!(w.lines_with("alert sender stopped: nothing left to send"), 1);
@@ -1053,7 +1053,7 @@ fn a_confirmed_mismatch_is_told_on_telegram_once() {
     std::thread::sleep(Duration::from_secs(3));
     let sent = w.sent();
     assert_eq!(sent.len(), 1, "{sent:?}");
-    assert!(sent[0].starts_with("[WATCH P1] bybit w-rt "), "{}", sent[0]);
+    assert!(sent[0].starts_with("[WATCH P1] bybit-testnet main w-rt "), "{}", sent[0]);
     assert!(
         sent[0].contains("\n워처 W1 불일치 확정 1건. OMS에 일반 주문 차단(watcher_mismatch)을 보내기 시작함"),
         "{}",
@@ -1404,7 +1404,7 @@ fn oms_silence_writes_the_marker_and_halts_the_oms_before_the_first_cancel_all()
     assert!(detail.ends_with(" s; watcher w-rt"), "{detail}");
     walk_kill(&clock, "the start notice", || !sent_with(&w, START_NOTICE).is_empty());
     let start = &sent_with(&w, START_NOTICE)[0];
-    assert!(start.starts_with("[WATCH P1] bybit w-rt "), "{start}");
+    assert!(start.starts_with("[WATCH P1] bybit-testnet main w-rt "), "{start}");
     assert!(
         start.contains("킬 마커: 씀. OMS 정지: admin.sock watcher_kill → latched). 워처 키로 미체결 0건 확인까지 1초마다 일괄 취소"),
         "{start}"
@@ -2702,7 +2702,7 @@ fn ten_minutes_of_failing_queries_send_at_most_12_p1_messages() {
     assert!(in_window <= 12, "{in_window} messages in [s, s + 600 s]: {:?}", w.sent());
     assert!(in_window >= 10, "{in_window} messages in [s, s + 600 s]: {:?}", w.sent());
     let sent = w.sent();
-    assert!(sent.iter().all(|t| t.starts_with("[WATCH P1] bybit w-rt ")), "{sent:?}");
+    assert!(sent.iter().all(|t| t.starts_with("[WATCH P1] bybit-testnet main w-rt ")), "{sent:?}");
     assert!(sent.last().unwrap().contains(FINAL_NOTICE), "{sent:?}");
     assert_eq!(sent_with(&w, START_NOTICE).len(), 1);
     assert_eq!(run.shutdown(), 0);

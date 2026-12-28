@@ -124,6 +124,11 @@ labels = ["venue", "account"]
 source = "crates/oms-projector/src/metrics.rs"
 
 [[metric]]
+name = "oms_strategy_position_usdt"
+labels = ["venue", "account", "strategy", "symbol"]
+source = "crates/oms-projector/src/metrics.rs"
+
+[[metric]]
 name = "oms_strategy_pnl_usdt"
 labels = ["venue", "account", "strategy", "kind"]
 source = "crates/oms-projector/src/metrics.rs"

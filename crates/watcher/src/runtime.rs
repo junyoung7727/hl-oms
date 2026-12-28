@@ -512,7 +512,7 @@ pub async fn run(
     // step 2 is told (U19b1c).
     let (alerts, alert_task) = match token {
         Some(tok) => match alert::spawn(
-            &cfg.name,
+            &cfg.header(),
             ep.telegram.clone(),
             tok,
             clock.clone(),

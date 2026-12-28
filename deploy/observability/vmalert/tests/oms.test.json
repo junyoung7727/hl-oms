@@ -9,7 +9,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "journal_disk_free_bytes{venue=\"bybit\",account=\"main\"}",
+     "series": "journal_disk_free_bytes{venue=\"bybit-testnet\",account=\"main\"}",
      "values": "64000000000-1157407x15000"
     }
    ],
@@ -28,7 +28,7 @@
       {
        "exp_labels": {
         "severity": "P2",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main"
        },
        "exp_annotations": {
@@ -50,7 +50,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "journal_disk_free_bytes{venue=\"bybit\",account=\"main\"}",
+     "series": "journal_disk_free_bytes{venue=\"bybit-testnet\",account=\"main\"}",
      "values": "20000000000-1157407x8000"
     }
    ],
@@ -69,7 +69,7 @@
       {
        "exp_labels": {
         "severity": "P1",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main"
        },
        "exp_annotations": {
@@ -85,7 +85,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "journal_disk_free_bytes{venue=\"bybit\",account=\"main\"}",
+     "series": "journal_disk_free_bytes{venue=\"bybit-testnet\",account=\"main\"}",
      "values": "1e10x30 _x60"
     }
    ],
@@ -104,11 +104,11 @@
       {
        "exp_labels": {
         "severity": "P2",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main"
        },
        "exp_annotations": {
-        "summary": "bybit 프로젝터가 5분 동안 저널 디스크 여유(journal_disk_free_bytes)를 보내지 않았다. 그동안 저널 남은 일수 알림은 울릴 수 없다. journalctl -u oms-projector에서 statvfs 경고를 본다."
+        "summary": "bybit-testnet 프로젝터가 5분 동안 저널 디스크 여유(journal_disk_free_bytes)를 보내지 않았다. 그동안 저널 남은 일수 알림은 울릴 수 없다. journalctl -u oms-projector에서 statvfs 경고를 본다."
        }
       }
      ]
@@ -120,7 +120,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "oms_up{venue=\"bybit\",account=\"main\"}",
+     "series": "oms_up{venue=\"bybit-testnet\",account=\"main\"}",
      "values": "1x6 0x12"
     }
    ],
@@ -139,11 +139,11 @@
       {
        "exp_labels": {
         "severity": "P1",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main"
        },
        "exp_annotations": {
-        "summary": "bybit OMS가 30초 넘게 상태 API에 답하지 않는다. 계획된 정지(런북 3.3)나 재부팅 뒤(3.2)가 아니면 systemctl status oms-node와 journalctl -u oms-node로 종료 원인을 보고 사람이 다시 띄운다(런북 1)."
+        "summary": "bybit-testnet OMS가 30초 넘게 상태 API에 답하지 않는다. 계획된 정지(런북 3.3)나 재부팅 뒤(3.2)가 아니면 systemctl status oms-node와 journalctl -u oms-node로 종료 원인을 보고 사람이 다시 띄운다(런북 1)."
        }
       }
      ]
@@ -155,11 +155,11 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "oms_up{venue=\"bybit\",account=\"main\"}",
+     "series": "oms_up{venue=\"bybit-testnet\",account=\"main\"}",
      "values": "1x6 0x12"
     },
     {
-     "series": "oms_up{venue=\"bybit\",account=\"b\"}",
+     "series": "oms_up{venue=\"bybit-testnet\",account=\"b\"}",
      "values": "1x18"
     }
    ],
@@ -178,11 +178,11 @@
       {
        "exp_labels": {
         "severity": "P1",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main"
        },
        "exp_annotations": {
-        "summary": "bybit OMS가 30초 넘게 상태 API에 답하지 않는다. 계획된 정지(런북 3.3)나 재부팅 뒤(3.2)가 아니면 systemctl status oms-node와 journalctl -u oms-node로 종료 원인을 보고 사람이 다시 띄운다(런북 1)."
+        "summary": "bybit-testnet OMS가 30초 넘게 상태 API에 답하지 않는다. 계획된 정지(런북 3.3)나 재부팅 뒤(3.2)가 아니면 systemctl status oms-node와 journalctl -u oms-node로 종료 원인을 보고 사람이 다시 띄운다(런북 1)."
        }
       }
      ]
@@ -194,7 +194,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "oms_up{venue=\"bybit\",account=\"main\"}",
+     "series": "oms_up{venue=\"bybit-testnet\",account=\"main\"}",
      "values": "1x60"
     }
    ],
@@ -212,7 +212,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "projector_caught_up{venue=\"bybit\",account=\"main\"}",
+     "series": "projector_caught_up{venue=\"bybit-testnet\",account=\"main\"}",
      "values": "1x12 _x30"
     }
    ],
@@ -231,11 +231,11 @@
       {
        "exp_labels": {
         "severity": "P2",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main"
        },
        "exp_annotations": {
-        "summary": "bybit 프로젝터의 값이 2분 동안 없다. 그동안 OMS 지표와 oms_* 알림(OmsDown 포함)이 모두 조용하고 OMS·워처의 직접 알림만 남는다. systemctl status oms-projector와 journalctl -u oms-projector를 본다."
+        "summary": "bybit-testnet 프로젝터의 값이 2분 동안 없다. 그동안 OMS 지표와 oms_* 알림(OmsDown 포함)이 모두 조용하고 OMS·워처의 직접 알림만 남는다. systemctl status oms-projector와 journalctl -u oms-projector를 본다."
        }
       }
      ]
@@ -247,11 +247,11 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "oms_holds{venue=\"bybit\",account=\"main\",reason=\"kill_latched\"}",
+     "series": "oms_holds{venue=\"bybit-testnet\",account=\"main\",reason=\"kill_latched\"}",
      "values": "1x30"
     },
     {
-     "series": "oms_up{venue=\"bybit\",account=\"main\"}",
+     "series": "oms_up{venue=\"bybit-testnet\",account=\"main\"}",
      "values": "0x30"
     }
    ],
@@ -264,7 +264,7 @@
       {
        "exp_labels": {
         "severity": "P1",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main",
         "reason": "kill_latched"
        },
@@ -281,15 +281,15 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "oms_holds{venue=\"bybit\",account=\"main\",reason=\"kill_latched\"}",
+     "series": "oms_holds{venue=\"bybit-testnet\",account=\"main\",reason=\"kill_latched\"}",
      "values": "1x30"
     },
     {
-     "series": "oms_up{venue=\"bybit\",account=\"main\"}",
+     "series": "oms_up{venue=\"bybit-testnet\",account=\"main\"}",
      "values": "0x30"
     },
     {
-     "series": "oms_holds{venue=\"bybit\",account=\"b\",reason=\"kill_latched\"}",
+     "series": "oms_holds{venue=\"bybit-testnet\",account=\"b\",reason=\"kill_latched\"}",
      "values": "1x30"
     }
    ],
@@ -302,7 +302,7 @@
       {
        "exp_labels": {
         "severity": "P1",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "b",
         "reason": "kill_latched"
        },
@@ -313,7 +313,7 @@
       {
        "exp_labels": {
         "severity": "P1",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main",
         "reason": "kill_latched"
        },
@@ -330,11 +330,11 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "oms_holds{venue=\"bybit\",account=\"main\",reason=\"kill_latched\"}",
+     "series": "oms_holds{venue=\"bybit-testnet\",account=\"main\",reason=\"kill_latched\"}",
      "values": "0x30"
     },
     {
-     "series": "oms_up{venue=\"bybit\",account=\"main\"}",
+     "series": "oms_up{venue=\"bybit-testnet\",account=\"main\"}",
      "values": "1x60"
     }
    ],
@@ -352,11 +352,11 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "oms_holds{venue=\"bybit\",account=\"main\",reason=\"unmonitored\"}",
+     "series": "oms_holds{venue=\"bybit-testnet\",account=\"main\",reason=\"unmonitored\"}",
      "values": "1x9 0x30"
     },
     {
-     "series": "oms_up{venue=\"bybit\",account=\"main\"}",
+     "series": "oms_up{venue=\"bybit-testnet\",account=\"main\"}",
      "values": "1x60"
     }
    ],
@@ -380,11 +380,11 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "oms_holds{venue=\"bybit\",account=\"main\",reason=\"unmonitored\"}",
+     "series": "oms_holds{venue=\"bybit-testnet\",account=\"main\",reason=\"unmonitored\"}",
      "values": "1x30"
     },
     {
-     "series": "oms_up{venue=\"bybit\",account=\"main\"}",
+     "series": "oms_up{venue=\"bybit-testnet\",account=\"main\"}",
      "values": "1x60"
     }
    ],
@@ -403,7 +403,7 @@
       {
        "exp_labels": {
         "severity": "P1",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main",
         "reason": "unmonitored"
        },
@@ -432,11 +432,11 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "oms_holds{venue=\"bybit\",account=\"main\",reason=\"unmonitored\"}",
+     "series": "oms_holds{venue=\"bybit-testnet\",account=\"main\",reason=\"unmonitored\"}",
      "values": "1x60"
     },
     {
-     "series": "oms_up{venue=\"bybit\",account=\"main\"}",
+     "series": "oms_up{venue=\"bybit-testnet\",account=\"main\"}",
      "values": "0x60"
     }
    ],
@@ -454,11 +454,11 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "oms_holds{venue=\"bybit\",account=\"main\",reason=\"unmonitored\"}",
+     "series": "oms_holds{venue=\"bybit-testnet\",account=\"main\",reason=\"unmonitored\"}",
      "values": "1x120"
     },
     {
-     "series": "oms_up{venue=\"bybit\",account=\"main\"}",
+     "series": "oms_up{venue=\"bybit-testnet\",account=\"main\"}",
      "values": "1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0"
     }
    ],
@@ -471,7 +471,7 @@
       {
        "exp_labels": {
         "severity": "P1",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main",
         "reason": "unmonitored"
        },
@@ -494,11 +494,11 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "oms_holds{venue=\"bybit\",account=\"main\",reason=\"link_down\"}",
+     "series": "oms_holds{venue=\"bybit-testnet\",account=\"main\",reason=\"link_down\"}",
      "values": "1x60"
     },
     {
-     "series": "oms_up{venue=\"bybit\",account=\"main\"}",
+     "series": "oms_up{venue=\"bybit-testnet\",account=\"main\"}",
      "values": "1x60"
     }
    ],
@@ -517,7 +517,7 @@
       {
        "exp_labels": {
         "severity": "P1",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main",
         "reason": "link_down"
        },
@@ -540,11 +540,11 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "oms_holds{venue=\"bybit\",account=\"main\",reason=\"link_down\"}",
+     "series": "oms_holds{venue=\"bybit-testnet\",account=\"main\",reason=\"link_down\"}",
      "values": "1x60"
     },
     {
-     "series": "oms_up{venue=\"bybit\",account=\"main\"}",
+     "series": "oms_up{venue=\"bybit-testnet\",account=\"main\"}",
      "values": "0x60"
     }
    ],
@@ -562,11 +562,11 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "oms_holds{venue=\"bybit\",account=\"main\",reason=\"link_down\"}",
+     "series": "oms_holds{venue=\"bybit-testnet\",account=\"main\",reason=\"link_down\"}",
      "values": "1x120"
     },
     {
-     "series": "oms_up{venue=\"bybit\",account=\"main\"}",
+     "series": "oms_up{venue=\"bybit-testnet\",account=\"main\"}",
      "values": "1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0 1 1 1 1 0 0"
     }
    ],
@@ -579,7 +579,7 @@
       {
        "exp_labels": {
         "severity": "P1",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main",
         "reason": "link_down"
        },
@@ -602,11 +602,11 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "oms_holds{venue=\"bybit\",account=\"main\",reason=\"operator_account\"}",
+     "series": "oms_holds{venue=\"bybit-testnet\",account=\"main\",reason=\"operator_account\"}",
      "values": "1x60"
     },
     {
-     "series": "oms_up{venue=\"bybit\",account=\"main\"}",
+     "series": "oms_up{venue=\"bybit-testnet\",account=\"main\"}",
      "values": "1x60"
     }
    ],
@@ -619,7 +619,7 @@
       {
        "exp_labels": {
         "severity": "P3",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main",
         "reason": "operator_account"
        },
@@ -654,11 +654,11 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "oms_holds{venue=\"bybit\",account=\"main\",reason=\"operator_account\"}",
+     "series": "oms_holds{venue=\"bybit-testnet\",account=\"main\",reason=\"operator_account\"}",
      "values": "0x60"
     },
     {
-     "series": "oms_up{venue=\"bybit\",account=\"main\"}",
+     "series": "oms_up{venue=\"bybit-testnet\",account=\"main\"}",
      "values": "1x60"
     }
    ],
@@ -676,7 +676,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "oms_limit_distance{venue=\"bybit\",account=\"main\",kind=\"position_max\",symbol=\"BTCUSDT\"}",
+     "series": "oms_limit_distance{venue=\"bybit-testnet\",account=\"main\",kind=\"position_max\",symbol=\"BTCUSDT\"}",
      "values": "-1x12"
     }
    ],
@@ -689,7 +689,7 @@
       {
        "exp_labels": {
         "severity": "P1",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main",
         "kind": "position_max",
         "symbol": "BTCUSDT"
@@ -707,7 +707,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "oms_limit_distance{venue=\"bybit\",account=\"main\",kind=\"open_orders\"}",
+     "series": "oms_limit_distance{venue=\"bybit-testnet\",account=\"main\",kind=\"open_orders\"}",
      "values": "-2x12"
     }
    ],
@@ -720,7 +720,7 @@
       {
        "exp_labels": {
         "severity": "P1",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main",
         "kind": "open_orders"
        },
@@ -737,11 +737,11 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "oms_limit_distance{venue=\"bybit\",account=\"main\",kind=\"position_max\",symbol=\"BTCUSDT\"}",
+     "series": "oms_limit_distance{venue=\"bybit-testnet\",account=\"main\",kind=\"position_max\",symbol=\"BTCUSDT\"}",
      "values": "50x30"
     },
     {
-     "series": "oms_limit{venue=\"bybit\",account=\"main\",kind=\"position_max\",symbol=\"BTCUSDT\"}",
+     "series": "oms_limit{venue=\"bybit-testnet\",account=\"main\",kind=\"position_max\",symbol=\"BTCUSDT\"}",
      "values": "100x30"
     }
    ],
@@ -765,11 +765,11 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "oms_limit_distance{venue=\"bybit\",account=\"main\",kind=\"position_max\",symbol=\"BTCUSDT\"}",
+     "series": "oms_limit_distance{venue=\"bybit-testnet\",account=\"main\",kind=\"position_max\",symbol=\"BTCUSDT\"}",
      "values": "5x30"
     },
     {
-     "series": "oms_limit{venue=\"bybit\",account=\"main\",kind=\"position_max\",symbol=\"BTCUSDT\"}",
+     "series": "oms_limit{venue=\"bybit-testnet\",account=\"main\",kind=\"position_max\",symbol=\"BTCUSDT\"}",
      "values": "100x30"
     }
    ],
@@ -788,7 +788,7 @@
       {
        "exp_labels": {
         "severity": "P2",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main",
         "kind": "position_max",
         "symbol": "BTCUSDT"
@@ -812,11 +812,11 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "oms_limit_distance{venue=\"bybit\",account=\"main\",kind=\"position_max\",symbol=\"BTCUSDT\"}",
+     "series": "oms_limit_distance{venue=\"bybit-testnet\",account=\"main\",kind=\"position_max\",symbol=\"BTCUSDT\"}",
      "values": "0x30"
     },
     {
-     "series": "oms_limit{venue=\"bybit\",account=\"main\",kind=\"position_max\",symbol=\"BTCUSDT\"}",
+     "series": "oms_limit{venue=\"bybit-testnet\",account=\"main\",kind=\"position_max\",symbol=\"BTCUSDT\"}",
      "values": "100x30"
     }
    ],
@@ -829,7 +829,7 @@
       {
        "exp_labels": {
         "severity": "P2",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main",
         "kind": "position_max",
         "symbol": "BTCUSDT"
@@ -853,11 +853,11 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "oms_limit_distance{venue=\"bybit\",account=\"main\",kind=\"position_max\",symbol=\"BTCUSDT\"}",
+     "series": "oms_limit_distance{venue=\"bybit-testnet\",account=\"main\",kind=\"position_max\",symbol=\"BTCUSDT\"}",
      "values": "0x30"
     },
     {
-     "series": "oms_limit{venue=\"bybit\",account=\"main\",kind=\"position_max\",symbol=\"BTCUSDT\"}",
+     "series": "oms_limit{venue=\"bybit-testnet\",account=\"main\",kind=\"position_max\",symbol=\"BTCUSDT\"}",
      "values": "0x30"
     }
    ],
@@ -881,7 +881,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "oms_parked_fills{venue=\"bybit\",account=\"main\"}",
+     "series": "oms_parked_fills{venue=\"bybit-testnet\",account=\"main\"}",
      "values": "1x60"
     }
    ],
@@ -900,7 +900,7 @@
       {
        "exp_labels": {
         "severity": "P2",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main"
        },
        "exp_annotations": {
@@ -916,7 +916,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "oms_parked_fills{venue=\"bybit\",account=\"main\"}",
+     "series": "oms_parked_fills{venue=\"bybit-testnet\",account=\"main\"}",
      "values": "0x60"
     }
    ],
@@ -934,7 +934,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "projector_tail_error{venue=\"bybit\",account=\"main\"}",
+     "series": "projector_tail_error{venue=\"bybit-testnet\",account=\"main\"}",
      "values": "0x6 1x12"
     }
    ],
@@ -953,7 +953,7 @@
       {
        "exp_labels": {
         "severity": "P2",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main"
        },
        "exp_annotations": {
@@ -969,7 +969,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "projector_lag_records{venue=\"bybit\",account=\"main\"}",
+     "series": "projector_lag_records{venue=\"bybit-testnet\",account=\"main\"}",
      "values": "20000x60"
     }
    ],
@@ -988,7 +988,7 @@
       {
        "exp_labels": {
         "severity": "P2",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main"
        },
        "exp_annotations": {
@@ -1004,7 +1004,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "projector_lag_records{venue=\"bybit\",account=\"main\"}",
+     "series": "projector_lag_records{venue=\"bybit-testnet\",account=\"main\"}",
      "values": "9000x60"
     }
    ],
@@ -1022,7 +1022,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "projector_caught_up{venue=\"bybit\",account=\"main\"}",
+     "series": "projector_caught_up{venue=\"bybit-testnet\",account=\"main\"}",
      "values": "0x70"
     }
    ],
@@ -1041,7 +1041,7 @@
       {
        "exp_labels": {
         "severity": "P2",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main"
        },
        "exp_annotations": {
@@ -1057,7 +1057,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "projector_rejected_lines{venue=\"bybit\",account=\"main\"}",
+     "series": "projector_rejected_lines{venue=\"bybit-testnet\",account=\"main\"}",
      "values": "0 0 0 5 5 5"
     }
    ],
@@ -1070,7 +1070,7 @@
       {
        "exp_labels": {
         "severity": "P2",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main"
        },
        "exp_annotations": {
@@ -1086,7 +1086,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "projector_rejected_lines{venue=\"bybit\",account=\"main\"}",
+     "series": "projector_rejected_lines{venue=\"bybit-testnet\",account=\"main\"}",
      "values": "0x30"
     }
    ],
@@ -1104,7 +1104,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "obs_push_dropped_total{service=\"oms-projector\",venue=\"bybit\",account=\"main\",endpoint=\"vm\"}",
+     "series": "obs_push_dropped_total{service=\"oms-projector\",venue=\"bybit-testnet\",account=\"main\",endpoint=\"vm\"}",
      "values": "0 0 0 5 5 5"
     }
    ],
@@ -1117,7 +1117,7 @@
       {
        "exp_labels": {
         "severity": "P2",
-        "venue": "bybit",
+        "venue": "bybit-testnet",
         "account": "main",
         "endpoint": "vm"
        },
@@ -1134,7 +1134,7 @@
    "interval": "10s",
    "input_series": [
     {
-     "series": "obs_push_dropped_total{service=\"md-collector\",venue=\"bybit\",account=\"main\",endpoint=\"vm\"}",
+     "series": "obs_push_dropped_total{service=\"md-collector\",venue=\"bybit-testnet\",account=\"main\",endpoint=\"vm\"}",
      "values": "0 0 0 5 5 5"
     }
    ],

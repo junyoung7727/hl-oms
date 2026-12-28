@@ -18,6 +18,7 @@
 //! | `reason` | `reason`, `reasons`, `rule`: a string, the variant name of an enum object, or a comma list |
 //! | `fill_key` | `key`, `fill.key`, `change.key`, `funding.key` |
 //! | `recv_ns` | `request.market_ref.recv_ns` |
+//! | `account` | the projector's `account` |
 //! | `venue_ts_ns` | `venue_ts`, `fill.venue_ts`, `change.venue_ts`, `funding.venue_ts` × 1000 |
 //! | `unconfirmed` | `true` on a line past the durable sequence; absent otherwise |
 

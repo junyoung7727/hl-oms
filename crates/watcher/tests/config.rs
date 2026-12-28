@@ -86,6 +86,7 @@ fn the_config_is_validated_and_mainnet_needs_confirmation() {
     assert_eq!(c.account, "main");
     refused(&MIN.replace("account = \"main\"\n", ""), "account");
     refused(&MIN.replace("account = \"main\"", "account = \"\""), "account must be");
+    refused(&MIN.replace("account = \"main\"", "account = \"main \""), "account must be");
     assert_eq!(c.network, Network::Testnet);
     assert_eq!((c.network.venue(), Network::Mainnet.venue()), ("bybit-testnet", "bybit"));
     assert!(!c.mainnet_confirmed);

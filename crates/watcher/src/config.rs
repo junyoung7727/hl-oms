@@ -385,6 +385,11 @@ impl Config {
         }
     }
 
+    /// Who speaks in a direct alert: venue, account and the watcher's name.
+    pub fn header(&self) -> String {
+        format!("{} {} {}", self.network.venue(), self.account, self.name)
+    }
+
     fn validate(&self) -> Result<(), String> {
         let chars = self.name.chars().count();
         if chars == 0 || chars > 64 || self.name.chars().any(char::is_control) {
@@ -394,8 +399,8 @@ impl Config {
             );
         }
         let chars = self.account.chars().count();
-        if chars == 0 || chars > 64 || self.account.chars().any(char::is_control) {
-            return Err("account must be 1 to 64 characters without control characters (the metric label)".into());
+        if chars == 0 || chars > 64 || self.account.chars().any(char::is_control) || self.account.trim() != self.account {
+            return Err("account must be 1 to 64 characters without control characters or spaces around it (the metric label)".into());
         }
         if self.network == Network::Mainnet && !self.mainnet_confirmed {
             return Err("mainnet requires mainnet_confirmed = true".into());

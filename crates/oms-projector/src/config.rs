@@ -104,8 +104,9 @@ impl Config {
         if self.venue.is_empty() {
             return Err("venue must not be empty".into());
         }
-        if self.account.is_empty() {
-            return Err("account must not be empty".into());
+        let chars = self.account.chars().count();
+        if chars == 0 || chars > 64 || self.account.chars().any(char::is_control) || self.account.trim() != self.account {
+            return Err("account must be 1 to 64 characters without control characters or spaces around it".into());
         }
         if self.poll_ms < 100 {
             return Err("poll_ms must be at least 100".into());

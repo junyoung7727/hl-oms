@@ -693,7 +693,12 @@ fn the_config_refuses_a_status_url_that_is_not_loopback_and_unknown_keys() {
     assert!(err.contains("loopback"), "{err}");
     // Two OMSs without a name would write one series.
     let ok = format!("{base}status_url = \"http://127.0.0.1:1/\"\n");
-    for (name, why) in [("account = \"\"\n", "account must not be empty"), ("", "missing field `account`")] {
+    for (name, why) in [
+        ("account = \"\"\n", "account must be"),
+        // A space nobody sees would be another account.
+        ("account = \"main \"\n", "account must be"),
+        ("", "missing field `account`"),
+    ] {
         let err = Config::parse(&ok.replace("account = \"main\"\n", name)).unwrap_err();
         assert!(err.contains(why), "{err}");
     }
@@ -1054,6 +1059,23 @@ fn each_strategy_has_its_own_price_funding_and_fee_result() {
     assert_eq!(strategy_pnl(&s, "a"), [Some(10.0), Some(-2.0), Some(-0.2)]);
     assert_eq!(strategy_pnl(&s, "b"), [Some(5.0), Some(1.0), Some(-0.1)]);
     assert_eq!(strategy_pnl(&s, "unattributed"), [Some(0.0); 3]);
+    // What each one holds, at the reference price; the short is negative.
+    assert_eq!(held(&s, "a"), Some(210.0));
+    assert_eq!(held(&s, "b"), Some(-105.0));
+}
+
+fn held(s: &Stores, strategy: &str) -> Option<f64> {
+    last_value(s, "oms_strategy_position_usdt", &[("strategy", strategy), ("symbol", "X")])
+}
+
+#[test]
+fn a_closed_position_is_pushed_as_zero() {
+    let mut h = H::ready();
+    trade(&mut h, "a", "a1", Side::Buy, "2", "100", "0");
+    trade(&mut h, "a", "a2", Side::Sell, "2", "110", "0");
+    let s = projected("strategy-position-closed", &h);
+    assert_eq!(held(&s, "a"), Some(0.0));
+    assert_eq!(held(&s, "b"), None);
 }
 
 #[test]
