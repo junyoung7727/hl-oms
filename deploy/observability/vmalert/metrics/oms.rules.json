@@ -16,7 +16,7 @@
       "rules": [
         {
           "alert": "JournalDiskDaysLeftLow",
-          "expr": "journal_disk_days_left < 7 and on(venue) (time() - tfirst_over_time(journal_disk_free_bytes[24h])) > 43200",
+          "expr": "journal_disk_days_left < 7 and on(venue, account) (time() - tfirst_over_time(journal_disk_free_bytes[24h])) > 43200",
           "for": "10m",
           "labels": {
             "severity": "P2"
@@ -27,7 +27,7 @@
         },
         {
           "alert": "JournalDiskDaysLeftCritical",
-          "expr": "journal_disk_days_left < 2 and on(venue) (time() - tfirst_over_time(journal_disk_free_bytes[24h])) > 43200",
+          "expr": "journal_disk_days_left < 2 and on(venue, account) (time() - tfirst_over_time(journal_disk_free_bytes[24h])) > 43200",
           "for": "10m",
           "labels": {
             "severity": "P1"
@@ -38,10 +38,11 @@
         },
         {
           "alert": "JournalDiskGaugeMissing",
-          "expr": "absent_over_time(journal_disk_free_bytes{venue=\"bybit\"}[5m])",
+          "expr": "absent_over_time(journal_disk_free_bytes{venue=\"bybit\",account=\"main\"}[5m])",
           "labels": {
             "severity": "P2",
-            "venue": "bybit"
+            "venue": "bybit",
+            "account": "main"
           },
           "annotations": {
             "summary": "bybit 프로젝터가 5분 동안 저널 디스크 여유(journal_disk_free_bytes)를 보내지 않았다. 그동안 저널 남은 일수 알림은 울릴 수 없다. journalctl -u oms-projector에서 statvfs 경고를 본다."
@@ -49,10 +50,11 @@
         },
         {
           "alert": "OmsDown",
-          "expr": "max by (venue) (max_over_time(oms_up{venue=\"bybit\"}[30s])) == 0",
+          "expr": "max by (venue, account) (max_over_time(oms_up{venue=\"bybit\",account=\"main\"}[30s])) == 0",
           "labels": {
             "severity": "P1",
-            "venue": "bybit"
+            "venue": "bybit",
+            "account": "main"
           },
           "annotations": {
             "summary": "bybit OMS가 30초 넘게 상태 API에 답하지 않는다. 계획된 정지(런북 3.3)나 재부팅 뒤(3.2)가 아니면 systemctl status oms-node와 journalctl -u oms-node로 종료 원인을 보고 사람이 다시 띄운다(런북 1)."
@@ -60,10 +62,11 @@
         },
         {
           "alert": "ProjectorDown",
-          "expr": "absent_over_time(projector_caught_up{venue=\"bybit\"}[2m])",
+          "expr": "absent_over_time(projector_caught_up{venue=\"bybit\",account=\"main\"}[2m])",
           "labels": {
             "severity": "P2",
-            "venue": "bybit"
+            "venue": "bybit",
+            "account": "main"
           },
           "annotations": {
             "summary": "bybit 프로젝터의 값이 2분 동안 없다. 그동안 OMS 지표와 oms_* 알림(OmsDown 포함)이 모두 조용하고 OMS·워처의 직접 알림만 남는다. systemctl status oms-projector와 journalctl -u oms-projector를 본다."
@@ -71,7 +74,7 @@
         },
         {
           "alert": "OmsHoldLatched",
-          "expr": "max by (venue, reason) (oms_holds{reason=~\"kill_latched|watcher_mismatch|venue_change|reducing|mismatch|storage_low\"}) > 0",
+          "expr": "max by (venue, account, reason) (oms_holds{reason=~\"kill_latched|watcher_mismatch|venue_change|reducing|mismatch|storage_low\"}) > 0",
           "labels": {
             "severity": "P1"
           },
@@ -81,7 +84,7 @@
         },
         {
           "alert": "OmsUnmonitored",
-          "expr": "max by (venue, reason) (oms_holds{reason=~\"unmonitored\"}) > 0 and on(venue) max by (venue) (max_over_time(oms_up[30s])) == 1",
+          "expr": "max by (venue, account, reason) (oms_holds{reason=~\"unmonitored\"}) > 0 and on(venue, account) max by (venue, account) (max_over_time(oms_up[30s])) == 1",
           "for": "2m",
           "labels": {
             "severity": "P1"
@@ -92,7 +95,7 @@
         },
         {
           "alert": "OmsHoldLasting",
-          "expr": "max by (venue, reason) (oms_holds{reason=~\"link_down|resync|in_doubt|no_config|venue_setting|account_mode\"}) > 0 and on(venue) max by (venue) (max_over_time(oms_up[30s])) == 1",
+          "expr": "max by (venue, account, reason) (oms_holds{reason=~\"link_down|resync|in_doubt|no_config|venue_setting|account_mode\"}) > 0 and on(venue, account) max by (venue, account) (max_over_time(oms_up[30s])) == 1",
           "for": "5m",
           "labels": {
             "severity": "P1"
@@ -103,7 +106,7 @@
         },
         {
           "alert": "OmsOperatorHalt",
-          "expr": "max by (venue, reason) (oms_holds{reason=~\"operator_account\"}) > 0",
+          "expr": "max by (venue, account, reason) (oms_holds{reason=~\"operator_account\"}) > 0",
           "labels": {
             "severity": "P3"
           },
@@ -113,7 +116,7 @@
         },
         {
           "alert": "OmsLimitPassed",
-          "expr": "max by (venue, kind, symbol) (oms_limit_distance) < 0",
+          "expr": "max by (venue, account, kind, symbol) (oms_limit_distance) < 0",
           "labels": {
             "severity": "P1"
           },
@@ -134,7 +137,7 @@
         },
         {
           "alert": "OmsParkedFills",
-          "expr": "max by (venue) (oms_parked_fills) > 0",
+          "expr": "max by (venue, account) (oms_parked_fills) > 0",
           "for": "5m",
           "labels": {
             "severity": "P2"
@@ -151,7 +154,7 @@
       "rules": [
         {
           "alert": "ProjectorTailError",
-          "expr": "max by (venue) (projector_tail_error) > 0",
+          "expr": "max by (venue, account) (projector_tail_error) > 0",
           "labels": {
             "severity": "P2"
           },
@@ -161,7 +164,7 @@
         },
         {
           "alert": "ProjectorLagHigh",
-          "expr": "max by (venue) (projector_lag_records) > 10000",
+          "expr": "max by (venue, account) (projector_lag_records) > 10000",
           "for": "5m",
           "labels": {
             "severity": "P2"
@@ -172,7 +175,7 @@
         },
         {
           "alert": "ProjectorNotCaughtUp",
-          "expr": "max by (venue) (projector_caught_up) == 0",
+          "expr": "max by (venue, account) (projector_caught_up) == 0",
           "for": "10m",
           "labels": {
             "severity": "P2"
@@ -183,7 +186,7 @@
         },
         {
           "alert": "ProjectorLogsRejected",
-          "expr": "max by (venue) (increase(projector_rejected_lines[10m])) > 0",
+          "expr": "max by (venue, account) (increase(projector_rejected_lines[10m])) > 0",
           "labels": {
             "severity": "P2"
           },
@@ -193,7 +196,7 @@
         },
         {
           "alert": "ProjectorObsPushDropping",
-          "expr": "sum by (venue, endpoint) (increase(obs_push_dropped_total{service=\"oms-projector\"}[10m])) > 0",
+          "expr": "sum by (venue, account, endpoint) (increase(obs_push_dropped_total{service=\"oms-projector\"}[10m])) > 0",
           "labels": {
             "severity": "P2"
           },

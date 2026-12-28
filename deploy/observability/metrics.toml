@@ -12,12 +12,12 @@
 
 [[metric]]
 name = "obs_push_dropped_total"
-labels = ["service", "venue", "endpoint"]
+labels = ["service", "venue", "account", "endpoint"]
 source = "crates/obs-push/src/lib.rs"
 
 [[metric]]
 name = "obs_push_queue_lines"
-labels = ["service", "venue", "endpoint"]
+labels = ["service", "venue", "account", "endpoint"]
 source = "crates/obs-push/src/lib.rs"
 
 # The projector's series (pushed with venue; the oms_* state series only
@@ -25,277 +25,277 @@ source = "crates/obs-push/src/lib.rs"
 
 [[metric]]
 name = "oms_up"
-labels = ["venue"]
+labels = ["venue", "account"]
 source = "crates/oms-projector/src/metrics.rs"
 
 [[metric]]
 name = "oms_heartbeat_ts"
-labels = ["venue"]
+labels = ["venue", "account"]
 source = "crates/oms-projector/src/metrics.rs"
 
 [[metric]]
 name = "oms_journal_durable_seq"
-labels = ["venue"]
+labels = ["venue", "account"]
 source = "crates/oms-projector/src/metrics.rs"
 
 [[metric]]
 name = "projector_lag_records"
-labels = ["venue"]
+labels = ["venue", "account"]
 source = "crates/oms-projector/src/metrics.rs"
 
 [[metric]]
 name = "projector_cursor_seq"
-labels = ["venue"]
+labels = ["venue", "account"]
 source = "crates/oms-projector/src/metrics.rs"
 
 [[metric]]
 name = "projector_pending_lines"
-labels = ["venue"]
+labels = ["venue", "account"]
 source = "crates/oms-projector/src/metrics.rs"
 
 [[metric]]
 name = "projector_unconfirmed_records"
-labels = ["venue"]
+labels = ["venue", "account"]
 source = "crates/oms-projector/src/metrics.rs"
 
 [[metric]]
 name = "projector_tail_error"
-labels = ["venue"]
+labels = ["venue", "account"]
 source = "crates/oms-projector/src/metrics.rs"
 
 [[metric]]
 name = "projector_caught_up"
-labels = ["venue"]
+labels = ["venue", "account"]
 source = "crates/oms-projector/src/metrics.rs"
 
 [[metric]]
 name = "projector_rejected_lines"
-labels = ["venue"]
+labels = ["venue", "account"]
 source = "crates/oms-projector/src/metrics.rs"
 
 [[metric]]
 name = "oms_halt"
-labels = ["venue"]
+labels = ["venue", "account"]
 source = "crates/oms-projector/src/metrics.rs"
 
 [[metric]]
 name = "oms_holds"
-labels = ["venue", "reason"]
+labels = ["venue", "account", "reason"]
 source = "crates/oms-projector/src/metrics.rs"
 
 [[metric]]
 name = "oms_open_orders"
-labels = ["venue"]
+labels = ["venue", "account"]
 source = "crates/oms-projector/src/metrics.rs"
 
 [[metric]]
 name = "oms_in_doubt_orders"
-labels = ["venue"]
+labels = ["venue", "account"]
 source = "crates/oms-projector/src/metrics.rs"
 
 [[metric]]
 name = "oms_parked_fills"
-labels = ["venue"]
+labels = ["venue", "account"]
 source = "crates/oms-projector/src/metrics.rs"
 
 [[metric]]
 name = "oms_position_qty"
-labels = ["venue", "symbol"]
+labels = ["venue", "account", "symbol"]
 source = "crates/oms-projector/src/metrics.rs"
 
 [[metric]]
 name = "oms_realized_pnl"
-labels = ["venue", "symbol"]
+labels = ["venue", "account", "symbol"]
 source = "crates/oms-projector/src/metrics.rs"
 
 [[metric]]
 name = "oms_upnl"
-labels = ["venue", "symbol"]
+labels = ["venue", "account", "symbol"]
 source = "crates/oms-projector/src/metrics.rs"
 
 [[metric]]
 name = "oms_account_value"
-labels = ["venue"]
+labels = ["venue", "account"]
 source = "crates/oms-projector/src/metrics.rs"
 
 [[metric]]
 name = "oms_account_mm_ratio"
-labels = ["venue"]
+labels = ["venue", "account"]
 source = "crates/oms-projector/src/metrics.rs"
 
 [[metric]]
 name = "oms_strategy_pnl_usdt"
-labels = ["venue", "strategy", "kind"]
+labels = ["venue", "account", "strategy", "kind"]
 source = "crates/oms-projector/src/metrics.rs"
 
 [[metric]]
 name = "oms_open_order_count"
-labels = ["venue", "strategy", "symbol", "side", "state"]
+labels = ["venue", "account", "strategy", "symbol", "side", "state"]
 source = "crates/oms-projector/src/metrics.rs"
 
 [[metric]]
 name = "oms_open_order_notional_usdt"
-labels = ["venue", "strategy", "symbol", "side", "state"]
+labels = ["venue", "account", "strategy", "symbol", "side", "state"]
 source = "crates/oms-projector/src/metrics.rs"
 
 [[metric]]
 name = "oms_open_order_age_s"
-labels = ["venue", "strategy", "symbol", "side", "state"]
+labels = ["venue", "account", "strategy", "symbol", "side", "state"]
 source = "crates/oms-projector/src/metrics.rs"
 
 [[metric]]
 name = "oms_margin_ratio"
-labels = ["venue", "symbol"]
+labels = ["venue", "account", "symbol"]
 source = "crates/oms-projector/src/metrics.rs"
 
 [[metric]]
 name = "oms_limit"
-labels = ["venue", "kind", "symbol"]
+labels = ["venue", "account", "kind", "symbol"]
 source = "crates/oms-projector/src/metrics.rs"
 
 [[metric]]
 name = "oms_limit_distance"
-labels = ["venue", "kind", "symbol"]
+labels = ["venue", "account", "kind", "symbol"]
 source = "crates/oms-projector/src/metrics.rs"
 
 [[metric]]
 name = "journal_disk_free_bytes"
-labels = ["venue"]
+labels = ["venue", "account"]
 source = "crates/oms-projector/src/projector.rs"
 
 [[metric]]
 name = "watcher_up"
-labels = ["venue", "host", "watcher"]
+labels = ["venue", "account", "host", "watcher"]
 source = "crates/watcher/src/metrics.rs"
 
 [[metric]]
 name = "watcher_differences"
-labels = ["venue", "host", "watcher", "check"]
+labels = ["venue", "account", "host", "watcher", "check"]
 source = "crates/watcher/src/engine.rs"
 
 [[metric]]
 name = "watcher_mismatch_active"
-labels = ["venue", "host", "watcher", "check"]
+labels = ["venue", "account", "host", "watcher", "check"]
 source = "crates/watcher/src/engine.rs"
 
 [[metric]]
 name = "watcher_position_qty"
-labels = ["venue", "host", "watcher", "symbol"]
+labels = ["venue", "account", "host", "watcher", "symbol"]
 source = "crates/watcher/src/engine.rs"
 
 [[metric]]
 name = "watcher_check_age_s"
-labels = ["venue", "host", "watcher", "check"]
+labels = ["venue", "account", "host", "watcher", "check"]
 source = "crates/watcher/src/engine.rs"
 
 [[metric]]
 name = "watcher_request_errors_total"
-labels = ["venue", "host", "watcher", "endpoint", "class"]
+labels = ["venue", "account", "host", "watcher", "endpoint", "class"]
 source = "crates/watcher/src/rest.rs"
 
 [[metric]]
 name = "watcher_journal_error"
-labels = ["venue", "host", "watcher"]
+labels = ["venue", "account", "host", "watcher"]
 source = "crates/watcher/src/engine.rs"
 
 [[metric]]
 name = "watcher_journal_seq"
-labels = ["venue", "host", "watcher"]
+labels = ["venue", "account", "host", "watcher"]
 source = "crates/watcher/src/engine.rs"
 
 [[metric]]
 name = "watcher_mismatches_total"
-labels = ["venue", "host", "watcher", "check"]
+labels = ["venue", "account", "host", "watcher", "check"]
 source = "crates/watcher/src/engine.rs"
 
 [[metric]]
 name = "watcher_heartbeat_ok_ts"
-labels = ["venue", "host", "watcher"]
+labels = ["venue", "account", "host", "watcher"]
 source = "crates/watcher/src/oms.rs"
 
 [[metric]]
 name = "watcher_auth_rejected"
-labels = ["venue", "host", "watcher"]
+labels = ["venue", "account", "host", "watcher"]
 source = "crates/watcher/src/rest.rs"
 
 [[metric]]
 name = "watcher_requests_total"
-labels = ["venue", "host", "watcher", "endpoint"]
+labels = ["venue", "account", "host", "watcher", "endpoint"]
 source = "crates/watcher/src/rest.rs"
 
 [[metric]]
 name = "watcher_alerts_queued"
-labels = ["venue", "host", "watcher"]
+labels = ["venue", "account", "host", "watcher"]
 source = "crates/watcher/src/alert.rs"
 
 [[metric]]
 name = "watcher_alerts_delivered_total"
-labels = ["venue", "host", "watcher"]
+labels = ["venue", "account", "host", "watcher"]
 source = "crates/watcher/src/alert.rs"
 
 [[metric]]
 name = "watcher_alerts_dropped_total"
-labels = ["venue", "host", "watcher"]
+labels = ["venue", "account", "host", "watcher"]
 source = "crates/watcher/src/alert.rs"
 
 [[metric]]
 name = "watcher_alert_failures_total"
-labels = ["venue", "host", "watcher"]
+labels = ["venue", "account", "host", "watcher"]
 source = "crates/watcher/src/alert.rs"
 
 [[metric]]
 name = "watcher_api_key_days_left"
-labels = ["venue", "host", "watcher"]
+labels = ["venue", "account", "host", "watcher"]
 source = "crates/watcher/src/start.rs"
 
 [[metric]]
 name = "watcher_public_ip_ok"
-labels = ["venue", "host", "watcher"]
+labels = ["venue", "account", "host", "watcher"]
 source = "crates/watcher/src/start.rs"
 
 [[metric]]
 name = "watcher_w5_armed"
-labels = ["venue", "host", "watcher"]
+labels = ["venue", "account", "host", "watcher"]
 source = "crates/watcher/src/runtime.rs"
 
 [[metric]]
 name = "watcher_kill_active"
-labels = ["venue", "host", "watcher"]
+labels = ["venue", "account", "host", "watcher"]
 source = "crates/watcher/src/runtime.rs"
 
 [[metric]]
 name = "watcher_kills_total"
-labels = ["venue", "host", "watcher"]
+labels = ["venue", "account", "host", "watcher"]
 source = "crates/watcher/src/runtime.rs"
 
 [[metric]]
 name = "watcher_kill_cancel_all_total"
-labels = ["venue", "host", "watcher"]
+labels = ["venue", "account", "host", "watcher"]
 source = "crates/watcher/src/runtime.rs"
 
 [[metric]]
 name = "watcher_kill_halt_owed"
-labels = ["venue", "host", "watcher"]
+labels = ["venue", "account", "host", "watcher"]
 source = "crates/watcher/src/runtime.rs"
 
 [[metric]]
 name = "watcher_kill_step"
-labels = ["venue", "host", "watcher", "step"]
+labels = ["venue", "account", "host", "watcher", "step"]
 source = "crates/watcher/src/runtime.rs"
 
 [[metric]]
 name = "watcher_kill_round"
-labels = ["venue", "host", "watcher"]
+labels = ["venue", "account", "host", "watcher"]
 source = "crates/watcher/src/runtime.rs"
 
 [[metric]]
 name = "watcher_kill_remaining"
-labels = ["venue", "host", "watcher"]
+labels = ["venue", "account", "host", "watcher"]
 source = "crates/watcher/src/runtime.rs"
 
 [[metric]]
 name = "watcher_oms_silence_s"
-labels = ["venue", "host", "watcher"]
+labels = ["venue", "account", "host", "watcher"]
 source = "crates/watcher/src/runtime.rs"
 
 # The daily-job handler's gauges (ADR-045): one sample per run of a daily

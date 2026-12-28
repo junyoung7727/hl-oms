@@ -11,7 +11,7 @@ const T0: u64 = 1_700_000_000_000;
 
 #[test]
 fn the_import_lines_are_victoria_metrics_json() {
-    let m = Metrics::new("h1", "w-1");
+    let m = Metrics::new("bybit", "main", "h1", "w-1");
     let ep = [("endpoint", "/v5/order/realtime")];
     m.add("watcher_requests_total", &ep, 1.0);
     m.add("watcher_requests_total", &ep, 2.0);
@@ -33,16 +33,16 @@ fn the_import_lines_are_victoria_metrics_json() {
     assert_eq!(
         lines,
         [
-            r#"{"metric":{"__name__":"watcher_up","host":"h1","venue":"bybit","watcher":"w-1"},"values":[1.0],"timestamps":[1700000000000]}"#,
-            r#"{"metric":{"__name__":"watcher_auth_rejected","host":"h1","venue":"bybit","watcher":"w-1"},"values":[1.0],"timestamps":[1700000000000]}"#,
-            r#"{"metric":{"__name__":"watcher_request_errors_total","class":"no_answer","endpoint":"/v5/order/realtime","host":"h1","venue":"bybit","watcher":"w-1"},"values":[1.0],"timestamps":[1700000000000]}"#,
-            r#"{"metric":{"__name__":"watcher_requests_total","endpoint":"/v5/order/realtime","host":"h1","venue":"bybit","watcher":"w-1"},"values":[3.0],"timestamps":[1700000000000]}"#,
+            r#"{"metric":{"__name__":"watcher_up","account":"main","host":"h1","venue":"bybit","watcher":"w-1"},"values":[1.0],"timestamps":[1700000000000]}"#,
+            r#"{"metric":{"__name__":"watcher_auth_rejected","account":"main","host":"h1","venue":"bybit","watcher":"w-1"},"values":[1.0],"timestamps":[1700000000000]}"#,
+            r#"{"metric":{"__name__":"watcher_request_errors_total","account":"main","class":"no_answer","endpoint":"/v5/order/realtime","host":"h1","venue":"bybit","watcher":"w-1"},"values":[1.0],"timestamps":[1700000000000]}"#,
+            r#"{"metric":{"__name__":"watcher_requests_total","account":"main","endpoint":"/v5/order/realtime","host":"h1","venue":"bybit","watcher":"w-1"},"values":[3.0],"timestamps":[1700000000000]}"#,
         ]
     );
     assert!(text.ends_with('\n'));
     // Each line is one JSON object of the import format; labels are quoted
     // as JSON strings, so a quote in a label cannot break the line.
-    let m = Metrics::new("h\"1", "w");
+    let m = Metrics::new("bybit", "main", "h\"1", "w");
     m.set("watcher_x", &[("k", "a\\b\"c")], 2.5);
     for line in m.import_lines(T0).lines() {
         let v: Value = serde_json::from_str(line).unwrap();
@@ -68,7 +68,7 @@ async fn a_failed_push_is_dropped() {
     );
     let (log, lines) = watcher::log::collect();
     let ex = Exporter::new(&vm.url(), 1_000, log).unwrap();
-    let m = Metrics::new("h1", "w1");
+    let m = Metrics::new("bybit", "main", "h1", "w1");
     let ep = [("endpoint", "/v5/position/list")];
     m.add("watcher_requests_total", &ep, 1.0);
     m.set("watcher_auth_rejected", &[], 0.0);

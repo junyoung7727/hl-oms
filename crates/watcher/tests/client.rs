@@ -44,7 +44,7 @@ fn client_of(base: &str, timeout_ms: u64) -> C {
 /// [`client_of`] with the given credentials.
 fn client_with(base: &str, timeout_ms: u64, creds: Credentials) -> C {
     let clock = Arc::new(ManualClock::new(T0));
-    let metrics = Arc::new(Metrics::new("h1", "w1"));
+    let metrics = Arc::new(Metrics::new("bybit", "main", "h1", "w1"));
     let (log, lines) = watcher::log::collect();
     let cfg = ClientConfig {
         base: base.to_string(),

@@ -39,6 +39,7 @@ pub fn config() -> Config {
 pub fn config_of(symbols: &[&str]) -> Config {
     Config::from_toml(&format!(
         r#"name = "w"
+account = "main"
 network = "testnet"
 credentials_file = "/nonexistent-watcher-engine/creds.toml"
 sub_account_uid = 1
@@ -283,7 +284,7 @@ impl Rig {
     pub fn with_config(name: &str, cfg: &Config) -> Rig {
         let mut journal = TestJournal::new(name);
         journal.segment(2);
-        let metrics = Arc::new(Metrics::new("h", "w"));
+        let metrics = Arc::new(Metrics::new("bybit", "main", "h", "w"));
         let (log, lines) = watcher::log::collect();
         let engine = Engine::new(
             cfg,

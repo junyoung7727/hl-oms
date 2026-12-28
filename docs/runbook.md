@@ -583,7 +583,7 @@ mainnet은 이 표 없이 시작하지 않는다. testnet과 가상 거래소에
 
 ### 7.17 워처 자신의 상태
 
-워처는 지표와 로그, 자기 텔레그램 알림 `[WATCH P1]`(`[telegram]`이 있을 때, C-WATCH 10부)으로도 자기 상태를 알린다. 지표에는 모두 `venue="bybit"`, `host`, `watcher` 이름표가 붙는다. `[WATCH P1]` 메시지의 첫 줄은 `[WATCH P1] bybit <워처 이름> <KST>`다.
+워처는 지표와 로그, 자기 텔레그램 알림 `[WATCH P1]`(`[telegram]`이 있을 때, C-WATCH 10부)으로도 자기 상태를 알린다. 지표에는 모두 `venue`(테스트넷은 `bybit-testnet`), `account`, `host`, `watcher` 이름표가 붙는다. `[WATCH P1]` 메시지의 첫 줄은 `[WATCH P1] bybit <워처 이름> <KST>`다.
 
 | 보이는 것 | 뜻 | 할 일 |
 |---|---|---|

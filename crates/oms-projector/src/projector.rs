@@ -21,6 +21,7 @@ pub struct Settings {
     pub data_dir: PathBuf,
     pub cursor_file: PathBuf,
     pub venue: String,
+    pub account: String,
     pub host: String,
     pub max_records: usize,
     pub max_pending_lines: usize,
@@ -394,6 +395,7 @@ impl Projector {
         Ctx {
             host: &self.s.host,
             venue: &self.s.venue,
+            account: &self.s.account,
             instance_id: self.instance_id,
             wire_id_form: self.wire_id_form,
         }
@@ -539,6 +541,7 @@ impl Projector {
         line.extend(fields.clone());
         eprintln!("{}", serde_json::Value::Object(line));
         if self.s.logs_on {
+            fields.insert("account".into(), self.s.account.clone().into());
             self.push_line(LogLine {
                 time_ns: i64::try_from(now_us.saturating_mul(1000)).unwrap_or(i64::MAX),
                 msg: msg.to_string(),
@@ -683,6 +686,7 @@ impl Projector {
             strategy_pnl: &self.strategy_pnl,
             order_groups_seen: &self.order_groups,
             venue: &self.s.venue,
+            account: &self.s.account,
             now_us,
             up: self.up,
             heartbeat_us: self.heartbeat_us,
@@ -710,7 +714,10 @@ impl Projector {
             match self.disk.free_bytes() {
                 Ok(bytes) => out.push(Sample {
                     name: "journal_disk_free_bytes".into(),
-                    labels: BTreeMap::from([("venue".to_string(), self.s.venue.clone())]),
+                    labels: BTreeMap::from([
+                        ("venue".to_string(), self.s.venue.clone()),
+                        ("account".to_string(), self.s.account.clone()),
+                    ]),
                     value: bytes as f64,
                     ts_ms: i64::try_from(now_us / 1000).unwrap_or(i64::MAX),
                 }),

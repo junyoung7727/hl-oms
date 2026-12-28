@@ -6,10 +6,11 @@
       "rules": [
         {
           "alert": "WatcherDown",
-          "expr": "absent_over_time(watcher_up{venue=\"bybit\"}[1m])",
+          "expr": "absent_over_time(watcher_up{venue=\"bybit\",account=\"main\"}[1m])",
           "labels": {
             "severity": "P1",
-            "venue": "bybit"
+            "venue": "bybit",
+            "account": "main"
           },
           "annotations": {
             "summary": "bybit 워처가 1분 동안 값을 보내지 않았다(watcher_up 없음). 워처가 죽었거나 VictoriaMetrics에 쓰지 못한다. 그동안 대사(W1~W4)도 OMS가 조용할 때의 킬(W5)도 없다. systemctl status watcher와 journalctl -u watcher로 원인을 찾고 다시 띄운다. 재부팅 뒤라면 먼저 findmnt /mnt/nvme/hl-oms-journal(런북 3.2)."
@@ -17,7 +18,7 @@
         },
         {
           "alert": "WatcherMismatchActive",
-          "expr": "max by (venue, check) (watcher_mismatch_active) > 0",
+          "expr": "max by (venue, account, check) (watcher_mismatch_active) > 0",
           "labels": {
             "severity": "P1"
           },
@@ -27,7 +28,7 @@
         },
         {
           "alert": "WatcherKillActive",
-          "expr": "max by (venue) (watcher_kill_active) > 0",
+          "expr": "max by (venue, account) (watcher_kill_active) > 0",
           "labels": {
             "severity": "P1"
           },
@@ -37,7 +38,7 @@
         },
         {
           "alert": "WatcherKillHaltOwed",
-          "expr": "max by (venue) (watcher_kill_halt_owed) > 0",
+          "expr": "max by (venue, account) (watcher_kill_halt_owed) > 0",
           "labels": {
             "severity": "P1"
           },
@@ -47,7 +48,7 @@
         },
         {
           "alert": "WatcherAuthRejected",
-          "expr": "max by (venue) (watcher_auth_rejected) > 0",
+          "expr": "max by (venue, account) (watcher_auth_rejected) > 0",
           "labels": {
             "severity": "P1"
           },
@@ -57,7 +58,7 @@
         },
         {
           "alert": "WatcherApiKeyExpiring",
-          "expr": "min by (venue) (watcher_api_key_days_left) < 14",
+          "expr": "min by (venue, account) (watcher_api_key_days_left) < 14",
           "labels": {
             "severity": "P2"
           },
@@ -67,7 +68,7 @@
         },
         {
           "alert": "WatcherPublicIpNotOk",
-          "expr": "min by (venue) (watcher_public_ip_ok) == 0",
+          "expr": "min by (venue, account) (watcher_public_ip_ok) == 0",
           "for": "2m",
           "labels": {
             "severity": "P2"
@@ -78,7 +79,7 @@
         },
         {
           "alert": "WatcherCheckStale",
-          "expr": "max by (venue, check) (watcher_check_age_s) > 30",
+          "expr": "max by (venue, account, check) (watcher_check_age_s) > 30",
           "for": "1m",
           "labels": {
             "severity": "P2"
@@ -89,7 +90,7 @@
         },
         {
           "alert": "WatcherHeartbeatStale",
-          "expr": "time() - max by (venue) (watcher_heartbeat_ok_ts) > 30",
+          "expr": "time() - max by (venue, account) (watcher_heartbeat_ok_ts) > 30",
           "for": "1m",
           "labels": {
             "severity": "P2"
@@ -100,7 +101,7 @@
         },
         {
           "alert": "WatcherW5Unarmed",
-          "expr": "max by (venue) (watcher_w5_armed) == 0 and on(venue) max by (venue) (watcher_kill_active) == 0",
+          "expr": "max by (venue, account) (watcher_w5_armed) == 0 and on(venue, account) max by (venue, account) (watcher_kill_active) == 0",
           "for": "5m",
           "labels": {
             "severity": "P2"
@@ -111,7 +112,7 @@
         },
         {
           "alert": "WatcherJournalError",
-          "expr": "max by (venue) (watcher_journal_error) > 0",
+          "expr": "max by (venue, account) (watcher_journal_error) > 0",
           "labels": {
             "severity": "P2"
           },
@@ -121,7 +122,7 @@
         },
         {
           "alert": "WatcherAlertsFailing",
-          "expr": "max by (venue) (increase(watcher_alert_failures_total[10m])) > 0",
+          "expr": "max by (venue, account) (increase(watcher_alert_failures_total[10m])) > 0",
           "labels": {
             "severity": "P2"
           },
@@ -131,7 +132,7 @@
         },
         {
           "alert": "WatcherAlertsDropped",
-          "expr": "max by (venue) (increase(watcher_alerts_dropped_total[10m])) > 0",
+          "expr": "max by (venue, account) (increase(watcher_alerts_dropped_total[10m])) > 0",
           "labels": {
             "severity": "P2"
           },

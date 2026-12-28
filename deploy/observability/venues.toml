@@ -1,4 +1,5 @@
-# The venues an OMS on this PC trades. Each must be the watcher's venue
-# label (crates/watcher/src/metrics.rs); each gets the OMS, projector and
-# journal liveness rules.
-trading = ["bybit"]
+# The accounts an OMS on this PC trades, one OMS each. `venue` and `account` are
+# the labels that its projector and watcher put on every series (their
+# configuration files); each account gets the OMS, projector, journal and
+# watcher liveness rules.
+trading = [{ venue = "bybit", account = "main" }]

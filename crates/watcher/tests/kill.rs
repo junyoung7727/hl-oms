@@ -330,7 +330,7 @@ struct C {
 
 fn client(fake: &FakeHttp) -> C {
     let clock = Arc::new(ManualClock::new(T0));
-    let metrics = Arc::new(Metrics::new("h1", "w1"));
+    let metrics = Arc::new(Metrics::new("bybit", "main", "h1", "w1"));
     let (log, _lines) = watcher::log::collect();
     let cfg = ClientConfig {
         base: fake.url(),
@@ -2168,7 +2168,7 @@ async fn a_cancel_all_not_sent_is_told_from_the_state_before_the_call() {
         &cfg,
         Credentials::new("WKEY", "watcher-made-up-secret-42"),
         clock.clone(),
-        Arc::new(Metrics::new("h1", "w1")),
+        Arc::new(Metrics::new("bybit", "main", "h1", "w1")),
         log,
     )
     .unwrap();

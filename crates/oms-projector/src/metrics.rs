@@ -1,6 +1,6 @@
 //! The `oms_*` and `projector_*` series (ADR-026, design §5.4.5).
 //!
-//! Every series has the label `venue`; per-instrument series add `symbol`;
+//! Every series has the labels `venue` and `account`; per-instrument series add `symbol`;
 //! per-strategy series add `strategy`; `oms_limit` and `oms_limit_distance` add `kind` (and `symbol` for the
 //! per-instrument kinds). No order id is ever a label. Values are taken from
 //! the projector's replayed state, so they show the durable journal only.
@@ -48,6 +48,7 @@ pub struct View<'a> {
     /// The groups of the last pass (one that emptied is pushed as 0).
     pub order_groups_seen: &'a BTreeSet<OrderGroup>,
     pub venue: &'a str,
+    pub account: &'a str,
     pub now_us: u64,
     pub up: bool,
     pub heartbeat_us: Option<u64>,
@@ -72,6 +73,7 @@ fn dec(v: i64) -> f64 {
 
 struct Out<'a> {
     venue: &'a str,
+    account: &'a str,
     ts_ms: i64,
     v: Vec<Sample>,
 }
@@ -80,6 +82,7 @@ impl Out<'_> {
     fn push(&mut self, name: &str, extra: &[(&str, &str)], value: f64) {
         let mut labels = BTreeMap::new();
         labels.insert("venue".to_string(), self.venue.to_string());
+        labels.insert("account".to_string(), self.account.to_string());
         for (k, val) in extra {
             labels.insert((*k).to_string(), (*val).to_string());
         }
@@ -175,6 +178,7 @@ pub fn samples(v: &View<'_>) -> Vec<Sample> {
     let core = v.core;
     let mut o = Out {
         venue: v.venue,
+        account: v.account,
         ts_ms: i64::try_from(v.now_us / 1000).unwrap_or(i64::MAX),
         v: Vec::new(),
     };

@@ -4,6 +4,7 @@
 //! data_dir = "/var/lib/hl-oms/data"         # the OMS data directory
 //! status_url = "http://127.0.0.1:8080/api/status"
 //! venue = "bybit"                          # label of every series and line
+//! account = "main"                         # the same; one name per OMS
 //! cursor_file = "/var/lib/hl-oms/projector.cursor"
 //! # host = "tokyo-1"                       # default: /etc/hostname
 //!
@@ -21,6 +22,9 @@ pub struct Config {
     pub data_dir: PathBuf,
     pub status_url: String,
     pub venue: String,
+    /// The account this OMS trades. Two OMSs of one venue need two names:
+    /// with one name their series are one series.
+    pub account: String,
     pub cursor_file: PathBuf,
     #[serde(default)]
     pub host: Option<String>,
@@ -99,6 +103,9 @@ impl Config {
         }
         if self.venue.is_empty() {
             return Err("venue must not be empty".into());
+        }
+        if self.account.is_empty() {
+            return Err("account must not be empty".into());
         }
         if self.poll_ms < 100 {
             return Err("poll_ms must be at least 100".into());

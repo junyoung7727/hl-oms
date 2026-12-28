@@ -128,6 +128,7 @@ fn the_stop_command_names_only_the_configured_unit() {
     let cfg = |unit: &str| {
         Config::from_toml(&format!(
             r#"name = "w"
+account = "main"
 network = "testnet"
 credentials_file = "/etc/watcher/creds.toml"
 sub_account_uid = 1

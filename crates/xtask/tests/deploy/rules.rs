@@ -47,45 +47,45 @@ const QDP_GROUPS: &[&str] = &[
     "md-logs-recording",
 ];
 
-/// R6: per trading venue (`trading` in `venues.toml`), one alert of each
+/// R6: per trading account (`trading` in `venues.toml`), one alert of each
 /// name, with this severity, in this file and group, no `for`, and this
-/// expression with `<V>` replaced by the venue: the OMS's liveness (design §8.3 B3), the projector that is its only witness, the
+/// expression with `<V>` and `<A>` replaced by its venue and account: the OMS's liveness (design §8.3 B3), the projector that is its only witness, the
 /// journal gauge the days-left rules read (design R4 SHOULD 2), and the
 /// watcher (design §8.3 P1 "모니터링 상실": a dead watcher neither kills a
 /// silent OMS nor reconciles).
-const TRADING_PER_VENUE: &[PerVenue] = &[
+const TRADING_PER_ACCOUNT: &[PerAccount] = &[
     (
         "JournalDiskGaugeMissing",
         "P2",
         "oms.rules.json",
         "oms",
-        "absent_over_time(journal_disk_free_bytes{venue=\"<V>\"}[5m])",
+        "absent_over_time(journal_disk_free_bytes{venue=\"<V>\",account=\"<A>\"}[5m])",
     ),
     (
         "OmsDown",
         "P1",
         "oms.rules.json",
         "oms",
-        "max by (venue) (max_over_time(oms_up{venue=\"<V>\"}[30s])) == 0",
+        "max by (venue, account) (max_over_time(oms_up{venue=\"<V>\",account=\"<A>\"}[30s])) == 0",
     ),
     (
         "ProjectorDown",
         "P2",
         "oms.rules.json",
         "oms",
-        "absent_over_time(projector_caught_up{venue=\"<V>\"}[2m])",
+        "absent_over_time(projector_caught_up{venue=\"<V>\",account=\"<A>\"}[2m])",
     ),
     (
         "WatcherDown",
         "P1",
         "watcher.rules.json",
         "watcher",
-        "absent_over_time(watcher_up{venue=\"<V>\"}[1m])",
+        "absent_over_time(watcher_up{venue=\"<V>\",account=\"<A>\"}[1m])",
     ),
 ];
-/// R13: the file whose literal `("venue", "<V>")` labels the watcher's
+/// R13: the file whose arm `=> "<V>",` (`Network::venue`) labels the watcher's
 /// series; a trading venue the watcher does not label has no watcher.
-const WATCHER_METRICS: &str = "crates/watcher/src/metrics.rs";
+const WATCHER_VENUES: &str = "crates/watcher/src/config.rs";
 
 /// R7: the design's journal and watcher rules, the host memory
 /// and swap alerts (ADR-047) and the one alert of a missed evaluation
@@ -112,7 +112,7 @@ const DESIGN: &[DesignRule] = &[
         "oms.rules.json",
         "oms",
         "JournalDiskDaysLeftLow",
-        "journal_disk_days_left < 7 and on(venue) (time() - tfirst_over_time(journal_disk_free_bytes[24h])) > 43200",
+        "journal_disk_days_left < 7 and on(venue, account) (time() - tfirst_over_time(journal_disk_free_bytes[24h])) > 43200",
         Some("10m"),
         Some("P2"),
     ),
@@ -120,7 +120,7 @@ const DESIGN: &[DesignRule] = &[
         "oms.rules.json",
         "oms",
         "JournalDiskDaysLeftCritical",
-        "journal_disk_days_left < 2 and on(venue) (time() - tfirst_over_time(journal_disk_free_bytes[24h])) > 43200",
+        "journal_disk_days_left < 2 and on(venue, account) (time() - tfirst_over_time(journal_disk_free_bytes[24h])) > 43200",
         Some("10m"),
         Some("P1"),
     ),
@@ -129,7 +129,7 @@ const DESIGN: &[DesignRule] = &[
         "watcher.rules.json",
         "watcher",
         "WatcherApiKeyExpiring",
-        "min by (venue) (watcher_api_key_days_left) < 14",
+        "min by (venue, account) (watcher_api_key_days_left) < 14",
         None,
         Some("P2"),
     ),
@@ -141,7 +141,7 @@ const DESIGN: &[DesignRule] = &[
         "watcher.rules.json",
         "watcher",
         "WatcherMismatchActive",
-        "max by (venue, check) (watcher_mismatch_active) > 0",
+        "max by (venue, account, check) (watcher_mismatch_active) > 0",
         None,
         Some("P1"),
     ),
@@ -149,7 +149,7 @@ const DESIGN: &[DesignRule] = &[
         "watcher.rules.json",
         "watcher",
         "WatcherKillActive",
-        "max by (venue) (watcher_kill_active) > 0",
+        "max by (venue, account) (watcher_kill_active) > 0",
         None,
         Some("P1"),
     ),
@@ -157,7 +157,7 @@ const DESIGN: &[DesignRule] = &[
         "watcher.rules.json",
         "watcher",
         "WatcherKillHaltOwed",
-        "max by (venue) (watcher_kill_halt_owed) > 0",
+        "max by (venue, account) (watcher_kill_halt_owed) > 0",
         None,
         Some("P1"),
     ),
@@ -165,7 +165,7 @@ const DESIGN: &[DesignRule] = &[
         "watcher.rules.json",
         "watcher",
         "WatcherAuthRejected",
-        "max by (venue) (watcher_auth_rejected) > 0",
+        "max by (venue, account) (watcher_auth_rejected) > 0",
         None,
         Some("P1"),
     ),
@@ -176,7 +176,7 @@ const DESIGN: &[DesignRule] = &[
         "watcher.rules.json",
         "watcher",
         "WatcherPublicIpNotOk",
-        "min by (venue) (watcher_public_ip_ok) == 0",
+        "min by (venue, account) (watcher_public_ip_ok) == 0",
         Some("2m"),
         Some("P2"),
     ),
@@ -184,7 +184,7 @@ const DESIGN: &[DesignRule] = &[
         "watcher.rules.json",
         "watcher",
         "WatcherCheckStale",
-        "max by (venue, check) (watcher_check_age_s) > 30",
+        "max by (venue, account, check) (watcher_check_age_s) > 30",
         Some("1m"),
         Some("P2"),
     ),
@@ -192,7 +192,7 @@ const DESIGN: &[DesignRule] = &[
         "watcher.rules.json",
         "watcher",
         "WatcherHeartbeatStale",
-        "time() - max by (venue) (watcher_heartbeat_ok_ts) > 30",
+        "time() - max by (venue, account) (watcher_heartbeat_ok_ts) > 30",
         Some("1m"),
         Some("P2"),
     ),
@@ -200,7 +200,7 @@ const DESIGN: &[DesignRule] = &[
         "watcher.rules.json",
         "watcher",
         "WatcherW5Unarmed",
-        "max by (venue) (watcher_w5_armed) == 0 and on(venue) max by (venue) (watcher_kill_active) == 0",
+        "max by (venue, account) (watcher_w5_armed) == 0 and on(venue, account) max by (venue, account) (watcher_kill_active) == 0",
         Some("5m"),
         Some("P2"),
     ),
@@ -208,7 +208,7 @@ const DESIGN: &[DesignRule] = &[
         "watcher.rules.json",
         "watcher",
         "WatcherJournalError",
-        "max by (venue) (watcher_journal_error) > 0",
+        "max by (venue, account) (watcher_journal_error) > 0",
         None,
         Some("P2"),
     ),
@@ -216,7 +216,7 @@ const DESIGN: &[DesignRule] = &[
         "watcher.rules.json",
         "watcher",
         "WatcherAlertsFailing",
-        "max by (venue) (increase(watcher_alert_failures_total[10m])) > 0",
+        "max by (venue, account) (increase(watcher_alert_failures_total[10m])) > 0",
         None,
         Some("P2"),
     ),
@@ -224,7 +224,7 @@ const DESIGN: &[DesignRule] = &[
         "watcher.rules.json",
         "watcher",
         "WatcherAlertsDropped",
-        "max by (venue) (increase(watcher_alerts_dropped_total[10m])) > 0",
+        "max by (venue, account) (increase(watcher_alerts_dropped_total[10m])) > 0",
         None,
         Some("P2"),
     ),
@@ -306,7 +306,7 @@ const HOLD_ALERTS: &[HoldAlert] = &[
     ("OmsHoldLasting", PASSING, Some("5m"), "P1", true),
     ("OmsOperatorHalt", OPERATOR, None, "P3", false),
 ];
-const OMS_UP_GATE: &str = " and on(venue) max by (venue) (max_over_time(oms_up[30s])) == 1";
+const OMS_UP_GATE: &str = " and on(venue, account) max by (venue, account) (max_over_time(oms_up[30s])) == 1";
 const MODEL: &str = "crates/oms-core/src/model.rs";
 
 /// vmalert-metrics' `-evaluationInterval` (U11 pins it): what a group
@@ -497,7 +497,7 @@ pub fn check(t: &Tree, p: &Parsed, cat: &Catalogue, out: &mut Vec<Finding>) {
     names_labels_functions(&rules, cat, out);
     r5_alerts(&rules, out);
     if let Some(v) = r13_trading(t, p, out) {
-        r6_per_venue(v, &rules, out);
+        r6_per_account(v, &rules, out);
     }
     r7_design(p, &rules, out);
     r12_holds(t, &rules, out);
@@ -600,56 +600,62 @@ fn r5_alerts(rules: &[Rule], out: &mut Vec<Finding>) {
     }
 }
 
-fn trading_venues(p: &Parsed) -> Option<Vec<String>> {
+/// (venue, account)
+type Account = (String, String);
+
+fn trading_accounts(p: &Parsed) -> Option<Vec<Account>> {
+    let text = |v: &toml::Value, key: &str| {
+        v.get(key)?.as_str().filter(|s| !s.is_empty()).map(str::to_string)
+    };
     p.toml
         .get(VENUES)?
         .get("trading")?
         .as_array()?
         .iter()
-        .map(|v| v.as_str().map(str::to_string))
+        .map(|v| Some((text(v, "venue")?, text(v, "account")?)))
         .collect()
 }
 
-/// The trading venues, when each is the watcher's venue label.
-fn r13_trading(t: &Tree, p: &Parsed, out: &mut Vec<Finding>) -> Option<Vec<String>> {
-    let Some(venues) = trading_venues(p).filter(|v| !v.is_empty()) else {
+/// The trading accounts, when each venue is one the watcher labels.
+fn r13_trading(t: &Tree, p: &Parsed, out: &mut Vec<Finding>) -> Option<Vec<Account>> {
+    let Some(accounts) = trading_accounts(p).filter(|v| !v.is_empty()) else {
         finding(
             out,
             VENUES,
             "R13",
-            "trading must be a non-empty list of the venues an OMS on this PC trades",
+            "trading must be a non-empty list of { venue, account }: the accounts an OMS on this PC trades",
         );
         return None;
     };
-    for v in &venues {
-        let literal = format!("(\"venue\", \"{v}\")");
-        if !t.files.get(WATCHER_METRICS).is_some_and(|s| s.contains(&literal)) {
+    for (v, _) in &accounts {
+        let literal = format!("=> \"{v}\",");
+        if !t.files.get(WATCHER_VENUES).is_some_and(|s| s.contains(&literal)) {
             finding(
                 out,
                 VENUES,
                 "R13",
                 format!(
-                    "trading venue {v}: {WATCHER_METRICS} has no {literal}, so no watcher reconciles it"
+                    "trading venue {v}: {WATCHER_VENUES} has no {literal}, so no watcher reconciles it"
                 ),
             );
         }
     }
-    Some(venues)
+    Some(accounts)
 }
 
-type PerVenue = (&'static str, &'static str, &'static str, &'static str, &'static str);
+type PerAccount = (&'static str, &'static str, &'static str, &'static str, &'static str);
 
-fn r6_per_venue(venues: Vec<String>, rules: &[Rule], out: &mut Vec<Finding>) {
-    for &(name, severity, file, group, template) in TRADING_PER_VENUE {
+fn r6_per_account(accounts: Vec<Account>, rules: &[Rule], out: &mut Vec<Finding>) {
+    for &(name, severity, file, group, template) in TRADING_PER_ACCOUNT {
         let path = format!("{METRICS_DIR}{file}");
         let found: Vec<&Rule> = rules
             .iter()
             .filter(|r| !r.vlogs && r.alert() == Some(name))
             .collect();
-        for v in &venues {
+        for (v, a) in &accounts {
             let mine: Vec<&&Rule> = found
                 .iter()
-                .filter(|r| r.label("venue") == Some(v.as_str()))
+                .filter(|r| r.label("venue") == Some(v.as_str()) && r.label("account") == Some(a.as_str()))
                 .collect();
             let [r] = mine[..] else {
                 finding(
@@ -657,13 +663,13 @@ fn r6_per_venue(venues: Vec<String>, rules: &[Rule], out: &mut Vec<Finding>) {
                     METRICS_DIR,
                     "R6",
                     format!(
-                        "venue {v} needs exactly one {name} alert with labels.venue = {v} (found {})",
+                        "{v} {a} needs exactly one {name} alert with labels.venue = {v} and labels.account = {a} (found {})",
                         mine.len()
                     ),
                 );
                 continue;
             };
-            let want = template.replace("<V>", v);
+            let want = template.replace("<V>", v).replace("<A>", a);
             if norm(r.expr().unwrap_or("")) != want
                 || r.label("severity") != Some(severity)
                 || r.v.get("for").is_some()
@@ -675,23 +681,20 @@ fn r6_per_venue(venues: Vec<String>, rules: &[Rule], out: &mut Vec<Finding>) {
                     r.file,
                     "R6",
                     format!(
-                        "{name} of {v} must be in {path} group {group} with severity {severity}, no for, and expr {want}"
+                        "{name} of {v} {a} must be in {path} group {group} with severity {severity}, no for, and expr {want}"
                     ),
                 );
             }
         }
         for r in &found {
-            if !r
-                .label("venue")
-                .is_some_and(|x| venues.iter().any(|v| v == x))
-            {
+            let own = (r.label("venue"), r.label("account"));
+            if !accounts.iter().any(|(v, a)| own == (Some(v.as_str()), Some(a.as_str()))) {
                 finding(
                     out,
                     r.file,
                     "R6",
                     format!(
-                        "{name} for venue {:?}, which venues.toml does not list",
-                        r.label("venue")
+                        "{name} for {own:?}, which venues.toml does not list"
                     ),
                 );
             }
@@ -843,7 +846,7 @@ fn r12_holds(t: &Tree, rules: &[Rule], out: &mut Vec<Finding>) {
     }
     for &(name, class, want_for, severity, gated) in HOLD_ALERTS {
         let mut want = format!(
-            "max by (venue, reason) (oms_holds{{reason=~\"{}\"}}) > 0",
+            "max by (venue, account, reason) (oms_holds{{reason=~\"{}\"}}) > 0",
             class.join("|")
         );
         if gated {
@@ -1107,7 +1110,7 @@ fn a_rule_with_an_unknown_metric_fails() {
     set_expr(
         WATCHER,
         "WatcherAuthRejected",
-        "max by (venue) (watcher_auth_reject) > 0",
+        "max by (venue, account) (watcher_auth_reject) > 0",
         &["R1", "R7"],
     );
     // LogsQL is not scanned: field names are not metric names.
@@ -1134,7 +1137,7 @@ fn a_rule_with_an_unknown_oms_metric_fails() {
     set_expr(
         OMS,
         "JournalDiskDaysLeftLow",
-        "journal_disk_days_lft < 7 and on(venue) (time() - tfirst_over_time(journal_disk_free_bytes[24h])) > 43200",
+        "journal_disk_days_lft < 7 and on(venue, account) (time() - tfirst_over_time(journal_disk_free_bytes[24h])) > 43200",
         &["R1", "R7"],
     );
     // A watcher name the watcher does not export (it exports
@@ -1142,7 +1145,7 @@ fn a_rule_with_an_unknown_oms_metric_fails() {
     let f = set_expr(
         WATCHER,
         "WatcherJournalError",
-        "max by (venue) (watcher_journal_errors) > 0",
+        "max by (venue, account) (watcher_journal_errors) > 0",
         &["R1", "R7"],
     );
     assert!(
@@ -1371,12 +1374,14 @@ fn copy_for(t: &mut Tree, name: &str, v: &str) {
     });
 }
 
-/// The real tree with a second trading venue whose watcher labels it.
+const ONE_ACCOUNT: &str = "trading = [{ venue = \"bybit\", account = \"main\" }]";
+
+/// The real tree with a second trading account at a venue the watcher labels.
 fn with_trading_okx() -> Tree {
     let mut t = Tree::real();
-    t.replace(VENUES, "trading = [\"bybit\"]", "trading = [\"bybit\", \"okx\"]");
-    let w = "crates/watcher/src/metrics.rs";
-    let text = format!("{}\n// labels(&[(\"venue\", \"okx\")])\n", t.files[w]);
+    t.replace(VENUES, ONE_ACCOUNT, "trading = [{ venue = \"bybit\", account = \"main\" }, { venue = \"okx\", account = \"main\" }]");
+    let w = WATCHER_VENUES;
+    let text = format!("{}\n// Network::Okx => \"okx\",\n", t.files[w]);
     t.set(w, &text);
     t
 }
@@ -1392,7 +1397,7 @@ fn every_trading_venue_has_its_liveness_rules() {
     let f = crate::check(&with_trading_okx());
     assert_rules(&f, &["R6"]);
     for name in LIVENESS {
-        let want = format!("venue okx needs exactly one {name}");
+        let want = format!("okx main needs exactly one {name}");
         assert!(f.iter().any(|x| x.text.contains(&want)), "{name}: {f:?}");
     }
     // OmsDown alone is not enough: the journal gauge, the projector and
@@ -1410,7 +1415,7 @@ fn every_trading_venue_has_its_liveness_rules() {
     }
     let f = crate::check(&t);
     assert_rules(&f, &["R6"]);
-    assert!(f.len() == 1 && f[0].text.contains("venue okx needs exactly one WatcherDown"), "{f:?}");
+    assert!(f.len() == 1 && f[0].text.contains("okx main needs exactly one WatcherDown"), "{f:?}");
     let mut t = with_trading_okx();
     for name in LIVENESS {
         copy_for(&mut t, name, "okx");
@@ -1419,44 +1424,44 @@ fn every_trading_venue_has_its_liveness_rules() {
     // A trading venue the watcher does not label; the bybit rules are then
     // for a venue the list does not hold.
     let mut t = Tree::real();
-    t.replace(VENUES, "trading = [\"bybit\"]", "trading = [\"okx\"]");
+    t.replace(VENUES, ONE_ACCOUNT, "trading = [{ venue = \"okx\", account = \"main\" }]");
     let f = crate::check(&t);
     assert_rules(&f, &["R6", "R13"]);
     assert!(
         f.iter()
-            .any(|x| x.rule == "R13" && x.text.contains("(\"venue\", \"okx\")")),
+            .any(|x| x.rule == "R13" && x.text.contains("=> \"okx\",")),
         "{f:?}"
     );
     // No trading list, or an empty one.
-    for to in ["", "trading = []"] {
+    for to in ["", "trading = []", "trading = [\"bybit\"]", "trading = [{ venue = \"bybit\" }]"] {
         let mut t = Tree::real();
-        t.replace(VENUES, "trading = [\"bybit\"]", to);
+        t.replace(VENUES, ONE_ACCOUNT, to);
         assert_rules(&crate::check(&t), &["R13"]);
     }
     // The window, the severity and a for.
     for (name, e) in [
         (
             "OmsDown",
-            "max by (venue) (max_over_time(oms_up{venue=\"bybit\"}[5m])) == 0",
+            "max by (venue, account) (max_over_time(oms_up{venue=\"bybit\",account=\"main\"}[5m])) == 0",
         ),
         (
             "OmsDown",
-            "max by (venue) (oms_up{venue=\"bybit\"}) == 0",
+            "max by (venue, account) (oms_up{venue=\"bybit\",account=\"main\"}) == 0",
         ),
         (
             "ProjectorDown",
-            "absent_over_time(projector_caught_up{venue=\"bybit\"}[1h])",
+            "absent_over_time(projector_caught_up{venue=\"bybit\",account=\"main\"}[1h])",
         ),
         (
             "JournalDiskGaugeMissing",
-            "absent_over_time(journal_disk_free_bytes{venue=\"bybit\"}[1h])",
+            "absent_over_time(journal_disk_free_bytes{venue=\"bybit\",account=\"main\"}[1h])",
         ),
     ] {
         set_expr(OMS, name, e, &["R6"]);
     }
     for e in [
-        "absent_over_time(watcher_up{venue=\"bybit\"}[10m])",
-        "max by (venue) (watcher_up{venue=\"bybit\"}) == 0",
+        "absent_over_time(watcher_up{venue=\"bybit\",account=\"main\"}[10m])",
+        "max by (venue, account) (watcher_up{venue=\"bybit\",account=\"main\"}) == 0",
     ] {
         set_expr(WATCHER, "WatcherDown", e, &["R6"]);
     }
@@ -1486,7 +1491,7 @@ fn every_trading_venue_has_its_liveness_rules() {
     assert!(f[0].text.contains("does not list"), "{f:?}");
 }
 
-const LATCHED_EXPR: &str = "max by (venue, reason) (oms_holds{reason=~\"kill_latched|watcher_mismatch|venue_change|reducing|mismatch|storage_low\"}) > 0";
+const LATCHED_EXPR: &str = "max by (venue, account, reason) (oms_holds{reason=~\"kill_latched|watcher_mismatch|venue_change|reducing|mismatch|storage_low\"}) > 0";
 
 #[test]
 fn every_hold_reason_has_an_alert_class() {
@@ -1554,7 +1559,7 @@ fn every_hold_reason_has_an_alert_class() {
             name,
             |r| {
                 let e = r["expr"].as_str().unwrap();
-                let e = e.replace(OMS_UP_GATE, " and on(venue) max by (venue) (oms_up) == 1");
+                let e = e.replace(OMS_UP_GATE, " and on(venue, account) max by (venue, account) (oms_up) == 1");
                 r["expr"] = Value::String(e);
             },
             &["R12"],
@@ -1622,7 +1627,7 @@ fn the_design_journal_and_key_rules_are_present() {
     set_expr(
         OMS,
         "JournalDiskDaysLeftLow",
-        "journal_disk_days_left < 8 and on(venue) (time() - tfirst_over_time(journal_disk_free_bytes[24h])) > 43200",
+        "journal_disk_days_left < 8 and on(venue, account) (time() - tfirst_over_time(journal_disk_free_bytes[24h])) > 43200",
         &["R7"],
     );
     // Without the warm-up: the first day of a new journal pages.
@@ -1659,7 +1664,7 @@ fn the_design_journal_and_key_rules_are_present() {
     set_expr(
         WATCHER,
         "WatcherApiKeyExpiring",
-        "min by (venue) (watcher_api_key_days_left) < 7",
+        "min by (venue, account) (watcher_api_key_days_left) < 7",
         &["R7"],
     );
     plant_rule(
@@ -1695,7 +1700,7 @@ fn the_design_journal_and_key_rules_are_present() {
     set_expr(
         WATCHER,
         "WatcherKillHaltOwed",
-        "max by (venue) (watcher_kill_halt_owed) > 1",
+        "max by (venue, account) (watcher_kill_halt_owed) > 1",
         &["R7"],
     );
     // The watcher's P2 alerts: a softer severity routes to `null`, a longer
@@ -1727,16 +1732,16 @@ fn the_design_journal_and_key_rules_are_present() {
         assert_rules(&crate::check(&t), if held { &["R7", "R10"] } else { &["R7"] });
     }
     for (name, expr) in [
-        ("WatcherPublicIpNotOk", "max by (venue) (watcher_public_ip_ok) == 0"),
-        ("WatcherCheckStale", "max by (venue, check) (watcher_check_age_s) > 3000"),
-        ("WatcherHeartbeatStale", "time() - max by (venue) (watcher_heartbeat_ok_ts) > 300"),
-        ("WatcherW5Unarmed", "max by (venue) (watcher_w5_armed) == 2 and on(venue) max by (venue) (watcher_kill_active) == 0"),
+        ("WatcherPublicIpNotOk", "max by (venue, account) (watcher_public_ip_ok) == 0"),
+        ("WatcherCheckStale", "max by (venue, account, check) (watcher_check_age_s) > 3000"),
+        ("WatcherHeartbeatStale", "time() - max by (venue, account) (watcher_heartbeat_ok_ts) > 300"),
+        ("WatcherW5Unarmed", "max by (venue, account) (watcher_w5_armed) == 2 and on(venue, account) max by (venue, account) (watcher_kill_active) == 0"),
         // Without the kill gate: fires during every kill.
-        ("WatcherW5Unarmed", "max by (venue) (watcher_w5_armed) == 0"),
-        ("WatcherJournalError", "max by (venue) (watcher_journal_error) > 1"),
-        ("WatcherAlertsFailing", "max by (venue) (increase(watcher_alert_failures_total[1m])) > 0"),
+        ("WatcherW5Unarmed", "max by (venue, account) (watcher_w5_armed) == 0"),
+        ("WatcherJournalError", "max by (venue, account) (watcher_journal_error) > 1"),
+        ("WatcherAlertsFailing", "max by (venue, account) (increase(watcher_alert_failures_total[1m])) > 0"),
         // The raw counter: fires for ever after the first failure.
-        ("WatcherAlertsDropped", "max by (venue) (watcher_alerts_dropped_total) > 0"),
+        ("WatcherAlertsDropped", "max by (venue, account) (watcher_alerts_dropped_total) > 0"),
     ] {
         set_expr(WATCHER, name, expr, &["R7"]);
     }

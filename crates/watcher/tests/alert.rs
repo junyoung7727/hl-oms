@@ -47,6 +47,7 @@ fn the_token_is_never_in_debug() {
     // The config holds the path only: its `Debug` names the file.
     let cfg = Config::from_toml(
         r#"name = "w1"
+account = "main"
 network = "testnet"
 credentials_file = "/etc/watcher/creds.toml"
 sub_account_uid = 4242
@@ -403,7 +404,7 @@ impl Rig {
     /// watcher runs it; the runtime ends after `finish`.
     fn new(routes: Vec<Route>) -> Rig {
         let clock = Arc::new(ManualClock::new(T0));
-        let metrics = Arc::new(Metrics::new("h", "w-1"));
+        let metrics = Arc::new(Metrics::new("bybit", "main", "h", "w-1"));
         let (log, lines) = watcher::log::collect();
         let (c, m): (Arc<dyn Clock>, _) = (clock.clone(), metrics.clone());
         let (ready_tx, ready) = std::sync::mpsc::channel();
@@ -491,6 +492,7 @@ fn a_network_error_moves_to_the_pinned_route() {
     let kill_dir = common::test_dir("alert-endpoints");
     let cfg = Config::from_toml(&format!(
         r#"name = "w1"
+account = "main"
 network = "mainnet"
 mainnet_confirmed = true
 credentials_file = "/etc/watcher/creds.toml"
@@ -925,7 +927,7 @@ fn bybit_client(base: &str, clock: Arc<ManualClock>) -> watcher::rest::Client {
         &cfg,
         watcher::rest::Credentials::new("WKEY", "watcher-made-up-secret-42"),
         clock,
-        Arc::new(Metrics::new("h", "w-1")),
+        Arc::new(Metrics::new("bybit", "main", "h", "w-1")),
         log,
     )
     .unwrap()
@@ -1022,7 +1024,7 @@ fn public_ip_ok_0_sends_one_watch_p1_and_a_clear() {
     let rig = Rig::new(vec![Route::direct(&fake.url())]);
     let client = idle_client(rig.clock.clone());
     let cfg = common::rig::config();
-    let metrics = Arc::new(Metrics::new("h", "w-1"));
+    let metrics = Arc::new(Metrics::new("bybit", "main", "h", "w-1"));
     let (log, _) = watcher::log::collect();
     let mut s = Start::new(&cfg, metrics.clone(), log, T0);
     let ip = s.public_ip();

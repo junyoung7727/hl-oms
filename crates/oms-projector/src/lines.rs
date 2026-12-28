@@ -29,6 +29,7 @@ use serde_json::{Map, Value};
 pub struct Ctx<'a> {
     pub host: &'a str,
     pub venue: &'a str,
+    pub account: &'a str,
     pub instance_id: u64,
     pub wire_id_form: Option<WireIdForm>,
 }
@@ -230,6 +231,7 @@ fn event_line(
     if unconfirmed {
         msg.push_str(" (unconfirmed)");
     }
+    f.insert("account".into(), ctx.account.into());
     LogLine {
         time_ns: i64::try_from(rec.at.saturating_mul(1000)).unwrap_or(i64::MAX),
         msg,

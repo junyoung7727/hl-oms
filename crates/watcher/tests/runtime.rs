@@ -120,6 +120,7 @@ impl World {
         let monitor = FakeSock::serve(&monitor_path, |_, _, v| oms(v, "recorded"));
         let text = format!(
             r#"name = "w-rt"
+account = "main"
 network = "testnet"
 credentials_file = "{}"
 sub_account_uid = 1
@@ -630,7 +631,7 @@ fn a_recheck_that_fails_a_start_rule_stops_every_bybit_request() {
             json!({"isMaster": true, "userID": 1, "ips": ["127.0.0.1"]}),
         )],
     );
-    let rejected = r#"{"metric":{"__name__":"watcher_auth_rejected","host":"h","venue":"bybit","watcher":"w-rt"},"values":[1.0]"#;
+    let rejected = r#"{"metric":{"__name__":"watcher_auth_rejected","account":"main","host":"h","venue":"bybit-testnet","watcher":"w-rt"},"values":[1.0]"#;
     assert!(
         until(20, || {
             walk(&clock, 1000);
@@ -673,7 +674,7 @@ fn a_key_rejected_at_start_is_exported() {
         .route("/api/status", [Answer::Reply(500, "{}".into())]);
     let clock = Arc::new(ManualClock::new(T0));
     let run = w.start(clock.clone());
-    let rejected = r#"{"metric":{"__name__":"watcher_auth_rejected","host":"h","venue":"bybit","watcher":"w-rt"},"values":[1.0]"#;
+    let rejected = r#"{"metric":{"__name__":"watcher_auth_rejected","account":"main","host":"h","venue":"bybit-testnet","watcher":"w-rt"},"values":[1.0]"#;
     assert!(
         until(10, || {
             walk(&clock, 1000);
@@ -687,7 +688,7 @@ fn a_key_rejected_at_start_is_exported() {
         .into_iter()
         .find(|b| b.contains(rejected))
         .unwrap();
-    assert!(body.contains(r#"{"metric":{"__name__":"watcher_up","host":"h","venue":"bybit","watcher":"w-rt"},"values":[1.0]"#));
+    assert!(body.contains(r#"{"metric":{"__name__":"watcher_up","account":"main","host":"h","venue":"bybit-testnet","watcher":"w-rt"},"values":[1.0]"#));
     // The start stays in step 2: no settle coin request, query-api never
     // asked again, nothing else sent to Bybit; the watcher stays up.
     walk(&clock, 10_000);
@@ -699,7 +700,7 @@ fn a_key_rejected_at_start_is_exported() {
     // load (U19a7; W3 from U19a9).
     let last = w.pushes().pop().unwrap();
     for c in ["W1", "W2", "W3", "W4"] {
-        let age = format!(r#"{{"metric":{{"__name__":"watcher_check_age_s","check":"{c}","#);
+        let age = format!(r#"{{"metric":{{"__name__":"watcher_check_age_s","account":"main","check":"{c}","#);
         assert!(last.contains(&age), "{c}: {last}");
     }
     drop(run);
@@ -1634,7 +1635,7 @@ fn the_engine_is_paused_during_a_kill_and_resumes_after() {
     // notice needs K1, K2 and a position read).
     let from = seen.lock().unwrap().len();
     let beats = heartbeats(&w.monitor).len();
-    let age = |w: &World| w.pushed(r#"watcher_check_age_s","check":"W1"#).unwrap();
+    let age = |w: &World| w.pushed(r#"watcher_check_age_s","account":"main","check":"W1"#).unwrap();
     std::thread::sleep(Duration::from_millis(300));
     let (age0, t0) = (age(&w), clock.now_ms());
     // Until 5 cancel-alls (one per round_ms of 1,000 if the machine keeps

@@ -31,6 +31,8 @@ fn run() -> Result<(), String> {
             oc.self_labels
                 .insert("service".into(), "oms-projector".into());
             oc.self_labels.insert("venue".into(), cfg.venue.clone());
+            oc.self_labels
+                .insert("account".into(), cfg.account.clone());
             Some(obs_push::ObsPush::start(oc)?)
         }
         None => None,
@@ -40,6 +42,7 @@ fn run() -> Result<(), String> {
         data_dir: cfg.data_dir.clone(),
         cursor_file: cfg.cursor_file.clone(),
         venue: cfg.venue.clone(),
+        account: cfg.account.clone(),
         host,
         max_records: cfg.max_records,
         max_pending_lines: cfg.max_pending_lines,

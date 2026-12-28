@@ -32,6 +32,14 @@ impl Network {
             Network::Mainnet => "https://api.bybit.com",
         }
     }
+
+    /// The `venue` metric label, as the projector's `venue`.
+    pub fn venue(self) -> &'static str {
+        match self {
+            Network::Testnet => "bybit-testnet",
+            Network::Mainnet => "bybit",
+        }
+    }
 }
 
 /// The loaded and validated config.
@@ -39,6 +47,8 @@ impl Network {
 pub struct Config {
     /// The heartbeat label and the `watcher` metric label.
     pub name: String,
+    /// The `account` metric label: the name the projector of the same OMS has.
+    pub account: String,
     pub network: Network,
     pub mainnet_confirmed: bool,
     /// The TOML file with `api_key` and `api_secret` ([`crate::creds`]).
@@ -285,6 +295,7 @@ pub struct Telegram {
 #[serde(deny_unknown_fields)]
 struct File {
     name: String,
+    account: String,
     network: Network,
     #[serde(default)]
     mainnet_confirmed: bool,
@@ -343,6 +354,7 @@ impl Config {
                 .unwrap_or_else(|| f.data_dir.join("monitor.sock")),
             host: f.host.unwrap_or_else(host_name),
             name: f.name,
+            account: f.account,
             network: f.network,
             mainnet_confirmed: f.mainnet_confirmed,
             credentials_file: f.credentials_file,
@@ -380,6 +392,10 @@ impl Config {
                 "name must be 1 to 64 characters without control characters (the heartbeat label)"
                     .into(),
             );
+        }
+        let chars = self.account.chars().count();
+        if chars == 0 || chars > 64 || self.account.chars().any(char::is_control) {
+            return Err("account must be 1 to 64 characters without control characters (the metric label)".into());
         }
         if self.network == Network::Mainnet && !self.mainnet_confirmed {
             return Err("mainnet requires mainnet_confirmed = true".into());

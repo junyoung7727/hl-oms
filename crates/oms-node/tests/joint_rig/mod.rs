@@ -452,6 +452,7 @@ marker = "{marker}"
         let [intervals, rules, http, w5, kill] = self.timers.watcher();
         let mut config = format!(
             r#"name = "{WATCHER_NAME}"
+account = "main"
 network = "testnet"
 credentials_file = "{creds}"
 sub_account_uid = 4242

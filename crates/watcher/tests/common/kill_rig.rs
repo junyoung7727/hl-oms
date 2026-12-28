@@ -138,7 +138,7 @@ impl KillRig {
                 c.advance(reply.advance_ms);
             }
         });
-        let metrics = Arc::new(Metrics::new("h1", "w1"));
+        let metrics = Arc::new(Metrics::new("bybit", "main", "h1", "w1"));
         let (log, _lines) = watcher::log::collect();
         let cfg = ClientConfig {
             base: fake.url(),

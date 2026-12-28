@@ -18,6 +18,7 @@ pub const ANCHORS: &[&str] = &[
     "crates/oms-projector/src/metrics.rs",
     "crates/oms-projector/src/projector.rs",
     "crates/oms-core/src/model.rs",
+    "crates/watcher/src/config.rs",
     "crates/watcher/src/metrics.rs",
     "crates/watcher/src/engine.rs",
     "crates/watcher/src/rest.rs",

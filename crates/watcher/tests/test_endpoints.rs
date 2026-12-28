@@ -20,6 +20,7 @@ use watcher::runtime::{Endpoints, TEST_ENDPOINTS};
 fn config(network: &str, dir: &Path) -> Config {
     let mut text = format!(
         r#"name = "joint"
+account = "main"
 network = "{network}"
 credentials_file = "/etc/watcher/creds.toml"
 sub_account_uid = 4242
