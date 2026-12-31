@@ -1271,6 +1271,8 @@ mod tests {
     enum Reply {
         Ok,
         Refuse,
+        /// The venue's server failed: retCode 10016 (WS Trade auth only).
+        ServerError,
         Silent,
     }
 
@@ -1483,10 +1485,10 @@ mod tests {
                     let m = *mode.lock().unwrap();
                     let answer = if m.trade {
                         match v["op"].as_str() {
-                            Some("auth") if m.auth != Reply::Silent => Some(if m.auth == Reply::Ok {
-                                json!({"retCode": 0, "retMsg": "OK", "op": "auth", "connId": "c"})
-                            } else {
-                                json!({"retCode": 10004, "retMsg": "Invalid sign", "op": "auth", "connId": "c"})
+                            Some("auth") if m.auth != Reply::Silent => Some(match m.auth {
+                                Reply::Ok => json!({"retCode": 0, "retMsg": "OK", "op": "auth", "connId": "c"}),
+                                Reply::ServerError => json!({"retCode": 10016, "retMsg": "Internal System Error.", "op": "auth", "connId": "c"}),
+                                _ => json!({"retCode": 10004, "retMsg": "Invalid sign", "op": "auth", "connId": "c"}),
                             }),
                             Some("ping") if m.pong => Some(json!({"reqId": v["req_id"], "retCode": 0, "retMsg": "OK", "op": "pong", "data": ["1"], "connId": "c"})),
                             Some("ping") => {
@@ -2806,6 +2808,27 @@ mod tests {
         assert_eq!(trade.accepted(), 1, "WS Trade reconnected");
         assert!(trade.requests(trade::CREATE_OP).is_empty());
         assert!(posts(&api).is_empty());
+    }
+
+    /// A server error at the WS Trade auth is no refused key: orders go over
+    /// REST meanwhile, and WS Trade comes back once the venue answers.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_server_error_at_the_ws_trade_auth_is_tried_again() {
+        let api = order_venue();
+        let ws = FakeWs::start(GOOD).await;
+        let trade = FakeWs::start_trade(Mode {
+            auth: Reply::ServerError,
+            ..GOOD
+        })
+        .await;
+        let r = rig_trade(&api, &ws, &trade, timing());
+        r.until("a second connection", |_| trade.accepted() >= 2).await;
+        r.until("no block", |r| r.block().is_none()).await;
+        r.commands.send(order_cmd(1, "BTCUSDT")).await.unwrap();
+        assert!(matches!(outcome_of(&r, 1).await, SendOutcome::Placed { .. }));
+        assert!(!posts(&api).is_empty(), "the order did not go over REST");
+        trade.set(|m| m.auth = Reply::Ok);
+        r.until("WS Trade up", trade_up).await;
     }
 
     /// 10403 (the WS IP limit) starts the ban pause: the request is unknown,

@@ -102,6 +102,9 @@ pub enum Frame {
     /// The answer to `auth`: retCode 0 is success, anything else holds what
     /// the venue said.
     Auth(Result<(), String>),
+    /// The venue failed to answer `auth` (`answer::UNKNOWN_CODES`, such as
+    /// 10016, "Internal System Error"): this says nothing about the key.
+    AuthUnanswered(String),
     /// `op = "pong"`, or `op = "ping"` with `retMsg` or `ret_msg` `pong`.
     Pong,
     /// The answer to a request, by its `reqId` (absent if the venue gave
@@ -120,17 +123,16 @@ pub fn parse(text: &str) -> Result<Frame, String> {
     let s = |k: &str| v.get(k).and_then(Value::as_str);
     let code = v.get("retCode").and_then(Value::as_i64);
     Ok(match s("op") {
-        Some("auth") => Frame::Auth(match code {
-            Some(0) => Ok(()),
-            _ => Err(format!(
-                "retCode {code:?}, retMsg {:?}",
-                s("retMsg")
-                    .unwrap_or("")
-                    .chars()
-                    .take(200)
-                    .collect::<String>()
-            )),
-        }),
+        Some("auth") if code == Some(0) => Frame::Auth(Ok(())),
+        Some("auth") => {
+            let msg: String = s("retMsg").unwrap_or("").chars().take(200).collect();
+            let said = format!("retCode {code:?}, retMsg {msg:?}");
+            if code.is_some_and(|c| answer::UNKNOWN_CODES.contains(&c)) {
+                Frame::AuthUnanswered(said)
+            } else {
+                Frame::Auth(Err(said))
+            }
+        }
         Some("pong") => Frame::Pong,
         Some("ping") if s("retMsg") == Some("pong") || s("ret_msg") == Some("pong") => Frame::Pong,
         Some("ping") => Frame::Other,
@@ -326,6 +328,7 @@ async fn once<H: Host>(trade: &Trade, host: &H, c: &Conn, alive: &mut bool) -> E
             Err(e) => return End::Retry(e),
             Ok(Frame::Auth(Ok(()))) => break,
             Ok(Frame::Auth(Err(e))) => return End::Rejected(e),
+            Ok(Frame::AuthUnanswered(e)) => return End::Retry(format!("auth not answered: {e}")),
             Ok(_) => {}
         }
     }
@@ -386,7 +389,7 @@ async fn once<H: Host>(trade: &Trade, host: &H, c: &Conn, alive: &mut bool) -> E
                             break "WS Trade is restarting (10019); a new connection goes to a normal service".to_string();
                         }
                     }
-                    Ok(Frame::Auth(_)) => break "an unexpected auth answer".to_string(),
+                    Ok(Frame::Auth(_) | Frame::AuthUnanswered(_)) => break "an unexpected auth answer".to_string(),
                     Ok(Frame::Other) => {}
                 }
             }
@@ -555,6 +558,11 @@ mod tests {
             parse(r#"{"retCode":20001,"retMsg":"repeat auth","op":"auth"}"#).unwrap(),
             Frame::Auth(Err(_))
         ));
+        // The server failed: nothing about the key (seen on testnet, 2026-12-30).
+        for code in [10000, 10016, 10019] {
+            let f = parse(&json!({"retCode": code, "retMsg": "Internal System Error.", "op": "auth"}).to_string());
+            assert!(matches!(f, Ok(Frame::AuthUnanswered(_))), "{code}: {f:?}");
+        }
         assert!(matches!(
             parse(r#"{"success":true,"op":"auth"}"#).unwrap(),
             Frame::Auth(Err(_))
